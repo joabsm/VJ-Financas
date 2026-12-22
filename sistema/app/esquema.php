@@ -85,6 +85,24 @@ function esquema_passos(): array
                 if (!$pdo->query("SHOW INDEX FROM lancamentos WHERE Key_name='cartao'")->fetch()) $pdo->exec('ALTER TABLE lancamentos ADD KEY cartao (cartao_id, fatura)');
             },
         ],
+        // 1.2.0: orçamentos e objetivos
+        4 => [
+            "CREATE TABLE IF NOT EXISTS orcamentos (
+                perfil_id INT UNSIGNED NOT NULL, categoria_id INT UNSIGNED NOT NULL, mes CHAR(7) NOT NULL, so_este TINYINT NOT NULL DEFAULT 0, valor BIGINT NOT NULL,
+                PRIMARY KEY (perfil_id, categoria_id, mes, so_este)) $fim",
+            "CREATE TABLE IF NOT EXISTS objetivos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, nome VARCHAR(60) NOT NULL, icone VARCHAR(40) NOT NULL DEFAULT 'target', cor CHAR(7) NOT NULL DEFAULT '#00A96B',
+                valor BIGINT NOT NULL, prazo DATE NULL, conta_id INT UNSIGNED NOT NULL, arquivado TINYINT NOT NULL DEFAULT 0, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, KEY perfil (perfil_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS reservas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, objetivo_id INT UNSIGNED NOT NULL, valor BIGINT NOT NULL, data DATE NOT NULL,
+                criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, KEY objetivo (objetivo_id)) $fim",
+            esquema_coluna('lancamentos', 'objetivo_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('lancamentos', 'objetivo_sinal', 'TINYINT NOT NULL DEFAULT 1'),
+            esquema_coluna('series', 'objetivo_id', 'INT UNSIGNED NULL'),
+            function (PDO $pdo): void {
+                if (!$pdo->query("SHOW INDEX FROM lancamentos WHERE Key_name='objetivo'")->fetch()) $pdo->exec('ALTER TABLE lancamentos ADD KEY objetivo (objetivo_id)');
+            },
+        ],
     ];
 }
 

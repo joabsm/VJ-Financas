@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ini_set('display_errors', '0');
-foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes'] as $m) require_once __DIR__ . "/app/$m.php";
+foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'planos'] as $m) require_once __DIR__ . "/app/$m.php";
 if (!config()) { header('Location: instalar.php'); exit; }
 
 $dados = ['ok' => true, 'dentro' => false];
@@ -56,7 +56,7 @@ $tema = $dados['eu']['tema'] ?? 'auto';
 </div>
 <noscript>Ative o JavaScript para usar o VJ Finanças.</noscript>
 <script type="application/json" id="inicio"><?= json_encode($dados + ['v' => $v], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/lancar', 'js/telas', 'js/cartoes', 'js/ajustes', 'js/entrada'] as $s): ?>
+<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/lancar', 'js/telas', 'js/cartoes', 'js/planos', 'js/ajustes', 'js/entrada'] as $s): ?>
 <script src="assets/<?= $s ?>.js?v=<?= $v ?>" defer></script>
 <?php endforeach ?>
 </body>

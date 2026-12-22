@@ -18,8 +18,11 @@
 - Pagamento total ou de uma parte, e desfazer
 - Limite disponível
 
-## 3. Planejamento (1.2)
-Orçamento por categoria e objetivos.
+## 3. Planejamento (1.2): pronta
+- Orçamento por categoria ou subcategoria, para todo mês ou só um mês
+- Pago, pendente, quanto resta por dia e aviso ao chegar perto do limite
+- Objetivos com prazo, quanto guardar por mês e previsão de chegada
+- Guardar e retirar entre contas, uma vez ou todo mês, com histórico
 
 ## 4. Relatórios (1.3)
 Gráficos por período, comparação entre meses, PDF e Excel.

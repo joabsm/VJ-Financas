@@ -80,7 +80,7 @@ function receberInicio(r) {
 /** Muda dados do perfil: atualiza cadastros, limpa o que estava guardado e redesenha. */
 async function mudar(rota, dados) {
   const r = await pedir(rota, dados);
-  if (r.contas) { VJ.e.contas = r.contas; VJ.e.categorias = r.categorias; VJ.e.cartoes = r.cartoes; }
+  if (r.contas) { VJ.e.contas = r.contas; VJ.e.categorias = r.categorias; VJ.e.cartoes = r.cartoes; VJ.e.objetivos = r.objetivos; }
   VJ.cache = {};
   VJ.atualizar?.();
   return r;

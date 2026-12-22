@@ -157,10 +157,10 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     if (serie) { d.escopo = await perguntar('Aplicar em', ESCOPOS); if (!d.escopo) return; }
     const c = noCartao();
     ultimaConta[VJ.e.perfil] = d.conta_id;
-    await mudar('lancamento_salvar', { ...d, conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
+    const { alerta } = await mudar('lancamento_salvar', { ...d, conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
     await f.fechar();
-    if (c) return avisar(`Salvo na fatura de ${nomeMes(d.fatura).toLowerCase()}`);
-    avisar(mesDe(d.data) === VJ.mes ? 'Salvo' : `Salvo em ${nomeMes(mesDe(d.data)).toLowerCase()}`);
+    const msg = c ? `Salvo na fatura de ${nomeMes(d.fatura).toLowerCase()}` : mesDe(d.data) === VJ.mes ? 'Salvo' : `Salvo em ${nomeMes(mesDe(d.data)).toLowerCase()}`;
+    alerta ? avisarOrcamento(alerta, msg) : avisar(msg);
   });
   $('[data-apagar]', f.el)?.addEventListener('click', async () => { if (await apagarLancamento(l)) f.fechar(); });
   return f;

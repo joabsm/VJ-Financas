@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ini_set('display_errors', '0');
-foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes'] as $m) require_once __DIR__ . "/app/$m.php";
+foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'planos'] as $m) require_once __DIR__ . "/app/$m.php";
 
 /* Instalador: só abre enquanto não existe config.php. */
 if (config()) { header('Location: ./'); exit; }

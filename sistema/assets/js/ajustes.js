@@ -7,8 +7,7 @@ TELAS.ajustes = (el) => {
   const eu = VJ.e.eu, par = VJ.e.perfis.find((p) => p.tipo === 'conjunto' && p.membros.length > 1)?.membros.find((m) => m.id !== eu.id);
   por(el, html`<div class="pagina estreita" style="padding-top:calc(18px + env(safe-area-inset-top))"><header><h2 style="font-size:26px">Ajustes</h2></header>
     <button type="button" class="papel cartao-eu" data-aj="eu">${pessoa(eu, 'g')}<span><b>${eu.nome}</b><small>${eu.email}</small></span>${ic('pencil-simple')}</button>
-    <div class="papel">${linhaAj('link', par ? 'Vínculo' : 'Vincular pessoa', 'vinculo', par && html`<span style="display:flex;align-items:center;gap:8px;font-weight:500">${pessoa(par)}${par.nome.split(' ')[0]}</span>`, '#00A96B')}
-      ${linhaAj('tag', 'Categorias', 'categorias', '', '#E8743B', 'so-estreito')}</div>
+    <div class="papel">${linhaAj('link', par ? 'Vínculo' : 'Vincular pessoa', 'vinculo', par && html`<span style="display:flex;align-items:center;gap:8px;font-weight:500">${pessoa(par)}${par.nome.split(' ')[0]}</span>`, '#00A96B')}</div>
     <div class="papel">${linhaAj('lock-key', 'Segurança', 'seguranca', '', '#6B4BD8')}
       <div class="item">${disco('circle-half', '#64748B', 'p')}<span class="meio"><b>Tema</b></span>${seg('tema', [['auto', 'Auto'], ['claro', 'Claro'], ['escuro', 'Escuro']], eu.tema, 'mini')}</div></div>
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
@@ -134,7 +133,7 @@ async function buscarEmSilencio() {
 }
 function marcarNovidade(v) {
   VJ.novidade = v || '';
-  $$('[data-ir=ajustes]').forEach((a) => a.classList.toggle('aviso-novo', !!v));
+  $$('[data-ir=ajustes],[data-mais-menu]').forEach((a) => a.classList.toggle('aviso-novo', !!v));
   if (VJ.tela === 'ajustes' && !pilha.length) TELAS.ajustes($('#tela'));
 }
 async function abrirSistema() {

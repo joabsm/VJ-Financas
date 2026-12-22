@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ini_set('display_errors', '0');
-foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'atualizador'] as $m) require_once __DIR__ . "/app/$m.php";
+foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'planos', 'atualizador'] as $m) require_once __DIR__ . "/app/$m.php";
 /* Baixa os dados em um zip. */
 try {
     $u = sessao_usuario();

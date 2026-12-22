@@ -10,6 +10,8 @@ const ROTAS = [
     'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'perfil_trocar' => 1,
     'vinculo' => 1, 'vinculo_convidar' => 1, 'vinculo_cancelar' => 1, 'vinculo_desfazer' => 1, 'convite_aceitar' => 1,
     'resumo' => 2, 'lancamentos' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
+    'orcamentos' => 2, 'orcamento_salvar' => 2, 'orcamento_apagar' => 2,
+    'objetivo' => 2, 'objetivo_salvar' => 2, 'objetivo_mover' => 2, 'objetivo_mov_apagar' => 2, 'objetivo_parar' => 2, 'objetivo_arquivar' => 2, 'objetivo_apagar' => 2,
     'cartao_salvar' => 2, 'cartao_apagar' => 2, 'cartao_reativar' => 2, 'fatura' => 2, 'fatura_pagar' => 2, 'fatura_reabrir' => 2,
     'conta_salvar' => 2, 'conta_apagar' => 2, 'conta_reativar' => 2, 'categoria_salvar' => 2, 'categoria_apagar' => 2, 'categoria_reativar' => 2,
     'backup_bilhete' => 3, 'sistema' => 3, 'sistema_buscar' => 3, 'sistema_baixar' => 3, 'sistema_copiar' => 3, 'sistema_instalar' => 3, 'sistema_concluir' => 3, 'sistema_voltar' => 3,
@@ -18,7 +20,7 @@ const ROTAS = [
 const TRANCADO_PODE = ['sair', 'pin_abrir', 'pin_esqueci', 'trancar'];
 
 try {
-    foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'atualizador'] as $m) require_once __DIR__ . "/app/$m.php";
+    foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'planos', 'atualizador'] as $m) require_once __DIR__ . "/app/$m.php";
     $rota = (string)($_GET['r'] ?? '');
     $origem = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
     if (!isset(ROTAS[$rota]) || $_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_VJ'] ?? '') !== '1'
