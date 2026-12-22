@@ -1,0 +1,253 @@
+'use strict';
+/* Base do aplicativo: estado, pedidos ao servidor, desenho de tela, folhas e avisos. */
+const VJ = { e: JSON.parse(document.getElementById('inicio').textContent), mes: '', cache: {}, tela: '', oculto: false };
+try { VJ.oculto = localStorage.vjOculto === '1'; } catch { /* sem armazenamento */ }
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const raiz = document.documentElement;
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const largo = () => innerWidth >= 960;
+
+/* ---------- html seguro: tudo que entra é escapado, menos outro html`` ---------- */
+class Trecho { constructor(s) { this.s = s; } toString() { return this.s; } }
+const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const juntar = (v) => v == null || v === false || v === true ? '' : v instanceof Trecho ? v.s : Array.isArray(v) ? v.map(juntar).join('') : escapar(v);
+const html = (p, ...v) => new Trecho(p.reduce((a, t, i) => a + t + (i < v.length ? (t.endsWith('aria-pressed="') ? String(!!v[i]) : juntar(v[i])) : ''), ''));
+const por = (el, t) => { el.innerHTML = juntar(t); return el; };
+const ic = (n, c = '') => html`<svg class="ic ${c}" aria-hidden="true"><use href="assets/img/icones.svg?v=${VJ.e.v}#${n}"/></svg>`;
+const marca = () => new Trecho('<svg class="marca" viewBox="190 140 644 574" aria-hidden="true"><path fill="var(--marca)" d="M200 234h76c25 0 44 10 56 32l101 209-52 98-9 2z"/><path fill="url(#gm)" d="M663 234.500h-71c-21 0-34 4.500-42 14.500L381 572l-8.500 3L413 659c49-57 94-122 145.500-222.500L511 465c-22 14-37 32-67 50 34-23 54-53 75-71l53-55c4-2 8-1 12 .5z"/><path fill="var(--marca)" d="M761 310v220c0 110-81 172.500-190 172.500-41 0-77-8.500-107-25l49-74.500c17 9 37 14 62 14 55 0 86.500-32 86.500-87V415z"/><g class="seta"><path fill="#00B377" d="M628 355 745 214l-40-22 117-39.500-9 121-31-30-141 155.500-51-8 23-41z"/><path fill="#00806A" d="m586 409 37 6-80 83z"/></g></svg>');
+
+/* ---------- dinheiro e datas ---------- */
+const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (c) => (c < 0 ? '−' : '') + nf.format(Math.abs(c) / 100);
+const din = (c, cl = '') => html`<span class="n ${cl}"><span class="rs">R$</span>${num(c)}</span>`;
+const lerDin = (s) => { const n = parseInt(String(s).replace(/\D/g, '') || '0', 10); return /[-−]/.test(s) ? -n : n; };
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const maiusc = (s) => s[0].toUpperCase() + s.slice(1);
+const hoje = () => VJ.e.hoje;
+const mesDe = (d) => d.slice(0, 7);
+const somaMes = (m, n) => { const [a, b] = m.split('-').map(Number); const t = a * 12 + b - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
+const nomeMes = (m) => { const [a, b] = m.split('-'); return maiusc(MESES[b - 1]) + (a === hoje().slice(0, 4) ? '' : ' ' + a); };
+const dataLocal = (d) => { const [a, m, x] = d.split('-').map(Number); return new Date(a, m - 1, x); };
+const somaDia = (d, n) => { const x = dataLocal(d); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const curta = (d) => `${d.slice(8)}/${d.slice(5, 7)}` + (d.slice(0, 4) === hoje().slice(0, 4) ? '' : `/${d.slice(2, 4)}`);
+const nomeDia = (d) => d === hoje() ? 'Hoje' : d === somaDia(hoje(), -1) ? 'Ontem' : d === somaDia(hoje(), 1) ? 'Amanhã' : `${SEMANA[dataLocal(d).getDay()]}, ${Number(d.slice(8))}`;
+
+/* ---------- cadastros do perfil aberto ---------- */
+const perfilAtual = () => VJ.e.perfis.find((p) => p.id === VJ.e.perfil) || VJ.e.perfis[0];
+const conta = (id) => VJ.e.contas.find((c) => c.id === id);
+const categoria = (id) => VJ.e.categorias.find((c) => c.id === id);
+const contasAtivas = () => VJ.e.contas.filter((c) => !c.arquivada);
+const TIPO_CONTA = { corrente: ['Conta', 'bank'], carteira: ['Carteira', 'wallet'], poupanca: ['Poupança', 'piggy-bank'], investimento: ['Investimento', 'chart-line-up'], outra: ['Outra', 'coins'] };
+const pessoa = (p, cl = '') => html`<span class="pessoa ${cl}" style="--c:${p.cor}" title="${p.nome}">${(p.nome || '?').trim()[0].toUpperCase()}</span>`;
+const disco = (icone, cor, cl = '') => html`<span class="disco ${cl}" style="--c:${cor}">${ic(icone)}</span>`;
+
+/* ---------- servidor ---------- */
+class Recusa extends Error { constructor(m, campo, tipo) { super(m); this.campo = campo; this.tipo = tipo; } }
+async function pedir(rota, dados = {}) {
+  let t;
+  try {
+    const r = await fetch('api.php?r=' + rota, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-VJ': '1' }, body: JSON.stringify({ perfil: VJ.e.perfil, ...dados }) });
+    t = await r.text();
+  } catch { throw new Recusa('Sem conexão. Verifique a internet.', '', 'rede'); }
+  let j;
+  try { j = JSON.parse(t); } catch {
+    // A hospedagem às vezes pede uma nova verificação do navegador: recarregar resolve.
+    let ja = '1';
+    try { ja = sessionStorage.vjDesafio; sessionStorage.vjDesafio = '1'; } catch { /* segue */ }
+    if (/aes\.js|__test/.test(t) && !ja) { location.reload(); await new Promise(() => {}); }
+    throw new Recusa('O servidor não respondeu. Tente de novo.', '', 'servidor');
+  }
+  try { delete sessionStorage.vjDesafio; } catch { /* segue */ }
+  if (!j.ok) {
+    if (j.tipo === 'entrar' && VJ.e.dentro) { location.reload(); await new Promise(() => {}); }
+    if (j.tipo === 'perfil') { location.reload(); await new Promise(() => {}); }
+    throw new Recusa(j.erro || 'Algo deu errado.', j.campo, j.tipo);
+  }
+  delete j.ok;
+  return j;
+}
+/** Muda dados do perfil: atualiza cadastros, limpa o que estava guardado e redesenha. */
+async function mudar(rota, dados) {
+  const r = await pedir(rota, dados);
+  if (r.contas) { VJ.e.contas = r.contas; VJ.e.categorias = r.categorias; }
+  VJ.cache = {};
+  VJ.atualizar?.();
+  return r;
+}
+
+/* ---------- avisos ---------- */
+let balaoT;
+function avisar(msg, { ruim = false, acao, aoTocar, tempo } = {}) {
+  $('.balao')?.remove();
+  clearTimeout(balaoT);
+  const b = document.createElement('div');
+  b.className = 'balao' + (ruim ? ' ruim' : '');
+  b.setAttribute('role', 'status');
+  por(b, html`<div>${ic(ruim ? 'warning-circle' : 'check-circle-cheio')}<span class="${acao ? '' : 'solto'}">${msg}</span>${acao && html`<button type="button">${acao}</button>`}</div>`);
+  if (b.showPopover) b.popover = 'manual';
+  document.body.append(b);
+  b.showPopover?.();
+  const sair = () => gsap.to(b, { y: 24, opacity: 0, duration: .22, ease: 'power2.in', onComplete: () => b.remove() });
+  $('button', b)?.addEventListener('click', () => { sair(); aoTocar(); });
+  gsap.from(b, { y: 40, opacity: 0, duration: calmo ? 0 : .45, ease: 'back.out(1.6)' });
+  balaoT = setTimeout(sair, tempo || (acao ? 6500 : 3200));
+}
+const falhou = (e) => { if (!(e instanceof Recusa)) console.error(e); avisar(e instanceof Recusa ? e.message : 'Algo deu errado. Tente de novo.', { ruim: true }); };
+
+/* ---------- folhas: sobem no celular, entram pela lateral no computador; o botão voltar fecha ---------- */
+const pilha = [];
+function folha(titulo, conteudo, { classe = '', botao, aoFechar } = {}) {
+  const d = document.createElement('dialog');
+  d.className = 'folha ' + classe;
+  d.setAttribute('aria-label', titulo);
+  por(d, html`<div class="folha-corpo"><header class="cab"><h2>${titulo}</h2>${botao}<button type="button" class="redondo" data-fechar aria-label="Fechar">${ic('x')}</button></header><div class="rolagem">${conteudo}</div></div>`);
+  document.body.append(d);
+  d.showModal();
+  history.pushState({ folha: pilha.length + 1 }, '');
+  const corpo = $('.folha-corpo', d);
+  const f = { el: d, corpo, fechada: false };
+  const lado = largo() && !d.classList.contains('pequena');
+  const fora = lado ? { x: 60, opacity: 0 } : largo() ? { scale: .94, opacity: 0 } : { yPercent: 100 };
+  f.sair = () => new Promise((ok) => {
+    gsap.to(d, { '--v': 0, duration: .2 });
+    gsap.to(corpo, { ...fora, duration: calmo ? 0 : .22, ease: 'power2.in', onComplete: () => { d.close(); d.remove(); aoFechar?.(); ok(); } });
+  });
+  f.fechar = () => f.saindo ||= new Promise((ok) => { f.ok = ok; pilha.at(-1) === f ? history.back() : ok(); });
+  pilha.push(f);
+  gsap.to(d, { '--v': 1, duration: calmo ? 0 : .3 });
+  gsap.from(corpo, { ...fora, duration: calmo ? 0 : .42, ease: 'power3.out', clearProps: 'transform,opacity' });
+  d.addEventListener('cancel', (e) => { e.preventDefault(); f.fechar(); });
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-fechar]')) f.fechar(); });
+  arrastar(f);
+  return f;
+}
+addEventListener('popstate', (e) => {
+  const nivel = e.state?.folha || 0;
+  while (pilha.length > nivel) { const f = pilha.pop(); f.sair().then(() => f.ok?.()); }
+});
+function arrastar(f) {
+  const cab = $('header.cab', f.el);
+  let y0 = null, dy = 0, t0;
+  cab.addEventListener('pointerdown', (e) => { if (largo() || e.target.closest('button')) return; y0 = e.clientY; dy = 0; t0 = e.timeStamp; cab.setPointerCapture(e.pointerId); });
+  cab.addEventListener('pointermove', (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); gsap.set(f.corpo, { y: dy }); });
+  const fim = (e) => { if (y0 === null) return; y0 = null; if (dy > 120 || dy / Math.max(1, e.timeStamp - t0) > .6) f.fechar(); else gsap.to(f.corpo, { y: 0, duration: .35, ease: 'power3.out', clearProps: 'transform' }); };
+  cab.addEventListener('pointerup', fim);
+  cab.addEventListener('pointercancel', fim);
+}
+/** Pergunta curta. Devolve a opção escolhida ou null. */
+function perguntar(titulo, opcoes, texto) {
+  return new Promise((ok) => {
+    let r = null;
+    const f = folha(titulo, html`<div class="forma">${texto && html`<p>${texto}</p>`}${opcoes.map((o, i) => html`<button type="button" class="bt largo ${o.cl || 'leve'}" data-i="${i}">${o.nome}</button>`)}</div>`, { classe: 'pequena', aoFechar: () => ok(r) });
+    f.el.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { r = opcoes[b.dataset.i].valor; f.fechar(); } });
+  });
+}
+
+/* ---------- formulários ---------- */
+const campo = (nome, rotulo, extra = {}) => {
+  const { tipo = 'text', valor = '', olho, ...at } = extra;
+  const attrs = Object.entries(at).filter(([, v]) => v !== false && v != null).map(([k, v]) => new Trecho(` ${k}="${escapar(v === true ? '' : v)}"`));
+  return html`<label class="campo ${olho && 'com-olho'}"><span>${rotulo}</span><input name="${nome}" type="${tipo}" value="${valor}"${attrs}>${olho && html`<button type="button" class="redondo olho" aria-label="Mostrar senha" aria-pressed="false">${ic('eye')}</button>`}</label>`;
+};
+const senhaCampo = (nome, rotulo, uso) => campo(nome, rotulo, { tipo: 'password', olho: true, autocomplete: uso, required: true, minlength: uso === 'new-password' ? 8 : false });
+document.addEventListener('click', (e) => {
+  const o = e.target.closest('.olho');
+  if (!o) return;
+  const i = $('input', o.parentNode), v = i.type === 'password';
+  i.type = v ? 'text' : 'password';
+  o.setAttribute('aria-pressed', v);
+  por(o, ic(v ? 'eye-slash' : 'eye'));
+});
+const lerForma = (f) => { const d = Object.fromEntries(new FormData(f)); $$('input[type=checkbox]', f).forEach((c) => { d[c.name] = c.checked; }); return d; };
+function erroNoCampo(f, nome, msg) {
+  const i = f.elements[nome] || $(`[data-campo="${nome}"]`, f);
+  if (!i) return false;
+  const c = i.closest('.campo') || i.closest('.valorzao');
+  c.classList.add('ruim');
+  const p = document.createElement('p');
+  p.className = 'erro';
+  p.setAttribute('role', 'alert');
+  p.textContent = msg;
+  c.classList.contains('valorzao') ? c.after(p) : c.append(p);
+  i.focus?.({ preventScroll: true });
+  c.scrollIntoView({ block: 'center', behavior: calmo ? 'auto' : 'smooth' });
+  if (!calmo) gsap.fromTo(c, { x: -7 }, { x: 0, duration: .5, ease: 'elastic.out(1.2,.3)', clearProps: 'x' });
+  return true;
+}
+/** Liga um formulário: trava o botão, mostra o erro no campo certo. */
+function ligarForma(f, enviar) {
+  f.noValidate = true;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (f.dataset.indo) return;
+    $$('.erro', f).forEach((x) => x.remove());
+    $$('.ruim', f).forEach((x) => x.classList.remove('ruim'));
+    const ruim = [...f.elements].find((i) => i.willValidate && !i.validity.valid);
+    if (ruim) return void erroNoCampo(f, ruim.name, ruim.validity.valueMissing ? 'Preencha este campo.' : ruim.validity.tooShort ? 'Use pelo menos 8 caracteres.' : ruim.type === 'email' ? 'E-mail inválido.' : 'Valor inválido.');
+    const b = e.submitter || $('[type=submit]', f);
+    f.dataset.indo = 1;
+    b?.classList.add('gira');
+    try { await enviar(lerForma(f), b); } catch (x) { if (!(x instanceof Recusa && x.campo && erroNoCampo(f, x.campo, x.message))) falhou(x); } finally { delete f.dataset.indo; b?.classList.remove('gira'); }
+  });
+  f.addEventListener('input', (e) => { const c = e.target.closest('.campo.ruim'); if (c) { c.classList.remove('ruim'); $('.erro', c)?.remove(); } });
+}
+async function comBotao(b, f) { if (b.classList.contains('gira')) return; b.classList.add('gira'); try { return await f(); } catch (x) { falhou(x); } finally { b.classList.remove('gira'); } }
+
+/* Valor em centavos, digitado da direita para a esquerda */
+function ligarDinheiro(i, { negativo = false, ao } = {}) {
+  const ajustar = () => { i.style.width = i.dataset.solto ? Math.max(4, i.value.length + .4) * .56 + 'em' : ''; };
+  i.addEventListener('input', () => {
+    const v = lerDin(i.value);
+    const neg = negativo && /[-−]/.test(i.value);
+    i.value = v === 0 && !neg ? '' : (neg ? '−' : '') + nf.format(Math.min(Math.abs(v), 99999999999) / 100);
+    ajustar();
+    ao?.(lerDin(i.value));
+  });
+  ajustar();
+}
+
+/* Botões lado a lado com marcador que desliza */
+const seg = (nome, opcoes, valor, cl = '') => html`<div class="seg ${cl}" role="group" data-seg="${nome}" data-valor="${valor}"><i></i>${opcoes.map(([v, r]) => html`<button type="button" data-v="${v}" aria-pressed="${v === valor}">${r}</button>`)}</div>`;
+function ligarSeg(el, ao) {
+  const i = $('i', el);
+  const mover = (anima) => { const b = $('[aria-pressed=true]', el); if (!b || !b.offsetWidth) return; if (!anima) i.style.transition = 'none'; i.style.width = b.offsetWidth + 'px'; i.style.transform = `translateX(${b.offsetLeft}px)`; if (!anima) { void i.offsetWidth; i.style.transition = ''; } };
+  new ResizeObserver(() => mover(false)).observe(el);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    $$('button', el).forEach((x) => x.setAttribute('aria-pressed', x === b));
+    el.dataset.valor = b.dataset.v;
+    mover(true);
+    ao?.(b.dataset.v);
+  });
+}
+
+/* Número que corre até o novo valor */
+function correr(el, para, dur = .7) {
+  const de = Number(el.dataset.c ?? 0);
+  el.dataset.c = para;
+  const alvo = $('.val', el) || el;
+  if (calmo || de === para) { alvo.textContent = num(para); return; }
+  gsap.killTweensOf(el);
+  const o = { v: de };
+  gsap.to(o, { v: para, duration: dur, ease: 'power3.out', onUpdate: () => { if (Number(el.dataset.c) === para) alvo.textContent = num(Math.round(o.v)); } });
+}
+const contador = (c, cl = '') => html`<span class="n ${cl}" data-c="${c}"><span class="rs">R$</span><span class="val">${num(c)}</span></span>`;
+
+function aplicarTema(t) {
+  raiz.dataset.tema = t;
+  try { localStorage.vjTema = t; } catch { /* segue */ }
+  raiz.dataset.modo = t === 'escuro' || (t === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches) ? 'escuro' : 'claro';
+  corBarra();
+}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { if (raiz.dataset.tema === 'auto') aplicarTema('auto'); });
+function corBarra() { $('meta[name=theme-color]').content = getComputedStyle(raiz).getPropertyValue('--hero').trim(); }
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); } catch {
+    const a = document.createElement('textarea'); a.value = t; (pilha.at(-1)?.el || document.body).append(a); a.select(); document.execCommand('copy'); a.remove();
+  }
+  avisar('Copiado');
+}

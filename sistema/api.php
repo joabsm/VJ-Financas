@@ -1,0 +1,44 @@
+<?php
+declare(strict_types=1);
+ini_set('display_errors', '0');
+ob_start();
+
+// Quem pode usar cada rota: 0 = qualquer um, 1 = quem entrou, 2 = dentro de um perfil, 3 = administrador
+const ROTAS = [
+    'entrar' => 0, 'recuperar' => 0, 'digital_pedir' => 0, 'digital_entrar' => 0, 'convite_ver' => 0, 'convite_criar_conta' => 0,
+    'sair' => 1, 'inicio' => 1, 'eu_salvar' => 1, 'senha_trocar' => 1, 'codigo_novo' => 1, 'seguranca' => 1, 'aparelho_sair' => 1,
+    'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'perfil_trocar' => 1,
+    'vinculo' => 1, 'vinculo_convidar' => 1, 'vinculo_cancelar' => 1, 'vinculo_desfazer' => 1, 'convite_aceitar' => 1,
+    'resumo' => 2, 'lancamentos' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
+    'conta_salvar' => 2, 'conta_apagar' => 2, 'conta_reativar' => 2, 'categoria_salvar' => 2, 'categoria_apagar' => 2, 'categoria_reativar' => 2,
+    'sistema' => 3, 'sistema_buscar' => 3, 'sistema_baixar' => 3, 'sistema_copiar' => 3, 'sistema_instalar' => 3, 'sistema_concluir' => 3, 'sistema_voltar' => 3,
+];
+
+try {
+    foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'atualizador'] as $m) require_once __DIR__ . "/app/$m.php";
+    $rota = (string)($_GET['r'] ?? '');
+    $origem = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+    if (!isset(ROTAS[$rota]) || $_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_VJ'] ?? '') !== '1'
+        || ($origem !== '' && parse_url($origem, PHP_URL_HOST) !== dominio())) throw new Aviso('Pedido inválido.');
+    $d = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($d)) $d = [];
+    $nivel = ROTAS[$rota];
+    $args = [$d];
+    if ($nivel > 0) {
+        $u = sessao_usuario() ?? throw new Aviso('Entre de novo.', tipo: 'entrar');
+        if ($nivel === 3 && !$u['admin']) throw new Aviso('Só quem instalou o sistema pode fazer isso.');
+        $args[] = $u;
+        if ($nivel === 2) $args[] = perfil_exigir($u, $d['perfil'] ?? 0);
+    }
+    $r = $rota === 'inicio' ? inicio($u) : ('r_' . $rota)(...$args);
+    ob_end_clean();
+    responder(['ok' => true] + $r);
+} catch (Aviso $e) {
+    ob_end_clean();
+    responder(['ok' => false, 'erro' => $e->getMessage(), 'campo' => $e->campo, 'tipo' => $e->tipo]);
+} catch (Throwable $e) {
+    if (function_exists('registrar_falha')) registrar_falha($e);
+    @ob_end_clean();
+    header('Content-Type: application/json; charset=utf-8');
+    echo '{"ok":false,"erro":"Algo deu errado. Tente de novo.","tipo":"falha"}';
+}

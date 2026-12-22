@@ -1,0 +1,21 @@
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^(app|dados)(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "(\.(sql|md|log|zip|bak|novo)$|^\.)">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  <FilesMatch "\.(woff2|svg|png|css|js)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "^(sw\.js|versao\.json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

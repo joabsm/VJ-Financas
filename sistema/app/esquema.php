@@ -1,0 +1,79 @@
+<?php
+declare(strict_types=1);
+
+/** Cada número é uma mudança do banco. Só acrescente no fim: nunca edite uma já publicada. */
+function esquema_passos(): array
+{
+    $fim = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    return [
+        1 => [
+            "CREATE TABLE IF NOT EXISTS usuarios (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(80) NOT NULL, email VARCHAR(160) NOT NULL,
+                senha VARCHAR(255) NOT NULL, recuperacao CHAR(64) NOT NULL DEFAULT '', cor CHAR(7) NOT NULL DEFAULT '#00A96B',
+                admin TINYINT NOT NULL DEFAULT 0, tema VARCHAR(10) NOT NULL DEFAULT 'auto', perfil_id INT UNSIGNED NULL,
+                chave_digital VARCHAR(64) NOT NULL DEFAULT '', criado_em DATETIME NOT NULL, UNIQUE KEY email (email)) $fim",
+            "CREATE TABLE IF NOT EXISTS sessoes (
+                id VARCHAR(32) PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, segredo CHAR(64) NOT NULL, lembrar TINYINT NOT NULL DEFAULT 0,
+                aparelho VARCHAR(80) NOT NULL DEFAULT '', criado_em DATETIME NOT NULL, visto_em DATETIME NOT NULL, expira_em DATETIME NOT NULL,
+                KEY usuario (usuario_id), KEY expira (expira_em)) $fim",
+            "CREATE TABLE IF NOT EXISTS digitais (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, credencial VARCHAR(500) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                chave TEXT NOT NULL, contador INT UNSIGNED NOT NULL DEFAULT 0, aparelho VARCHAR(80) NOT NULL DEFAULT '', criado_em DATETIME NOT NULL,
+                UNIQUE KEY credencial (credencial), KEY usuario (usuario_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS desafios (
+                id VARCHAR(32) PRIMARY KEY, valor VARCHAR(64) NOT NULL, tipo VARCHAR(20) NOT NULL, usuario_id INT UNSIGNED NULL, expira_em DATETIME NOT NULL) $fim",
+            "CREATE TABLE IF NOT EXISTS tentativas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, chave CHAR(64) NOT NULL, quando DATETIME NOT NULL, KEY chave (chave, quando)) $fim",
+            "CREATE TABLE IF NOT EXISTS perfis (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, tipo VARCHAR(12) NOT NULL DEFAULT 'pessoal',
+                dono_id INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL) $fim",
+            "CREATE TABLE IF NOT EXISTS perfil_membros (
+                perfil_id INT UNSIGNED NOT NULL, usuario_id INT UNSIGNED NOT NULL, ativo TINYINT NOT NULL DEFAULT 1, desde DATETIME NOT NULL,
+                PRIMARY KEY (perfil_id, usuario_id), KEY usuario (usuario_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS convites (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, codigo VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                criado_em DATETIME NOT NULL, expira_em DATETIME NOT NULL, UNIQUE KEY codigo (codigo), KEY usuario (usuario_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS contas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, nome VARCHAR(60) NOT NULL, tipo VARCHAR(16) NOT NULL DEFAULT 'corrente',
+                cor CHAR(7) NOT NULL DEFAULT '#00A96B', saldo_inicial BIGINT NOT NULL DEFAULT 0, no_total TINYINT NOT NULL DEFAULT 1, arquivada TINYINT NOT NULL DEFAULT 0,
+                ordem INT NOT NULL DEFAULT 0, criado_em DATETIME NOT NULL, KEY perfil (perfil_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS categorias (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, pai_id INT UNSIGNED NULL, tipo VARCHAR(10) NOT NULL,
+                nome VARCHAR(60) NOT NULL, icone VARCHAR(40) NOT NULL DEFAULT 'tag', cor CHAR(7) NOT NULL DEFAULT '#00A96B', arquivada TINYINT NOT NULL DEFAULT 0,
+                KEY perfil (perfil_id, tipo)) $fim",
+            "CREATE TABLE IF NOT EXISTS series (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, repeticao VARCHAR(10) NOT NULL, frequencia VARCHAR(12) NOT NULL DEFAULT 'mensal',
+                ancora DATE NOT NULL, ancora_n INT NOT NULL DEFAULT 1, proximo_n INT NOT NULL DEFAULT 2, proxima DATE NULL, fim DATE NULL, total INT NULL,
+                tipo VARCHAR(14) NOT NULL, descricao VARCHAR(120) NOT NULL, valor BIGINT NOT NULL, conta_id INT UNSIGNED NOT NULL, conta_destino_id INT UNSIGNED NULL,
+                categoria_id INT UNSIGNED NULL, obs VARCHAR(500) NOT NULL DEFAULT '', criado_por INT UNSIGNED NOT NULL, KEY perfil (perfil_id, repeticao, proxima)) $fim",
+            "CREATE TABLE IF NOT EXISTS lancamentos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, tipo VARCHAR(14) NOT NULL, descricao VARCHAR(120) NOT NULL,
+                valor BIGINT NOT NULL, data DATE NOT NULL, pago TINYINT NOT NULL DEFAULT 0, pago_em DATE NULL, ref DATE NOT NULL,
+                conta_id INT UNSIGNED NOT NULL, conta_destino_id INT UNSIGNED NULL, categoria_id INT UNSIGNED NULL, serie_id INT UNSIGNED NULL, numero INT NULL,
+                obs VARCHAR(500) NOT NULL DEFAULT '', excluido TINYINT NOT NULL DEFAULT 0, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, alterado_em DATETIME NOT NULL,
+                UNIQUE KEY serie (serie_id, numero), KEY mes (perfil_id, excluido, ref), KEY pendente (perfil_id, excluido, pago, ref), KEY categoria (categoria_id), KEY conta (conta_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS desfazer (
+                id VARCHAR(32) PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, dados MEDIUMTEXT NOT NULL, criado_em DATETIME NOT NULL) $fim",
+        ],
+    ];
+}
+
+function esquema_versao(PDO $pdo): int
+{
+    $pdo->exec('CREATE TABLE IF NOT EXISTS sistema (chave VARCHAR(40) PRIMARY KEY, valor MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    return (int)$pdo->query("SELECT valor FROM sistema WHERE chave='esquema'")->fetchColumn();
+}
+
+/** Aplica o que falta. Devolve quantos passos rodou. */
+function esquema_migrar(PDO $pdo): int
+{
+    $atual = esquema_versao($pdo);
+    $n = 0;
+    foreach (esquema_passos() as $num => $passo) {
+        if ($num <= $atual) continue;
+        foreach ($passo as $cmd) is_callable($cmd) ? $cmd($pdo) : $pdo->exec($cmd);
+        $pdo->prepare("REPLACE INTO sistema (chave, valor) VALUES ('esquema', ?)")->execute([(string)$num]);
+        $n++;
+    }
+    return $n;
+}

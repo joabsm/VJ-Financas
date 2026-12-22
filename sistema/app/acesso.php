@@ -1,0 +1,246 @@
+<?php
+declare(strict_types=1);
+
+const COOKIE = 'vj_sessao';
+
+/* ---------- sessão ---------- */
+function aparelho_nome(): string
+{
+    $a = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    $so = match (true) {
+        str_contains($a, 'iPhone') => 'iPhone', str_contains($a, 'iPad') => 'iPad', str_contains($a, 'Android') => 'Android',
+        str_contains($a, 'Windows') => 'Windows', str_contains($a, 'Mac OS') => 'Mac', str_contains($a, 'Linux') => 'Linux', default => 'Aparelho',
+    };
+    $nav = match (true) {
+        str_contains($a, 'Edg') => 'Edge', str_contains($a, 'OPR') => 'Opera', str_contains($a, 'SamsungBrowser') => 'Samsung', str_contains($a, 'Firefox') => 'Firefox',
+        str_contains($a, 'Chrome') || str_contains($a, 'CriOS') => 'Chrome', str_contains($a, 'Safari') => 'Safari', default => '',
+    };
+    return trim("$so $nav");
+}
+function cookie_gravar(string $valor, int $expira): void
+{
+    $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+    setcookie(COOKIE, $valor, ['expires' => $expira, 'path' => $dir, 'secure' => seguro_https(), 'httponly' => true, 'samesite' => 'Lax']);
+}
+function sessao_criar(int $usuario, bool $lembrar): void
+{
+    q('DELETE FROM sessoes WHERE expira_em < ?', [agora()]);
+    $id = sorteio(18);
+    $seg = sorteio(32);
+    $dur = $lembrar ? 90 * 86400 : 12 * 3600;
+    inserir('sessoes', ['id' => $id, 'usuario_id' => $usuario, 'segredo' => hash('sha256', $seg), 'lembrar' => (int)$lembrar, 'aparelho' => aparelho_nome(),
+        'criado_em' => agora(), 'visto_em' => agora(), 'expira_em' => date('Y-m-d H:i:s', time() + $dur)]);
+    cookie_gravar("$id.$seg", $lembrar ? time() + $dur : 0);
+}
+function sessao_id(): string { return explode('.', (string)($_COOKIE[COOKIE] ?? ''))[0]; }
+function sessao_usuario(): ?array
+{
+    $p = explode('.', (string)($_COOKIE[COOKIE] ?? ''), 2);
+    if (count($p) !== 2) return null;
+    $s = linha('SELECT * FROM sessoes WHERE id=? AND expira_em > ?', [$p[0], agora()]);
+    if (!$s || !hash_equals($s['segredo'], hash('sha256', $p[1]))) return null;
+    if (strtotime($s['visto_em']) < time() - 900) {
+        $dur = $s['lembrar'] ? 90 * 86400 : 12 * 3600;
+        alterar('sessoes', ['visto_em' => agora(), 'expira_em' => date('Y-m-d H:i:s', time() + $dur)], 'id=?', [$s['id']]);
+        if ($s['lembrar']) cookie_gravar($_COOKIE[COOKIE], time() + $dur);
+    }
+    return linha('SELECT * FROM usuarios WHERE id=?', [$s['usuario_id']]);
+}
+function sessao_sair(): void
+{
+    q('DELETE FROM sessoes WHERE id=?', [sessao_id()]);
+    cookie_gravar('', time() - 86400);
+}
+
+/* ---------- limite de tentativas ---------- */
+function freio(string $oque, int $max, int $minutos): void
+{
+    q('DELETE FROM tentativas WHERE quando < ?', [date('Y-m-d H:i:s', time() - 86400)]);
+    $n = (int)um('SELECT COUNT(*) FROM tentativas WHERE chave=? AND quando > ?', [hash('sha256', $oque), date('Y-m-d H:i:s', time() - $minutos * 60)]);
+    if ($n >= $max) throw new Aviso("Muitas tentativas. Aguarde $minutos minutos.");
+}
+function freio_marcar(string $oque): void { inserir('tentativas', ['chave' => hash('sha256', $oque), 'quando' => agora()]); }
+function ip(): string { return (string)($_SERVER['REMOTE_ADDR'] ?? ''); }
+
+/* ---------- conta ---------- */
+function email_ok(array $d): string
+{
+    $e = mb_strtolower(txt($d, 'email', 160));
+    if (!filter_var($e, FILTER_VALIDATE_EMAIL)) throw new Aviso('E-mail inválido.', 'email');
+    return $e;
+}
+function senha_ok(array $d, string $k = 'senha'): string
+{
+    $s = (string)($d[$k] ?? '');
+    if (mb_strlen($s) < 8) throw new Aviso('Use pelo menos 8 caracteres.', $k);
+    if (strlen($s) > 200) throw new Aviso('Senha longa demais.', $k);
+    return $s;
+}
+function codigo_novo(int $usuario): string
+{
+    $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $c = '';
+    for ($i = 0; $i < 16; $i++) $c .= ($i && $i % 4 === 0 ? '-' : '') . $abc[random_int(0, 31)];
+    alterar('usuarios', ['recuperacao' => hash('sha256', str_replace('-', '', $c))], 'id=?', [$usuario]);
+    return $c;
+}
+function usuario_criar(array $d, bool $admin): array
+{
+    $nome = txt($d, 'nome', 80, true, 'Nome');
+    $email = email_ok($d);
+    $senha = senha_ok($d);
+    if (um('SELECT id FROM usuarios WHERE email=?', [$email])) throw new Aviso('Este e-mail já tem conta.', 'email');
+    $id = inserir('usuarios', ['nome' => $nome, 'email' => $email, 'senha' => password_hash($senha, PASSWORD_DEFAULT), 'admin' => (int)$admin,
+        'cor' => $admin ? '#00A96B' : '#3B6FE0', 'chave_digital' => sorteio(24), 'criado_em' => agora()]);
+    $perfil = perfil_criar('Pessoal', 'pessoal', $id, [$id]);
+    alterar('usuarios', ['perfil_id' => $perfil], 'id=?', [$id]);
+    return [$id, codigo_novo($id)];
+}
+
+function r_entrar(array $d): array
+{
+    $email = mb_strtolower(txt($d, 'email', 160));
+    $chave = 'entrar|' . $email . '|' . ip();
+    freio($chave, 6, 15);
+    freio('entrar|' . ip(), 30, 15);
+    $u = linha('SELECT * FROM usuarios WHERE email=?', [$email]);
+    $ok = password_verify((string)($d['senha'] ?? ''), $u['senha'] ?? '$2y$10$C6UzMDM.H6dfI/f/IKcEeO5bW8bC0cVnN5mXcWQ1n8nJ8nQ1lq5bG');
+    if (!$u || !$ok) {
+        freio_marcar($chave);
+        freio_marcar('entrar|' . ip());
+        throw new Aviso('E-mail ou senha incorretos.', 'senha');
+    }
+    if (password_needs_rehash($u['senha'], PASSWORD_DEFAULT)) alterar('usuarios', ['senha' => password_hash((string)$d['senha'], PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
+    q('DELETE FROM tentativas WHERE chave=?', [hash('sha256', $chave)]);
+    sessao_criar($u['id'], !empty($d['lembrar']));
+    return inicio($u);
+}
+function r_sair(): array { sessao_sair(); return []; }
+
+function r_recuperar(array $d): array
+{
+    $email = email_ok($d);
+    freio('recuperar|' . ip(), 8, 30);
+    freio('recuperar|' . $email, 8, 30);
+    $cod = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', (string)($d['codigo'] ?? '')));
+    $u = linha('SELECT * FROM usuarios WHERE email=?', [$email]);
+    if (!$u || $u['recuperacao'] === '' || !hash_equals($u['recuperacao'], hash('sha256', $cod))) {
+        freio_marcar('recuperar|' . ip());
+        freio_marcar('recuperar|' . $email);
+        throw new Aviso('E-mail ou código incorretos.', 'codigo');
+    }
+    $senha = senha_ok($d);
+    alterar('usuarios', ['senha' => password_hash($senha, PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
+    q('DELETE FROM sessoes WHERE usuario_id=?', [$u['id']]);
+    sessao_criar($u['id'], true);
+    $cod = codigo_novo($u['id']);
+    return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$u['id']])) + ['codigo' => $cod];
+}
+
+function r_eu_salvar(array $d, array $u): array
+{
+    $novo = [];
+    if (isset($d['nome'])) $novo['nome'] = txt($d, 'nome', 80, true, 'Nome');
+    if (isset($d['cor'])) $novo['cor'] = cor_ok($d['cor'], $u['cor']);
+    if (isset($d['tema']) && in_array($d['tema'], ['auto', 'claro', 'escuro'], true)) $novo['tema'] = $d['tema'];
+    if (isset($d['email']) && mb_strtolower(trim((string)$d['email'])) !== $u['email']) {
+        $novo['email'] = email_ok($d);
+        if (um('SELECT id FROM usuarios WHERE email=? AND id<>?', [$novo['email'], $u['id']])) throw new Aviso('Este e-mail já tem conta.', 'email');
+    }
+    alterar('usuarios', $novo, 'id=?', [$u['id']]);
+    return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$u['id']]));
+}
+function r_senha_trocar(array $d, array $u): array
+{
+    freio('senha|' . $u['id'], 6, 15);
+    if (!password_verify((string)($d['atual'] ?? ''), $u['senha'])) {
+        freio_marcar('senha|' . $u['id']);
+        throw new Aviso('Senha atual incorreta.', 'atual');
+    }
+    alterar('usuarios', ['senha' => password_hash(senha_ok($d), PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
+    q('DELETE FROM sessoes WHERE usuario_id=? AND id<>?', [$u['id'], sessao_id()]);
+    return [];
+}
+function r_codigo_novo(array $d, array $u): array { return ['codigo' => codigo_novo($u['id'])]; }
+
+function r_seguranca(array $d, array $u): array
+{
+    return [
+        'aparelhos' => array_map(fn($s) => ['id' => $s['id'], 'nome' => $s['aparelho'], 'visto' => $s['visto_em'], 'atual' => $s['id'] === sessao_id()],
+            linhas('SELECT id, aparelho, visto_em FROM sessoes WHERE usuario_id=? AND expira_em > ? ORDER BY visto_em DESC', [$u['id'], agora()])),
+        'digitais' => linhas('SELECT id, aparelho nome, criado_em FROM digitais WHERE usuario_id=? ORDER BY id DESC', [$u['id']]),
+    ];
+}
+function r_aparelho_sair(array $d, array $u): array
+{
+    q('DELETE FROM sessoes WHERE id=? AND usuario_id=?', [(string)($d['id'] ?? ''), $u['id']]);
+    return r_seguranca($d, $u);
+}
+
+/* ---------- digital (WebAuthn) ---------- */
+function dominio(): string { return (string)preg_replace('/:\d+$/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'))); }
+function desafio_criar(string $tipo, ?int $usuario): array
+{
+    q('DELETE FROM desafios WHERE expira_em < ?', [agora()]);
+    $d = ['id' => sorteio(18), 'valor' => sorteio(32)];
+    inserir('desafios', $d + ['tipo' => $tipo, 'usuario_id' => $usuario, 'expira_em' => date('Y-m-d H:i:s', time() + 300)]);
+    return $d;
+}
+/** Confere desafio, origem, domínio e presença do dono. Devolve os dados assinados. */
+function digital_conferir(array $d, string $tipo, string $wa, ?int $usuario): array
+{
+    $des = linha('SELECT * FROM desafios WHERE id=? AND tipo=? AND expira_em > ?', [(string)($d['desafio'] ?? ''), $tipo, agora()]);
+    q('DELETE FROM desafios WHERE id=?', [(string)($d['desafio'] ?? '')]);
+    if (!$des || ($usuario !== null && (int)$des['usuario_id'] !== $usuario)) throw new Aviso('Tempo esgotado. Tente de novo.');
+    $cliente = b64u_ler((string)($d['cliente'] ?? ''));
+    $c = json_decode($cliente, true);
+    $auth = b64u_ler((string)($d['autenticador'] ?? ''));
+    $origem = (seguro_https() ? 'https://' : 'http://') . strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if (!is_array($c) || ($c['type'] ?? '') !== $wa || !hash_equals($des['valor'], (string)($c['challenge'] ?? '')) || strtolower((string)($c['origin'] ?? '')) !== $origem
+        || strlen($auth) < 37 || !hash_equals(hash('sha256', dominio(), true), substr($auth, 0, 32)) || (ord($auth[32]) & 5) !== 5)
+        throw new Aviso('Não foi possível confirmar a digital.');
+    return [$auth, $cliente];
+}
+function r_digital_preparar(array $d, array $u): array
+{
+    $des = desafio_criar('registro', $u['id']);
+    return ['desafio' => $des['id'], 'valor' => $des['valor'], 'dominio' => dominio(), 'usuario' => ['id' => $u['chave_digital'], 'nome' => $u['email'], 'exibir' => $u['nome']],
+        'existentes' => array_column(linhas('SELECT credencial FROM digitais WHERE usuario_id=?', [$u['id']]), 'credencial')];
+}
+function r_digital_salvar(array $d, array $u): array
+{
+    [$auth] = digital_conferir($d, 'registro', 'webauthn.create', $u['id']);
+    $cred = (string)($d['credencial'] ?? '');
+    $tam = strlen($auth) >= 55 ? unpack('n', substr($auth, 53, 2))[1] : 0;
+    if (!$tam || substr($auth, 55, $tam) !== b64u_ler($cred) || strlen($cred) > 500) throw new Aviso('Este aparelho não é compatível.');
+    $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode(b64u_ler((string)($d['chave'] ?? ''))), 64, "\n") . "-----END PUBLIC KEY-----\n";
+    if (!openssl_pkey_get_public($pem)) throw new Aviso('Este aparelho não é compatível.');
+    q('DELETE FROM digitais WHERE credencial=? AND usuario_id=?', [$cred, $u['id']]);
+    inserir('digitais', ['usuario_id' => $u['id'], 'credencial' => $cred, 'chave' => $pem, 'contador' => unpack('N', substr($auth, 33, 4))[1], 'aparelho' => aparelho_nome(), 'criado_em' => agora()]);
+    return r_seguranca($d, $u);
+}
+function r_digital_apagar(array $d, array $u): array
+{
+    q('DELETE FROM digitais WHERE id=? AND usuario_id=?', [numero($d, 'id'), $u['id']]);
+    return r_seguranca($d, $u);
+}
+function r_digital_pedir(): array
+{
+    $des = desafio_criar('entrada', null);
+    return ['desafio' => $des['id'], 'valor' => $des['valor'], 'dominio' => dominio()];
+}
+function r_digital_entrar(array $d): array
+{
+    freio('digital|' . ip(), 20, 15);
+    [$auth, $cliente] = digital_conferir($d, 'entrada', 'webauthn.get', null);
+    $g = linha('SELECT * FROM digitais WHERE credencial=?', [(string)($d['credencial'] ?? '')]);
+    $cont = unpack('N', substr($auth, 33, 4))[1];
+    if (!$g || openssl_verify($auth . hash('sha256', $cliente, true), b64u_ler((string)($d['assinatura'] ?? '')), $g['chave'], OPENSSL_ALGO_SHA256) !== 1
+        || ($g['contador'] > 0 && $cont <= $g['contador'])) {
+        freio_marcar('digital|' . ip());
+        throw new Aviso('Digital não reconhecida. Entre com a senha.');
+    }
+    alterar('digitais', ['contador' => $cont], 'id=?', [$g['id']]);
+    sessao_criar($g['usuario_id'], true);
+    return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$g['usuario_id']]));
+}

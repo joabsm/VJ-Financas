@@ -1,0 +1,245 @@
+'use strict';
+/* Telas: resumo, lançamentos, contas e categorias. */
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['categorias', 'Categorias', 'tag'], ['ajustes', 'Ajustes', 'gear-six']];
+const TELAS = {};
+
+function montarQuadro() {
+  const link = ([r, n, i], cl) => html`<a class="${cl}" href="#/${r}" data-ir="${r}">${ic(i)}<span>${n}</span></a>`;
+  por($('#app'), html`<div class="quadro">
+    <nav class="trilho" aria-label="Menu"><a class="logo" href="#/">${marca()}<span><b>VJ</b> Finanças</span></a>
+      <button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button>${MENU.map((m) => link(m, 'nav'))}
+      <button type="button" class="quem" data-perfis></button></nav>
+    <main class="miolo" id="tela"></main>
+    <nav class="barra" aria-label="Menu">${link(MENU[0])}${link(MENU[1])}<button type="button" class="mais" data-lancar aria-label="Lançar">${ic('plus')}</button>${link(MENU[2])}${link(MENU[4])}</nav></div>`);
+  VJ.mes ||= mesDe(hoje());
+  addEventListener('hashchange', navegar);
+  navegar();
+}
+function navegar() {
+  const [tela, ...resto] = location.hash.replace(/^#\/?/, '').split('/');
+  const t = TELAS[tela] ? tela : '';
+  const mudou = VJ.tela !== t || !$('#tela').childElementCount;
+  VJ.tela = t;
+  $$('[data-ir]').forEach((a) => {
+    const aqui = a.dataset.ir === t || (a.closest('.barra') && t === 'categorias' && a.dataset.ir === 'ajustes');
+    aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    const base = MENU.find((m) => m[0] === a.dataset.ir)[2];
+    $('use', a).setAttribute('href', `assets/img/icones.svg?v=${VJ.e.v}#${base}${aqui ? '-cheio' : ''}`);
+  });
+  const p = perfilAtual();
+  por($('.trilho .quem'), html`<span class="pessoas">${p.membros.map((m) => pessoa(m))}</span><span>${p.nome}</span>${ic('caret-down')}`);
+  if (mudou) scrollTo(0, 0);
+  TELAS[t]($('#tela'), resto, mudou);
+}
+VJ.atualizar = () => { if (VJ.tela !== 'ajustes') TELAS[VJ.tela]?.($('#tela'), [], false); };
+
+VJ.irMes = (m) => {
+  if (m === VJ.mes) return;
+  const lado = m > VJ.mes ? 1 : -1;
+  VJ.mes = m;
+  $$('.mes b').forEach((b) => {
+    if (b.closest('dialog')) return;
+    if (calmo) { por(b, html`<span>${nomeMes(m)}</span>`); return; }
+    gsap.to(b.firstChild, { x: -26 * lado, opacity: 0, duration: .14, ease: 'power2.in', onComplete: () => { por(b, html`<span>${nomeMes(m)}</span>`); gsap.from(b.firstChild, { x: 30 * lado, opacity: 0, duration: .34, ease: 'power3.out' }); } });
+  });
+  VJ.atualizar();
+};
+const linhaMes = () => html`<div class="mes"><button type="button" class="redondo" data-mes="-1" aria-label="Mês anterior">${ic('caret-left')}</button><b data-meses role="button" tabindex="0" aria-label="Escolher mês"><span>${nomeMes(VJ.mes)}</span></b><button type="button" class="redondo" data-mes="1" aria-label="Próximo mês">${ic('caret-right')}</button></div>`;
+const topo1 = () => { const p = perfilAtual(); return html`<div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span>${p.nome}${ic('caret-down')}</button>
+  <span class="so-largo">${linhaMes()}</span><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div><div class="so-estreito">${linhaMes()}</div>`; };
+
+/* Toques que valem em qualquer tela */
+document.addEventListener('click', (e) => {
+  const x = (s) => e.target.closest(s);
+  let b;
+  if ((b = x('[data-mes]'))) VJ.irMes(somaMes(VJ.mes, Number(b.dataset.mes)));
+  else if (x('[data-meses]')) escolherMes();
+  else if ((b = x('[data-lancar]'))) lancar({}, b.dataset.lancar || 'despesa');
+  else if (x('[data-perfis]')) escolherPerfil();
+  else if ((b = x('[data-olho]'))) {
+    VJ.oculto = !VJ.oculto;
+    try { localStorage.vjOculto = VJ.oculto ? '1' : ''; } catch { /* segue */ }
+    document.body.classList.toggle('privado', VJ.oculto);
+    b.setAttribute('aria-pressed', VJ.oculto);
+    por(b, ic(VJ.oculto ? 'eye-slash' : 'eye'));
+  }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('[data-meses]')) escolherMes(); });
+
+/* Passar o dedo no topo troca o mês */
+let dedo = null;
+document.addEventListener('touchstart', (e) => { dedo = e.target.closest('.hero') && !e.target.closest('.grafico-mes') && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener('touchend', (e) => { if (!dedo) return; const dx = e.changedTouches[0].clientX - dedo[0], dy = e.changedTouches[0].clientY - dedo[1]; dedo = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) VJ.irMes(somaMes(VJ.mes, dx < 0 ? 1 : -1)); }, { passive: true });
+
+function escolherPerfil() {
+  const f = folha('Perfil', html`<div>${VJ.e.perfis.map((p) => html`<button type="button" class="item" data-p="${p.id}"><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span><span class="meio"><b>${p.nome}</b></span>${p.id === VJ.e.perfil && ic('check', 'receita')}</button>`)}
+    ${VJ.e.perfis.length < 2 && html`<button type="button" class="item" data-vincular>${disco('user-plus', '#00A96B', 'p')}<span class="meio"><b>Vincular pessoa</b></span></button>`}</div>`, { classe: 'pequena' });
+  f.el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-vincular]')) { await f.fechar(); abrirVinculo(); return; }
+    const b = e.target.closest('[data-p]');
+    if (!b) return;
+    const id = Number(b.dataset.p);
+    if (id !== VJ.e.perfil) { try { entrarPerfil(await pedir('perfil_trocar', { id })); } catch (x) { falhou(x); return; } }
+    f.fechar();
+  });
+}
+/** Recebe os dados de um perfil e redesenha. A cor do topo diz em qual você está. */
+function entrarPerfil(r) {
+  Object.assign(VJ.e, r, { dentro: true });
+  VJ.cache = {};
+  raiz.dataset.perfil = perfilAtual().tipo;
+  corBarra();
+  $('#tela').replaceChildren();
+  navegar();
+}
+
+/* ---------- linhas de lançamento ---------- */
+function linhaLanc(l, { dia = false } = {}) {
+  const c = categoria(l.categoria_id), t = l.tipo === 'transferencia', ct = conta(l.conta_id), para = conta(l.conta_destino_id);
+  const umaConta = !t && contasAtivas().length < 2;
+  const atraso = !l.pago && l.ref < hoje(), quem = perfilAtual().membros.length > 1 && perfilAtual().membros.find((m) => m.id === l.criado_por);
+  return html`<div class="item" data-l="${l.id}"><span class="com-quem">${t ? disco('arrows-left-right', '#2B59C3') : disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quem && pessoa(quem)}</span>
+    <span class="meio"><b>${l.descricao}</b><span class="sub">${dia && !atraso && html`<span class="fixo">${l.ref === hoje() || l.ref === somaDia(hoje(), 1) ? nomeDia(l.ref) : curta(l.ref)}</span>`}${atraso && html`<span class="selo atraso">${ic('warning-circle')}${curta(l.data)}</span>`}
+      ${!umaConta && html`<span class="cta" style="--c:${ct?.cor}"><span>${ct?.nome}${t && html` ${new Trecho('&rsaquo;')} ${para?.nome}`}</span></span>`}${umaConta && !dia && c && c.nome !== l.descricao && html`<span>${c.nome}</span>`}${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}</span></span>
+    <span class="fim">${din(l.valor, l.tipo)}</span>
+    <button type="button" class="abrir" aria-label="Abrir ${l.descricao}"></button>
+    <button type="button" class="ck" aria-pressed="${!!l.pago}" aria-label="${l.tipo === 'receita' ? 'Recebido' : 'Pago'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19 7"/></svg></button></div>`;
+}
+function ligarLancs(el, lista) {
+  el.addEventListener('click', (e) => {
+    const i = e.target.closest('[data-l]');
+    if (!i) return;
+    const l = lista.find((x) => x.id === Number(i.dataset.l));
+    e.target.closest('.ck') ? pagar(l, e.target.closest('.ck')) : e.target.closest('.abrir') && lancar(l);
+  });
+}
+
+/* ---------- resumo ---------- */
+let linhaDoMes, verRank = 'pago', pedidoAtual = 0;
+TELAS[''] = async (el, _, mudou) => {
+  if (mudou || !$('.hero.cheia', el)) {
+    por(el, html`<section class="hero cheia">${topo1()}
+      <div class="trio"><div><small>Inicial</small>${contador(0, 'v-ini')}</div><div class="g"><small>Saldo</small>${contador(0, 'v-sal')}</div><div><small>Previsto</small>${contador(0, 'v-pre')}</div></div>
+      <div class="grafico-mes"></div></section><div class="pagina duas" id="corpo"></div>`);
+    linhaDoMes = new LinhaMes($('.grafico-mes', el));
+  }
+  const eu = ++pedidoAtual, chave = 'r' + VJ.mes;
+  const ver = (r) => {
+    correr($('.v-ini', el), r.totais.inicial); correr($('.v-sal', el), r.totais.saldo, .9); correr($('.v-pre', el), r.totais.previsto);
+    $('.trio', el).classList.toggle('longo', ['inicial', 'saldo', 'previsto'].reduce((s, k) => s + num(r.totais[k]).length, 0) > 23);
+    linhaDoMes.mostrar(r);
+    corpoResumo($('#corpo', el), r);
+  };
+  if (VJ.cache[chave]) return ver(VJ.cache[chave]);
+  try {
+    const r = await pedir('resumo', { mes: VJ.mes });
+    VJ.cache[chave] = r;
+    if (eu === pedidoAtual && VJ.tela === '') ver(r);
+  } catch (e) { if (eu === pedidoAtual) falhou(e); }
+};
+function corpoResumo(el, r) {
+  const m = r.mov, a = r.anterior, temMov = m.rec_prev || m.des_prev || r.pendentes.length;
+  const barra = (v, t, c) => html`<div class="fio" style="--c:var(${c})"><i style="width:${t ? Math.min(100, v / t * 100) : 0}%"></i></div><p class="de">de ${din(t)}</p>`;
+  const totPend = r.pendentes.reduce((s, l) => s + (l.tipo === 'despesa' ? l.valor : 0), 0), nDesp = r.pendentes.filter((l) => l.tipo === 'despesa').length;
+  const cats = r.categorias.map((c) => ({ ...c, v: c[verRank] })).filter((c) => c.v).sort((x, y) => y.v - x.v), totCat = cats.reduce((s, c) => s + c.v, 0);
+  const ultimo = r.fluxo.some((f) => f.receitas || f.despesas);
+  por(el, html`<div class="folga">
+    <section class="papel trio-mov" aria-label="Movimento do mês">
+      <button type="button" data-f="receita"><small>Receitas</small>${din(m.rec, 'receita')}${barra(m.rec, m.rec_prev, '--g-receita')}</button>
+      <button type="button" data-f="despesa"><small>Despesas</small>${din(m.des, 'despesa')}${barra(m.des, m.des_prev, '--g-despesa')}</button>
+      <div><small>Balanço</small>${din(m.rec - m.des)}${a.rec_prev || a.des_prev ? html`<p class="de" style="margin-top:0">${MESES[somaMes(r.mes, -1).slice(5) - 1].slice(0, 3)}: ${din(a.rec - a.des)}</p>` : ''}</div></section>
+    ${!temMov && html`<section class="papel vazio">${marca()}<span>Nada em ${nomeMes(r.mes).toLowerCase()}</span><button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button></section>`}
+    ${r.pendentes.length > 0 && html`<section class="bloco"><header><h2>${nDesp ? html`${nDesp} ${nDesp > 1 ? 'despesas pendentes' : 'despesa pendente'}: ${din(totPend, 'despesa')}` : 'Pendentes'}</h2>${r.pendentes.length > 4 && html`<button type="button" class="bt texto" data-f="pendentes">Ver ${r.pendentes.length}</button>`}</header>
+      <div class="papel pend">${r.pendentes.slice(0, 4).map((l) => linhaLanc(l, { dia: true }))}</div></section>`}
+    ${r.categorias.length > 0 && html`<section class="bloco"><header><h2>Ranking de categorias</h2>${seg('rank', [['pago', 'Pago'], ['total', 'Previsto']], verRank, 'mini')}</header>
+      <div class="papel rank">${cats.length ? cats.slice(0, 7).map((c) => { const k = categoria(c.id); return html`<button type="button" data-cat="${c.id || 0}">${disco(k?.icone || 'tag', k?.cor || '#7A8699', 'p')}<b>${k?.nome || 'Sem categoria'}</b>${din(c.v)}<span class="fio" style="--c:${k?.cor || '#7A8699'}"><i style="width:${c.v / cats[0].v * 100}%"></i></span></button>`; }) : html`<div class="vazio">Nada pago ainda</div>`}</div></section>`}
+    <section class="bloco so-largo"><header><h2>Contas</h2></header><div class="papel"><table class="tabela"><thead><tr><th>Conta</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Previsto</th></tr></thead><tbody>${r.contas.map((c) => html`<tr data-conta="${c.id}"><td><span class="nomeconta">${disco(TIPO_CONTA[c.tipo][1], c.cor, 'p')}${c.nome}</span></td><td>${din(c.receitas)}</td><td>${din(c.despesas)}</td><td><b>${din(c.saldo, c.saldo < 0 && 'despesa')}</b></td><td>${din(c.previsto, c.previsto < 0 && 'despesa')}</td></tr>`)}</tbody>
+      ${r.contas.length > 1 && html`<tfoot><tr><td>Total</td><td>${din(r.contas.reduce((s, c) => s + c.receitas, 0))}</td><td>${din(r.contas.reduce((s, c) => s + c.despesas, 0))}</td><td>${din(r.totais.saldo)}</td><td>${din(r.totais.previsto)}</td></tr></tfoot>`}</table></div></section>
+  </div><div class="folga">
+    <section class="bloco so-estreito"><header><h2>Contas</h2></header><div class="papel">${r.contas.map((c) => html`<button type="button" class="item" data-conta="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b></span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}${c.previsto !== c.saldo && html`<small>Previsto ${din(c.previsto)}</small>`}</span></button>`)}</div></section>
+    ${m.des_prev > 0 && html`<section class="bloco"><header><h2>Despesas por recorrência</h2></header><div class="papel">${rosca(r.recorrencia, 'total')}</div></section>`}
+    ${ultimo && html`<section class="bloco"><header><h2>Fluxo de caixa</h2></header><div class="papel fluxo"></div></section>`}
+  </div>`);
+  $$('.seg', el).forEach((s) => ligarSeg(s, (v) => { verRank = v; corpoResumo(el, r); }));
+  if (ultimo) fluxo($('.fluxo', el), r.fluxo, r.mes);
+  const p = $('.pend', el);
+  if (p) ligarLancs(p, r.pendentes);
+  el.onclick = (e) => {
+    const f = e.target.closest('[data-f]'), c = e.target.closest('[data-conta]'), k = e.target.closest('[data-cat]');
+    if (f) { filtro = { ...FILTRO, tipo: f.dataset.f }; location.hash = '#/lancamentos'; }
+    if (k) { filtro = { ...FILTRO, cat: Number(k.dataset.cat) }; location.hash = '#/lancamentos'; }
+    if (c) { filtro = { ...FILTRO, conta: Number(c.dataset.conta) }; location.hash = '#/lancamentos'; }
+  };
+}
+
+/* ---------- lançamentos ---------- */
+const FILTRO = { tipo: 'todos', conta: 0, cat: null, q: '' };
+let filtro = { ...FILTRO };
+TELAS.lancamentos = async (el, _, mudou) => {
+  if (mudou || !$('.lista-l', el)) {
+    por(el, html`<section class="hero" style="padding-bottom:14px">${topo1()}</section><div class="pagina estreita">
+      <div class="folga" style="gap:14px"><div style="display:flex;gap:10px"><label class="busca">${ic('magnifying-glass')}<input type="search" placeholder="Buscar" aria-label="Buscar" value="${filtro.q}"></label></div><div class="filtros"></div></div><div class="lista-l"></div></div>`);
+    let t;
+    $('.busca input', el).addEventListener('input', (e) => { filtro.q = e.target.value; clearTimeout(t); t = setTimeout(() => TELAS.lancamentos(el, _, false), 300); });
+    $('.filtros', el).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (e.target.closest('[data-limpa]')) { filtro.conta = 0; filtro.cat = null; } else if (b) filtro.tipo = b.dataset.v; else return;
+      TELAS.lancamentos(el, _, false);
+    });
+  }
+  const nomeExtra = filtro.conta ? conta(filtro.conta)?.nome : filtro.cat !== null ? categoria(filtro.cat)?.nome || 'Sem categoria' : '';
+  por($('.filtros', el), html`${nomeExtra && html`<button type="button" class="chip" data-limpa aria-pressed="true">${nomeExtra}${ic('x')}</button>`}${[['todos', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas'], ['transferencia', 'Transferências'], ['pendentes', 'Pendentes']].map(([v, n]) => html`<button type="button" class="chip" data-v="${v}" aria-pressed="${filtro.tipo === v}">${n}</button>`)}`);
+  const eu = ++pedidoAtual, busca = filtro.q.trim().length > 1, chave = 'l' + VJ.mes;
+  let r = !busca && VJ.cache[chave];
+  if (!r) {
+    try { r = busca ? await pedir('buscar', { q: filtro.q.trim() }) : await pedir('lancamentos', { mes: VJ.mes }); if (!busca) VJ.cache[chave] = r; } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+    if (eu !== pedidoAtual || VJ.tela !== 'lancamentos') return;
+  }
+  const passa = (l) => (filtro.tipo === 'todos' || (filtro.tipo === 'pendentes' ? !l.pago : l.tipo === filtro.tipo)) && (!filtro.conta || l.conta_id === filtro.conta || l.conta_destino_id === filtro.conta)
+    && (filtro.cat === null || (l.tipo === 'despesa' && (filtro.cat ? l.categoria_id === filtro.cat || categoria(l.categoria_id)?.pai_id === filtro.cat : !l.categoria_id)));
+  const lista = r.lista.filter(passa), atras = (r.atrasados || []).filter(passa), dias = Map.groupBy ? Map.groupBy(lista, (l) => l.ref) : lista.reduce((m, l) => m.set(l.ref, [...(m.get(l.ref) || []), l]), new Map());
+  const soma = (ls) => ls.reduce((s, l) => s + (l.tipo === 'receita' ? l.valor : l.tipo === 'despesa' ? -l.valor : 0), 0);
+  const novo = document.createElement('div');
+  novo.className = 'lista-l dias';
+  por(novo, lista.length || atras.length ? html`${atras.length > 0 && html`<section><div class="dia despesa"><span>Atrasados</span>${din(soma(atras))}</div><div class="papel">${atras.map((l) => linhaLanc(l))}</div></section>`}
+    ${[...dias].map(([d, ls]) => html`<section><div class="dia"><span>${busca ? `${curta(d)}` : nomeDia(d)}</span>${din(soma(ls))}</div><div class="papel">${ls.map((l) => linhaLanc(l))}</div></section>`)}`
+    : html`<div class="papel vazio">${marca()}<span>${busca ? 'Nada encontrado' : `Nada em ${nomeMes(VJ.mes).toLowerCase()}`}</span>${!busca && html`<button type="button" class="bt cheio" data-lancar="${filtro.tipo === 'receita' || filtro.tipo === 'transferencia' ? filtro.tipo : 'despesa'}">${ic('plus')}Lançar</button>`}</div>`);
+  ligarLancs(novo, [...lista, ...atras]);
+  $('.lista-l', el).replaceWith(novo);
+};
+
+/* ---------- contas ---------- */
+TELAS.contas = (el) => {
+  const ativas = contasAtivas(), velhas = VJ.e.contas.filter((c) => c.arquivada), total = ativas.reduce((s, c) => s + (c.no_total ? c.saldo : 0), 0);
+  const antes = $('.v-tot', el)?.dataset.c;
+  por(el, html`<section class="hero" style="padding-bottom:24px">${html`<div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${perfilAtual().membros.map((m) => pessoa(m))}</span>${perfilAtual().nome}${ic('caret-down')}</button><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div>`}
+    <div class="trio" style="grid-template-columns:1fr"><div class="g"><small>Saldo nas contas</small>${contador(Number(antes || 0), 'v-tot')}</div></div></section>
+    <div class="pagina estreita"><section class="bloco"><header><h2>Contas</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova</button></header>
+      <div class="papel">${ativas.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b><span class="sub"><span>${TIPO_CONTA[c.tipo][0]}</span>${!c.no_total && html`<span class="selo">Fora do total</span>`}</span></span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}</span></button>`)}</div></section>
+      ${ativas.length > 1 && html`<button type="button" class="bt leve largo" data-lancar="transferencia">${ic('arrows-left-right')}Transferir</button>`}
+      ${velhas.length > 0 && html`<section class="bloco"><header><h2>Arquivadas</h2></header><div class="papel">${velhas.map((c) => html`<div class="item">${disco(TIPO_CONTA[c.tipo][1], '#7A8699')}<span class="meio"><b>${c.nome}</b></span><button type="button" class="bt texto" data-volta="${c.id}">Reativar</button></div>`)}</div></section>`}</div>`);
+  correr($('.v-tot', el), total);
+  $('.pagina', el).addEventListener('click', (e) => {
+    const c = e.target.closest('[data-c]'), v = e.target.closest('[data-volta]');
+    if (c) editarConta(conta(Number(c.dataset.c)));
+    if (e.target.closest('[data-nova]')) editarConta();
+    if (v) mudar('conta_reativar', { id: Number(v.dataset.volta) }).catch(falhou);
+  });
+};
+
+/* ---------- categorias ---------- */
+let tipoCat = 'despesa';
+TELAS.categorias = (el) => {
+  const todas = VJ.e.categorias.filter((c) => c.tipo === tipoCat), pais = todas.filter((c) => !c.pai_id && !c.arquivada), velhas = todas.filter((c) => c.arquivada && !c.pai_id);
+  por(el, html`<div class="pagina estreita" style="padding-top:calc(18px + env(safe-area-inset-top))"><section class="bloco"><header><h2 style="font-size:26px">Categorias</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova</button></header>
+    ${seg('tipo', [['despesa', 'Despesas'], ['receita', 'Receitas']], tipoCat)}</section>
+    <div class="papel">${pais.map((c) => { const f = todas.filter((x) => x.pai_id === c.id && !x.arquivada); return html`<div class="item">${disco(c.icone, c.cor)}<span class="meio"><b>${c.nome}</b>${f.length > 0 && html`<span style="display:flex;flex-wrap:wrap;gap:6px;padding:5px 0 3px">${f.map((x) => html`<button type="button" class="chip" style="min-height:36px;padding:0 12px;font-size:14px;position:relative;z-index:1" data-k="${x.id}">${x.nome}</button>`)}</span>`}</span>${ic('caret-right')}<button type="button" class="abrir" data-k="${c.id}" aria-label="Editar ${c.nome}"></button></div>`; })}</div>
+    ${velhas.length > 0 && html`<section class="bloco"><header><h2>Arquivadas</h2></header><div class="papel">${velhas.map((c) => html`<div class="item">${disco(c.icone, '#7A8699')}<span class="meio"><b>${c.nome}</b></span><button type="button" class="bt texto" data-volta="${c.id}">Reativar</button></div>`)}</div></section>`}</div>`);
+  ligarSeg($('.seg', el), (v) => { tipoCat = v; setTimeout(() => TELAS.categorias(el), calmo ? 0 : 220); });
+  $('.pagina', el).addEventListener('click', (e) => {
+    const k = e.target.closest('[data-k]'), v = e.target.closest('[data-volta]');
+    if (k) editarCategoria(categoria(Number(k.dataset.k)));
+    if (e.target.closest('[data-nova]')) editarCategoria({ tipo: tipoCat });
+    if (v) mudar('categoria_reativar', { id: Number(v.dataset.volta) }).catch(falhou);
+  });
+};

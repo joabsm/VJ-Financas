@@ -1,0 +1,342 @@
+<?php
+declare(strict_types=1);
+
+const TIPOS_CONTA = ['corrente', 'carteira', 'poupanca', 'investimento', 'outra'];
+const FREQUENCIAS = ['semanal', 'quinzenal', 'mensal', 'bimestral', 'trimestral', 'semestral', 'anual'];
+
+/* ---------- contas e categorias ---------- */
+function cadastro(int $perfil): array
+{
+    $contas = linhas("SELECT c.id, c.nome, c.tipo, c.cor, c.no_total, c.arquivada, c.saldo_inicial +
+            COALESCE((SELECT SUM(CASE WHEN tipo='receita' THEN valor ELSE -valor END) FROM lancamentos l WHERE l.conta_id=c.id AND l.excluido=0 AND l.pago=1),0) +
+            COALESCE((SELECT SUM(valor) FROM lancamentos t WHERE t.conta_destino_id=c.id AND t.excluido=0 AND t.pago=1),0) AS saldo
+        FROM contas c WHERE c.perfil_id=? ORDER BY c.arquivada, c.ordem, c.id", [$perfil]);
+    foreach ($contas as &$c) { $c['saldo'] = (int)$c['saldo']; $c['no_total'] = (bool)$c['no_total']; $c['arquivada'] = (bool)$c['arquivada']; }
+    $cats = linhas('SELECT id, pai_id, tipo, nome, icone, cor, arquivada FROM categorias WHERE perfil_id=? ORDER BY arquivada, id', [$perfil]);
+    foreach ($cats as &$k) $k['arquivada'] = (bool)$k['arquivada'];
+    return ['contas' => $contas, 'categorias' => $cats];
+}
+function conta_do_perfil(int $perfil, mixed $id, string $campo = 'conta_id'): array
+{
+    return linha('SELECT * FROM contas WHERE id=? AND perfil_id=?', [(int)$id, $perfil]) ?? throw new Aviso('Escolha a conta.', $campo);
+}
+function r_conta_salvar(array $d, array $u, int $perfil): array
+{
+    $c = ['nome' => txt($d, 'nome', 60, true, 'Nome'), 'tipo' => in_array($d['tipo'] ?? '', TIPOS_CONTA, true) ? $d['tipo'] : 'corrente',
+        'cor' => cor_ok($d['cor'] ?? null), 'no_total' => (int)($d['no_total'] ?? true)];
+    $saldo = numero($d, 'saldo');
+    if (!empty($d['id'])) {
+        $a = conta_do_perfil($perfil, $d['id'], 'nome');
+        $atual = array_column(cadastro($perfil)['contas'], 'saldo', 'id')[$a['id']];
+        $c['saldo_inicial'] = $a['saldo_inicial'] + ($saldo - $atual);   // o saldo informado passa a valer
+        alterar('contas', $c, 'id=?', [$a['id']]);
+    } else {
+        inserir('contas', $c + ['perfil_id' => $perfil, 'saldo_inicial' => $saldo, 'criado_em' => agora(), 'ordem' => (int)um('SELECT COALESCE(MAX(ordem),0)+1 FROM contas WHERE perfil_id=?', [$perfil])]);
+    }
+    return cadastro($perfil);
+}
+function r_conta_apagar(array $d, array $u, int $perfil): array
+{
+    $c = conta_do_perfil($perfil, $d['id'] ?? 0);
+    if ((int)um('SELECT COUNT(*) FROM contas WHERE perfil_id=? AND arquivada=0 AND id<>?', [$perfil, $c['id']]) === 0) throw new Aviso('Deixe pelo menos uma conta ativa.');
+    if (um('SELECT 1 FROM lancamentos WHERE (conta_id=? OR conta_destino_id=?) AND excluido=0 LIMIT 1', [$c['id'], $c['id']])) alterar('contas', ['arquivada' => 1], 'id=?', [$c['id']]);
+    else q('DELETE FROM contas WHERE id=?', [$c['id']]);
+    return cadastro($perfil);
+}
+function r_conta_reativar(array $d, array $u, int $perfil): array
+{
+    alterar('contas', ['arquivada' => 0], 'id=? AND perfil_id=?', [numero($d, 'id'), $perfil]);
+    return cadastro($perfil);
+}
+
+function r_categoria_salvar(array $d, array $u, int $perfil): array
+{
+    $tipo = ($d['tipo'] ?? '') === 'receita' ? 'receita' : 'despesa';
+    $c = ['nome' => txt($d, 'nome', 60, true, 'Nome'), 'icone' => icone_ok($d['icone'] ?? null, 'tag'), 'cor' => cor_ok($d['cor'] ?? null), 'pai_id' => null];
+    $id = numero($d, 'id');
+    if ($pai = numero($d, 'pai_id')) {
+        $p = linha('SELECT * FROM categorias WHERE id=? AND perfil_id=? AND tipo=? AND pai_id IS NULL', [$pai, $perfil, $tipo]);
+        if (!$p || $pai === $id) throw new Aviso('Categoria principal inválida.', 'pai_id');
+        if ($id && um('SELECT 1 FROM categorias WHERE pai_id=? LIMIT 1', [$id])) throw new Aviso('Esta categoria já tem subcategorias.', 'pai_id');
+        $c['pai_id'] = $pai;
+    }
+    if ($id) {
+        alterar('categorias', $c, 'id=? AND perfil_id=?', [$id, $perfil]);
+        q('UPDATE categorias SET cor=? WHERE pai_id=? AND perfil_id=?', [$c['cor'], $id, $perfil]);
+    } else inserir('categorias', $c + ['tipo' => $tipo, 'perfil_id' => $perfil]);
+    return cadastro($perfil);
+}
+function r_categoria_apagar(array $d, array $u, int $perfil): array
+{
+    $id = numero($d, 'id');
+    $ids = [$id, ...array_column(linhas('SELECT id FROM categorias WHERE pai_id=? AND perfil_id=?', [$id, $perfil]), 'id')];
+    $in = implode(',', array_map('intval', $ids));
+    if (um("SELECT 1 FROM lancamentos WHERE categoria_id IN ($in) AND perfil_id=? AND excluido=0 LIMIT 1", [$perfil])) q("UPDATE categorias SET arquivada=1 WHERE id IN ($in) AND perfil_id=?", [$perfil]);
+    else q("DELETE FROM categorias WHERE id IN ($in) AND perfil_id=?", [$perfil]);
+    return cadastro($perfil);
+}
+function r_categoria_reativar(array $d, array $u, int $perfil): array
+{
+    alterar('categorias', ['arquivada' => 0], '(id=? OR pai_id=?) AND perfil_id=?', [numero($d, 'id'), numero($d, 'id'), $perfil]);
+    return cadastro($perfil);
+}
+
+/* ---------- repetição ---------- */
+function data_na_serie(string $ancora, string $freq, int $k): string
+{
+    $a = new DateTimeImmutable($ancora);
+    if ($freq === 'semanal') return $a->modify(($k * 7) . ' days')->format('Y-m-d');
+    if ($freq === 'quinzenal') return $a->modify(($k * 14) . ' days')->format('Y-m-d');
+    $m = $k * ['mensal' => 1, 'bimestral' => 2, 'trimestral' => 3, 'semestral' => 6, 'anual' => 12][$freq];
+    $mes = $a->modify('first day of this month')->modify("$m months");
+    return $mes->format('Y-m-') . str_pad((string)min((int)$a->format('d'), (int)$mes->format('t')), 2, '0', STR_PAD_LEFT);
+}
+/** Cria as próximas ocorrências das fixas até a data pedida. */
+function series_garantir(int $perfil, string $ate): void
+{
+    $ate = min($ate, date('Y-m-d', strtotime('+5 years')));
+    foreach (linhas("SELECT * FROM series WHERE perfil_id=? AND repeticao='fixa' AND proxima IS NOT NULL AND proxima<=?", [$perfil, $ate]) as $s) {
+        $n = $s['proximo_n'];
+        $data = $s['proxima'];
+        for ($i = 0; $i < 400 && $data <= $ate && (!$s['fim'] || $data <= $s['fim']); $i++) {
+            inserir('lancamentos', ['perfil_id' => $perfil, 'tipo' => $s['tipo'], 'descricao' => $s['descricao'], 'valor' => $s['valor'], 'data' => $data, 'ref' => $data,
+                'conta_id' => $s['conta_id'], 'conta_destino_id' => $s['conta_destino_id'], 'categoria_id' => $s['categoria_id'], 'serie_id' => $s['id'], 'numero' => $n,
+                'obs' => $s['obs'], 'criado_por' => $s['criado_por'], 'criado_em' => agora(), 'alterado_em' => agora()], 'INSERT IGNORE');
+            $n++;
+            $data = data_na_serie($s['ancora'], $s['frequencia'], $n - $s['ancora_n']);
+        }
+        alterar('series', ['proximo_n' => $n, 'proxima' => $s['fim'] && $data > $s['fim'] ? null : $data], 'id=?', [$s['id']]);
+    }
+}
+
+/* ---------- lançamentos ---------- */
+function lanc_campos(array $d, int $perfil): array
+{
+    $tipo = in_array($d['tipo'] ?? '', ['receita', 'despesa', 'transferencia'], true) ? $d['tipo'] : 'despesa';
+    $valor = numero($d, 'valor');
+    if ($valor <= 0) throw new Aviso('Informe o valor.', 'valor');
+    if ($valor > 99_999_999_999) throw new Aviso('Valor alto demais.', 'valor');
+    $conta = conta_do_perfil($perfil, $d['conta_id'] ?? 0);
+    $destino = $cat = null;
+    if ($tipo === 'transferencia') {
+        $destino = conta_do_perfil($perfil, $d['conta_destino_id'] ?? 0, 'conta_destino_id')['id'];
+        if ($destino === $conta['id']) throw new Aviso('Escolha contas diferentes.', 'conta_destino_id');
+    } elseif ($id = numero($d, 'categoria_id')) {
+        $cat = linha('SELECT id, nome FROM categorias WHERE id=? AND perfil_id=? AND tipo=?', [$id, $perfil, $tipo]) ?? throw new Aviso('Categoria inválida.', 'categoria_id');
+    }
+    return ['tipo' => $tipo, 'valor' => $valor, 'conta_id' => $conta['id'], 'conta_destino_id' => $destino, 'categoria_id' => $cat['id'] ?? null,
+        'descricao' => txt($d, 'descricao') ?: ($cat['nome'] ?? ['receita' => 'Receita', 'despesa' => 'Despesa', 'transferencia' => 'Transferência'][$tipo]), 'obs' => txt($d, 'obs', 500)];
+}
+function pagamento(array $d, string $data): array
+{
+    $pago = !empty($d['pago']);
+    $em = $pago ? min(!empty($d['pago_em']) ? data_ok($d['pago_em'], 'pago_em') : $data, hoje()) : null;
+    return ['pago' => (int)$pago, 'pago_em' => $em, 'ref' => $em ?? $data];
+}
+function lanc_do_perfil(int $perfil, mixed $id): array
+{
+    return linha('SELECT * FROM lancamentos WHERE id=? AND perfil_id=? AND excluido=0', [(int)$id, $perfil]) ?? throw new Aviso('Este lançamento não existe mais.');
+}
+
+function r_lancamento_salvar(array $d, array $u, int $perfil): array
+{
+    $campos = lanc_campos($d, $perfil);
+    $data = data_ok($d['data'] ?? '');
+    $rep = in_array($d['repeticao'] ?? '', ['fixa', 'parcelada'], true) ? $d['repeticao'] : 'unica';
+    $freq = in_array($d['frequencia'] ?? '', FREQUENCIAS, true) ? $d['frequencia'] : 'mensal';
+    $antigo = !empty($d['id']) ? lanc_do_perfil($perfil, $d['id']) : null;
+
+    transacao(function () use ($campos, $data, $rep, $freq, $antigo, $d, $u, $perfil) {
+        $novo = ['alterado_em' => agora()];
+        if ($antigo && ($antigo['serie_id'] || $rep === 'unica')) {
+            $escopo = $antigo['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
+            alterar('lancamentos', $campos + ['data' => $data] + pagamento($d, $data) + $novo, 'id=?', [$antigo['id']]);
+            if ($escopo === 'este') return;
+            $s = linha('SELECT * FROM series WHERE id=?', [$antigo['serie_id']]);
+            $n = $antigo['numero'];
+            $onde = 'serie_id=? AND excluido=0 AND id<>?' . ($escopo === 'proximos' ? ' AND numero>' . (int)$n : '');
+            alterar('lancamentos', $campos + $novo, $onde, [$s['id'], $antigo['id']]);
+            $serie = $campos;
+            if ($data !== $antigo['data']) {
+                $serie += ['ancora' => $data, 'ancora_n' => $n];
+                foreach (linhas("SELECT id, numero FROM lancamentos WHERE $onde AND pago=0", [$s['id'], $antigo['id']]) as $o) {
+                    $nd = data_na_serie($data, $s['frequencia'], $o['numero'] - $n);
+                    alterar('lancamentos', ['data' => $nd, 'ref' => $nd], 'id=?', [$o['id']]);
+                }
+                if ($s['repeticao'] === 'fixa' && $s['proxima']) $serie['proxima'] = data_na_serie($data, $s['frequencia'], $s['proximo_n'] - $n);
+            }
+            alterar('series', $serie, 'id=?', [$s['id']]);
+            return;
+        }
+        $base = $campos + ['perfil_id' => $perfil, 'criado_por' => $antigo['criado_por'] ?? $u['id'], 'criado_em' => $antigo['criado_em'] ?? agora()] + $novo;
+        if ($antigo) q('DELETE FROM lancamentos WHERE id=?', [$antigo['id']]);
+        if ($rep === 'unica') {
+            inserir('lancamentos', $base + ['data' => $data] + pagamento($d, $data));
+            return;
+        }
+        $serie = $campos + ['perfil_id' => $perfil, 'repeticao' => $rep, 'criado_por' => $u['id']];
+        if ($rep === 'fixa') {
+            $sid = inserir('series', $serie + ['frequencia' => $freq, 'ancora' => $data, 'ancora_n' => 1, 'proximo_n' => 2, 'proxima' => data_na_serie($data, $freq, 1)]);
+            inserir('lancamentos', $base + ['data' => $data, 'serie_id' => $sid, 'numero' => 1] + pagamento($d, $data));
+            return;
+        }
+        $total = numero($d, 'parcelas');
+        $de = max(1, numero($d, 'parcela_inicial'));
+        if ($total < 2 || $total > 420) throw new Aviso('Use de 2 a 420 parcelas.', 'parcelas');
+        if ($de > $total) throw new Aviso('A parcela inicial passa do total.', 'parcela_inicial');
+        $porParcela = ($d['valor_modo'] ?? '') === 'parcela';
+        $cada = $porParcela ? $campos['valor'] : intdiv($campos['valor'], $total);
+        $sobra = $porParcela ? 0 : $campos['valor'] % $total;
+        if ($cada <= 0) throw new Aviso('Valor baixo demais para dividir.', 'valor');
+        $sid = inserir('series', ['valor' => $cada] + $serie + ['frequencia' => $freq, 'ancora' => $data, 'ancora_n' => $de, 'total' => $total]);
+        for ($n = $de; $n <= $total; $n++) {
+            $dt = data_na_serie($data, $freq, $n - $de);
+            inserir('lancamentos', ['valor' => $cada + ($n <= $sobra ? 1 : 0)] + $base + ['data' => $dt, 'serie_id' => $sid, 'numero' => $n]
+                + ($n === $de ? pagamento($d, $dt) : ['pago' => 0, 'pago_em' => null, 'ref' => $dt]));
+        }
+    });
+    return cadastro($perfil);
+}
+function r_lancamento_pagar(array $d, array $u, int $perfil): array
+{
+    $l = lanc_do_perfil($perfil, $d['id'] ?? 0);
+    $pago = !empty($d['pago']);
+    // Marcar pago hoje; ao desmarcar, volta para o vencimento.
+    alterar('lancamentos', pagamento(['pago' => $pago, 'pago_em' => $d['pago_em'] ?? hoje()], $l['data']) + ['alterado_em' => agora()], 'id=?', [$l['id']]);
+    return cadastro($perfil);
+}
+function r_lancamento_apagar(array $d, array $u, int $perfil): array
+{
+    $l = lanc_do_perfil($perfil, $d['id'] ?? 0);
+    $escopo = $l['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
+    $lote = sorteio(12);
+    $guardar = ['ids' => [$l['id']]];
+    transacao(function () use ($l, $escopo, $lote, &$guardar, $perfil) {
+        if ($escopo !== 'este') {
+            $s = linha('SELECT * FROM series WHERE id=?', [$l['serie_id']]);
+            $guardar = ['serie' => $s['id'], 'fim' => $s['fim'], 'proxima' => $s['proxima'],
+                'ids' => array_column(linhas('SELECT id FROM lancamentos WHERE serie_id=? AND excluido=0' . ($escopo === 'proximos' ? ' AND numero>=' . (int)$l['numero'] : ''), [$s['id']]), 'id')];
+            alterar('series', ['proxima' => null], 'id=?', [$s['id']]);
+        }
+        q('UPDATE lancamentos SET excluido=1 WHERE id IN (' . implode(',', array_map('intval', $guardar['ids'])) . ') AND perfil_id=?', [$perfil]);
+        q('DELETE FROM desfazer WHERE criado_em < ?', [date('Y-m-d H:i:s', time() - 7 * 86400)]);
+        inserir('desfazer', ['id' => $lote, 'perfil_id' => $perfil, 'dados' => json_encode($guardar), 'criado_em' => agora()]);
+    });
+    return cadastro($perfil) + ['lote' => $lote, 'quantos' => count($guardar['ids'])];
+}
+function r_lancamento_desfazer(array $d, array $u, int $perfil): array
+{
+    $r = linha('SELECT * FROM desfazer WHERE id=? AND perfil_id=?', [(string)($d['lote'] ?? ''), $perfil]) ?? throw new Aviso('Não dá mais para desfazer.');
+    $g = json_decode($r['dados'], true);
+    transacao(function () use ($g, $r, $perfil) {
+        q('UPDATE lancamentos SET excluido=0 WHERE id IN (' . implode(',', array_map('intval', $g['ids'])) . ') AND perfil_id=?', [$perfil]);
+        if (!empty($g['serie'])) alterar('series', ['fim' => $g['fim'], 'proxima' => $g['proxima']], 'id=? AND perfil_id=?', [$g['serie'], $perfil]);
+        q('DELETE FROM desfazer WHERE id=?', [$r['id']]);
+    });
+    return cadastro($perfil);
+}
+
+const LANC_SELECT = "SELECT l.id, l.tipo, l.descricao, l.valor, l.data, l.pago, l.pago_em, l.ref, l.conta_id, l.conta_destino_id, l.categoria_id, l.numero, l.obs, l.criado_por,
+    s.repeticao, s.frequencia, s.total FROM lancamentos l LEFT JOIN series s ON s.id=l.serie_id WHERE l.perfil_id=? AND l.excluido=0";
+
+function mes_limites(array $d): array
+{
+    $m = (string)($d['mes'] ?? '');
+    if (!preg_match('/^20\d\d-(0[1-9]|1[0-2])$/', $m)) $m = date('Y-m');
+    return [$m, "$m-01", date('Y-m-t', strtotime("$m-01"))];
+}
+function r_lancamentos(array $d, array $u, int $perfil): array
+{
+    [$m, $ini, $fim] = mes_limites($d);
+    series_garantir($perfil, $fim);
+    return ['mes' => $m, 'lista' => linhas(LANC_SELECT . ' AND l.ref BETWEEN ? AND ? ORDER BY l.ref DESC, l.id DESC', [$perfil, $ini, $fim]),
+        'atrasados' => $m === date('Y-m') ? linhas(LANC_SELECT . ' AND l.pago=0 AND l.ref < ? ORDER BY l.ref, l.id', [$perfil, $ini]) : []];
+}
+function r_buscar(array $d, array $u, int $perfil): array
+{
+    $t = txt($d, 'q', 60);
+    if (mb_strlen($t) < 2) return ['lista' => []];
+    return ['lista' => linhas(LANC_SELECT . ' AND l.descricao LIKE ? ORDER BY l.ref DESC, l.id DESC LIMIT 80', [$perfil, '%' . addcslashes($t, '%_\\') . '%'])];
+}
+/** Lançamentos parecidos, para completar descrição, categoria e conta. */
+function r_sugestoes(array $d, array $u, int $perfil): array
+{
+    $t = txt($d, 'q', 60);
+    $tipo = ($d['tipo'] ?? '') === 'receita' ? 'receita' : 'despesa';
+    return ['lista' => mb_strlen($t) < 2 ? [] : linhas("SELECT descricao, categoria_id, conta_id FROM lancamentos WHERE id IN
+        (SELECT MAX(id) FROM lancamentos WHERE perfil_id=? AND excluido=0 AND tipo=? AND descricao LIKE ? GROUP BY descricao) ORDER BY id DESC LIMIT 5", [$perfil, $tipo, addcslashes($t, '%_\\') . '%'])];
+}
+
+/* ---------- painel do mês ---------- */
+function r_resumo(array $d, array $u, int $perfil): array
+{
+    [$m, $ini, $fim] = mes_limites($d);
+    series_garantir($perfil, $fim);
+    $atual = date('Y-m');
+    $futuro = $m > $atual;
+    $hoje = hoje();
+
+    // Um movimento por conta; a transferência vira saída de uma e entrada na outra.
+    $mov = "SELECT conta_id c, tipo t, CASE WHEN tipo='receita' THEN valor ELSE -valor END v, pago, ref FROM lancamentos WHERE perfil_id=? AND excluido=0
+        UNION ALL SELECT conta_destino_id, 'entrada', valor, pago, ref FROM lancamentos WHERE perfil_id=? AND excluido=0 AND tipo='transferencia'";
+    $som = fn(string $c) => "COALESCE(SUM(CASE WHEN $c THEN v ELSE 0 END),0)";
+    $por = [];
+    foreach (linhas("SELECT c, {$som("ref<'$ini' AND pago=1")} pa, {$som("ref<'$ini' AND pago=0")} na, {$som("ref>='$ini' AND pago=1")} pm, {$som("ref>='$ini' AND pago=0")} nm,
+        {$som("ref>='$ini' AND t='receita' AND pago=1")} rec, {$som("ref>='$ini' AND t='despesa' AND pago=1")} des
+        FROM ($mov) x WHERE ref<='$fim' GROUP BY c", [$perfil, $perfil]) as $r) $por[$r['c']] = array_map('intval', $r);
+
+    $contas = [];
+    $tot = ['inicial' => 0, 'saldo' => 0, 'previsto' => 0];
+    $foraDoTotal = [];
+    foreach (linhas('SELECT id, nome, tipo, cor, no_total, arquivada, saldo_inicial FROM contas WHERE perfil_id=? ORDER BY ordem, id', [$perfil]) as $c) {
+        $x = $por[$c['id']] ?? ['pa' => 0, 'na' => 0, 'pm' => 0, 'nm' => 0, 'rec' => 0, 'des' => 0];
+        $inicial = $c['saldo_inicial'] + $x['pa'] + ($futuro ? $x['na'] : 0);
+        $saldo = $inicial + $x['pm'];
+        $previsto = $saldo + $x['nm'] + ($futuro ? 0 : $x['na']);
+        if ($c['no_total']) { $tot['inicial'] += $inicial; $tot['saldo'] += $saldo; $tot['previsto'] += $previsto; } else $foraDoTotal[] = $c['id'];
+        if (!$c['arquivada'] || $saldo || $previsto) $contas[] = ['id' => $c['id'], 'nome' => $c['nome'], 'tipo' => $c['tipo'], 'cor' => $c['cor'], 'no_total' => (bool)$c['no_total'],
+            'receitas' => $x['rec'], 'despesas' => -$x['des'], 'saldo' => $saldo, 'previsto' => $previsto];
+    }
+
+    // Linha do mês, dia a dia: o que já aconteceu e o que ainda vem.
+    $fora = $foraDoTotal ? ' AND c NOT IN (' . implode(',', array_map('intval', $foraDoTotal)) . ')' : '';
+    $dias = (int)substr($fim, 8);
+    $corte = $m < $atual ? $dias : ($futuro ? 0 : (int)substr($hoje, 8));
+    $real = $prev = array_fill(0, $dias + 1, 0);
+    foreach (linhas("SELECT ref, pago, SUM(v) v FROM ($mov) x WHERE ref BETWEEN '$ini' AND '$fim'$fora GROUP BY ref, pago", [$perfil, $perfil]) as $r) {
+        $dia = (int)substr($r['ref'], 8);
+        if ($r['pago']) $real[$dia] += (int)$r['v'];
+        else $prev[max($dia, min($corte + 1, $dias))] += (int)$r['v'];
+    }
+    if (!$futuro) $prev[min($corte + 1, $dias)] += (int)um("SELECT COALESCE(SUM(v),0) FROM ($mov) x WHERE ref<'$ini' AND pago=0$fora", [$perfil, $perfil]);
+    $linha = [];
+    $s = $tot['inicial'];
+    for ($i = 1; $i <= $dias; $i++) $linha[] = $s += $real[$i] + $prev[$i];
+
+    $soma = fn(string $a, string $b) => array_map('intval', linha("SELECT COALESCE(SUM(CASE WHEN tipo='receita' AND pago=1 THEN valor END),0) rec, COALESCE(SUM(CASE WHEN tipo='receita' THEN valor END),0) rec_prev,
+        COALESCE(SUM(CASE WHEN tipo='despesa' AND pago=1 THEN valor END),0) des, COALESCE(SUM(CASE WHEN tipo='despesa' THEN valor END),0) des_prev
+        FROM lancamentos WHERE perfil_id=? AND excluido=0 AND ref BETWEEN ? AND ?", [$perfil, $a, $b]));
+    $antIni = date('Y-m-01', strtotime("$ini -1 month"));
+
+    $fluxo = [];
+    $de = date('Y-m-01', strtotime("$ini -5 months"));
+    $porMes = [];
+    foreach (linhas("SELECT LEFT(ref,7) m, SUM(CASE WHEN tipo='receita' THEN valor ELSE 0 END) r, SUM(CASE WHEN tipo='despesa' THEN valor ELSE 0 END) d FROM lancamentos
+        WHERE perfil_id=? AND excluido=0 AND ref BETWEEN ? AND ? GROUP BY LEFT(ref,7)", [$perfil, $de, $fim]) as $r) $porMes[$r['m']] = $r;
+    for ($i = 0; $i < 6; $i++) {
+        $k = date('Y-m', strtotime("$de +$i months"));
+        $fluxo[] = ['mes' => $k, 'receitas' => (int)($porMes[$k]['r'] ?? 0), 'despesas' => (int)($porMes[$k]['d'] ?? 0)];
+    }
+
+    $pendentes = linhas(LANC_SELECT . " AND l.pago=0 AND l.tipo<>'transferencia' AND l.ref <= ?" . ($futuro ? " AND l.ref >= '$ini'" : '') . ' ORDER BY l.ref, l.id', [$perfil, $fim]);
+    return [
+        'mes' => $m, 'futuro' => $futuro, 'totais' => $tot, 'linha' => $linha, 'corte' => $corte, 'mov' => $soma($ini, $fim), 'anterior' => $soma($antIni, date('Y-m-t', strtotime($antIni))),
+        'contas' => $contas, 'fluxo' => $fluxo, 'pendentes' => $pendentes,
+        'categorias' => array_map(fn($r) => ['id' => $r['id'], 'pago' => (int)$r['pago'], 'total' => (int)$r['total']],
+            linhas("SELECT COALESCE(c.pai_id, c.id) id, SUM(CASE WHEN l.pago=1 THEN l.valor ELSE 0 END) pago, SUM(l.valor) total FROM lancamentos l LEFT JOIN categorias c ON c.id=l.categoria_id
+                WHERE l.perfil_id=? AND l.excluido=0 AND l.tipo='despesa' AND l.ref BETWEEN ? AND ? GROUP BY COALESCE(c.pai_id, c.id) ORDER BY total DESC", [$perfil, $ini, $fim])),
+        'recorrencia' => array_map(fn($r) => ['tipo' => $r['tipo'], 'pago' => (int)$r['pago'], 'total' => (int)$r['total']],
+            linhas("SELECT COALESCE(s.repeticao,'variavel') tipo, SUM(CASE WHEN l.pago=1 THEN l.valor ELSE 0 END) pago, SUM(l.valor) total FROM lancamentos l LEFT JOIN series s ON s.id=l.serie_id
+                WHERE l.perfil_id=? AND l.excluido=0 AND l.tipo='despesa' AND l.ref BETWEEN ? AND ? GROUP BY COALESCE(s.repeticao,'variavel')", [$perfil, $ini, $fim])),
+    ];
+}

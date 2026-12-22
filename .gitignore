@@ -1,0 +1,2 @@
+sistema/dados/*
+!sistema/dados/.htaccess
