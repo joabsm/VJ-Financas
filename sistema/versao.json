@@ -1,5 +1,5 @@
 {
-    "versao": "1.1.0",
+    "versao": "1.1.1",
     "data": "2026-12-22",
     "php": "8.0.0",
     "novidades": [
@@ -7,7 +7,8 @@
         "Pagar a fatura inteira ou uma parte",
         "PIN de 4 números ao abrir, em Ajustes, Segurança",
         "Foto de perfil, em Ajustes, no seu nome",
-        "Lançamentos em datas futuras voltaram a salvar"
+        "Lançamentos em datas futuras voltaram a salvar",
+        "Botão Salvar sem texto por cima"
     ],
     "arquivos": {
         ".htaccess": "524207313c2334e2b4d3bbb0aae4a6970285095e9bad71da9db7a881a695325d",
@@ -20,7 +21,7 @@
         "app/financas.php": "95e959bf790e8b1864d7fb889907487079cd6d39a3c417cc0b139ee6c6a8045d",
         "app/nucleo.php": "f60e10bfa100109fc9be56bb81781e81a96c365445d81187b44348125bab8f39",
         "app/perfis.php": "4b3cce194f21129a2054f7838410f1e93ffbdb112059b841633d07a98f0436a0",
-        "assets/css/vj.css": "cfc6c4965d9d180a5d623ce3d5dfbe5de0355991f63df9ce3f0a845dc6f0d224",
+        "assets/css/vj.css": "bda0a7bed25a8b1c8f489438e098589be8224a88ab38669b97f61c187bf61277",
         "assets/fontes/figtree.woff2": "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd",
         "assets/fontes/outfit.woff2": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887",
         "assets/img/apple-touch-icon.png": "f79b7c63e7d0d23f68b4f7f2b93b51fb9652d0c51f0f80fe561b62dcfff4f56d",
