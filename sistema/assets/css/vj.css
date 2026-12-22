@@ -52,8 +52,9 @@ a{color:inherit}
 .bt.perigo{color:var(--despesa)}
 .bt.largo{width:100%}
 .bt[disabled]{opacity:.55;pointer-events:none}
-.bt.gira>*{visibility:hidden}
-.bt.gira::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:gira .7s linear infinite}
+.bt.gira{color:transparent!important}.bt.gira>*{visibility:hidden}
+.bt.gira::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;border:2.5px solid var(--tinta);border-right-color:transparent;animation:gira .7s linear infinite}
+.bt.cheio.gira::after{border-color:var(--acao-tinta) transparent var(--acao-tinta) var(--acao-tinta)}
 @keyframes gira{to{transform:rotate(1turn)}}
 .redondo{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background .2s,transform .15s}
 .redondo:active{transform:scale(.92)}
@@ -153,7 +154,7 @@ a{color:inherit}
 @media(hover:hover){.item:hover{background:var(--papel2)}}
 .item .meio{flex:1;min-width:0;display:grid;gap:1px}
 .item .meio b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.item .sub{display:flex;gap:10px;align-items:center;color:var(--tinta2);font-size:14px;min-width:0}
+.item .sub{display:flex;gap:10px;overflow:hidden;align-items:center;color:var(--tinta2);font-size:14px;min-width:0}
 .item .sub>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
 .item .sub .cta{display:flex;align-items:center;gap:5px;min-width:40px}
 .item .sub .cta>span{overflow:hidden;text-overflow:ellipsis}
@@ -207,7 +208,7 @@ a{color:inherit}
 .legenda div::before{content:"";width:12px;height:12px;border-radius:4px;background:var(--c)}
 .legenda .n{grid-column:2;font-weight:600}
 .fluxo{padding:16px 14px 12px;position:relative}
-.fluxo svg{display:block;width:100%;height:auto;overflow:visible}
+.fluxo svg{display:block;width:100%;max-width:460px;margin:0 auto;height:auto;overflow:visible}
 .fluxo text{font:500 13px Figtree;fill:var(--tinta2)}
 .fluxo .sel text{fill:var(--tinta);font-weight:700}
 .fluxo g[role=button]{cursor:pointer;outline:0}

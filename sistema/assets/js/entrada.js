@@ -124,5 +124,5 @@ function aoAbrir() {
     ligarEntrada();
     abertura(() => $('.lado'));
   }
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js?v=' + VJ.e.v).catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

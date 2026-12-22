@@ -1,23 +1,23 @@
 {
-    "versao": "1.0.1",
+    "versao": "1.0.2",
     "data": "2026-12-22",
     "php": "8.0.0",
     "novidades": [
-        "Lançamentos de hoje aparecem primeiro na lista",
-        "Próximos lançamentos ficam separados no fim",
-        "Download da atualização mais direto"
+        "A busca mostra a versão nova na hora",
+        "Recarregamento mais estável depois de atualizar",
+        "Ajustes de espaço em telas pequenas e no tablet"
     ],
     "arquivos": {
         ".htaccess": "524207313c2334e2b4d3bbb0aae4a6970285095e9bad71da9db7a881a695325d",
         "api.php": "0a37c3e97abef93f8e781dd9b937e2486341f1292d427e507348652049fd1e56",
         "app/.htaccess": "fa28d421a28ed9b6f4b997d5119c2b8adbacff6e2dd119a179b71230f9664934",
         "app/acesso.php": "5c108d6684ecaec407dfabf5cd59a64ec157e39e428ccec475ad2e5fd13b65f8",
-        "app/atualizador.php": "6d1ec637f5198e94df52d3f64a07cc9977dc675cd805e2aa1cc310b011ea689a",
+        "app/atualizador.php": "a63cb5f1787a25d99ac5b901f836dba2b6d948f7854a0ac88d7b2ebf8ca24a93",
         "app/esquema.php": "16e791a6d95f14574d54ceee70d81fc6eeb730661a58ede65e3e8977287a9cbb",
         "app/financas.php": "b3b6adf8a950ac05e7ac487e13666fc7c1f98040ccafd2ae062bd35f5a905b93",
         "app/nucleo.php": "f60e10bfa100109fc9be56bb81781e81a96c365445d81187b44348125bab8f39",
         "app/perfis.php": "a8f0445570603023719beca01968e78e321f08bb70a6b9e4de9a43a4180931a8",
-        "assets/css/vj.css": "278f61e8786382132fe234f8a868db392b7c916452509ff444650cc6f03690f2",
+        "assets/css/vj.css": "1a0ae15b67b0bb396b59ef574c137a63c2dde4b82bd21918b550414a6cd3053c",
         "assets/fontes/figtree.woff2": "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd",
         "assets/fontes/outfit.woff2": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887",
         "assets/img/apple-touch-icon.png": "f79b7c63e7d0d23f68b4f7f2b93b51fb9652d0c51f0f80fe561b62dcfff4f56d",
@@ -30,7 +30,7 @@
         "assets/js/ajustes.js": "5f2c005cc1587099b6fa9ec5f400f975db8b06253096e519e2427d224ebbc502",
         "assets/js/base.js": "b2ad9dc095143ae7665a8f8c55a20cfd2606a3faef7a473c8e07b21b3f445704",
         "assets/js/digital.js": "1b9125f529d7adf66253650d3c3e6516bda3b5aadb95aa82b7389643892711f9",
-        "assets/js/entrada.js": "58446cb814dfac8fba888e38df4981e45b101395043e87480ac87c73113f309c",
+        "assets/js/entrada.js": "196463f8fefbe067c5b0feb65e3edb1508aa8ffb7311c38dedd18da9aab20b94",
         "assets/js/graficos.js": "2616e39b4b756c2f45d8d74a90e3cf9d9714a8825424df5eafefc657f5189e3a",
         "assets/js/instalar.js": "6d48995f0b6526d1c46a33e89bea11801c41f24e9acefe533a2a6ea167f26db7",
         "assets/js/lancar.js": "20b7ce9c4d01e44c0d9350d02b978677fee4826607bc54ca91db45b765a9b538",
@@ -43,6 +43,6 @@
         "instalar.php": "e1b2c9ddfd76e862f9c4b11c093822f3b329b46f76046353576e70ac5ab4f457",
         "manifest.webmanifest": "6ab818fd4849d532f7f64fc6a6293688f97c5fc4e4a5d5a27e2389835e2bf46c",
         "restaurar.php": "5dfd1c8f9638e940f596f7234f5c3c53416fcdee6997de9cc002b1ccacce4e62",
-        "sw.js": "8779b1be158b47634eaf8633501136f354d92eb1fcab186e3a0826b3820e2d55"
+        "sw.js": "ac716abffbc16073701b522136d51919bbd1b0297b2746603547bf687c0873d2"
     }
 }

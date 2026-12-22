@@ -29,13 +29,13 @@ function at_caminho_ok(string $r): bool
     foreach (explode('/', $r) as $p) if ($p === '' || $p === '.' || $p === '..') return false;
     return strtolower(explode('/', $r)[0]) !== 'dados' || $r === 'dados/.htaccess';
 }
-function at_baixar(string $url, ?string $destino = null): string
+function at_baixar(string $url, ?string $destino = null, string $aceita = '*/*'): string
 {
     if (!function_exists('curl_init')) throw new Aviso('A hospedagem está sem cURL.');
     $f = $destino ? fopen($destino, 'wb') : null;
     $c = curl_init($url);
     curl_setopt_array($c, [CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 4, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
-        CURLOPT_CONNECTTIMEOUT => 12, CURLOPT_TIMEOUT => $f ? 50 : 20, CURLOPT_USERAGENT => 'VJ-Financas', CURLOPT_FAILONERROR => true, CURLOPT_HTTPHEADER => ['Cache-Control: no-cache']]
+        CURLOPT_CONNECTTIMEOUT => 12, CURLOPT_TIMEOUT => $f ? 50 : 20, CURLOPT_USERAGENT => 'VJ-Financas', CURLOPT_FAILONERROR => true, CURLOPT_HTTPHEADER => ["Accept: $aceita"]]
         + ($f ? [CURLOPT_FILE => $f] : [CURLOPT_RETURNTRANSFER => true]));
     $r = curl_exec($c);
     $http = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE);
@@ -73,7 +73,14 @@ function r_sistema_buscar(array $d, array $u): array
 {
     $ultima = ajuste('buscado_em');
     if (empty($d['automatico']) || !$ultima || strtotime($ultima) < time() - 12 * 3600) {
-        $m = at_manifesto(at_baixar('https://raw.githubusercontent.com/' . REPO . '/main/' . REPO_PASTA . '/versao.json?t=' . time()));
+        // A API mostra a versão na hora, mas tem limite por hora; o endereço direto não tem limite, mas demora uns 5 minutos.
+        try {
+            if (!empty($d['automatico'])) throw new Aviso('');
+            $txt = at_baixar('https://api.github.com/repos/' . REPO . '/contents/' . REPO_PASTA . '/versao.json', null, 'application/vnd.github.raw+json');
+        } catch (Aviso) {
+            $txt = at_baixar('https://raw.githubusercontent.com/' . REPO . '/main/' . REPO_PASTA . '/versao.json');
+        }
+        $m = at_manifesto($txt);
         ajuste('novidade', json_encode(['versao' => $m['versao'], 'data' => $m['data'] ?? '', 'novidades' => array_slice(array_map('strval', $m['novidades'] ?? []), 0, 12)], JSON_UNESCAPED_UNICODE));
         ajuste('buscado_em', agora());
     }
