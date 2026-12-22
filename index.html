@@ -55,9 +55,9 @@
 #vj .bio button{display:block;margin:8px auto 0;width:58px;height:58px;border-radius:50%;border:2px solid #007a41;background:transparent;color:#007a41;font-size:24px;cursor:pointer}
 @media (min-width:900px){
  body{padding:32px 18px}
- #vj{max-width:1080px}
+ #vj{max-width:1080px!important;width:100%}
  #vj .login{display:none;padding:0;min-height:620px;text-align:left}
- #vj .login.on{display:grid;grid-template-columns:1.05fr .95fr}
+ #vj .login.on{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(380px,.95fr)}
  #vj .login-brand{background:linear-gradient(165deg,#00c853,#00a859 45%,#007a41);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 40px}
  #vj .login-brand img.logo{width:190px;height:190px;border-radius:44px;box-shadow:0 20px 44px rgba(0,0,0,.28)}
  #vj .login-brand h2{font-size:32px;margin:24px 0 6px}
