@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VJ Finanças</title>
+<link rel="icon" type="image/png" href="vj-financas-perfil.png">
+<meta name="theme-color" content="#007a41">
+<style>body{margin:0;background:#eef3f9;padding:18px 10px}</style>
+</head>
+<body>
+<div id="vj" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;border-radius:24px;overflow:hidden;border:1px solid #dbe4f0;background:#f4f7fb;color:#0b1e3f;box-sizing:border-box">
+<style>
+#vj *{box-sizing:border-box}
+#vj .splash{background:linear-gradient(160deg,#00a859,#007a41 55%,#0b2a5b);color:#fff;text-align:center;padding:52px 24px 44px;transition:opacity .5s;min-height:470px}
+#vj .splash img{width:180px;height:180px;border-radius:40px;box-shadow:0 18px 40px rgba(0,0,0,.3);animation:vjfloat 1.8s ease-in-out infinite}
+@keyframes vjfloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-12px) rotate(1deg)}}
+#vj .dots span{display:inline-block;width:9px;height:9px;border-radius:50%;background:#fff;opacity:.35;margin:20px 4px 8px;animation:vjdot 1s infinite}
+#vj .dots span:nth-child(2){animation-delay:.18s}#vj .dots span:nth-child(3){animation-delay:.36s}
+@keyframes vjdot{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-6px)}}
+#vj .home{display:none;padding:18px}
+#vj .head{display:flex;align-items:center;gap:12px}
+#vj .head img{width:52px;height:52px;border-radius:14px}
+#vj .card{background:linear-gradient(135deg,#0b2a5b,#071a3a);color:#fff;border-radius:20px;padding:20px;margin:16px 0}
+#vj .row{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:14px;padding:13px 14px;margin:8px 0;border:1px solid #e3ebf5}
+#vj .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#vj .mini{background:#fff;border:1px solid #e3ebf5;border-radius:16px;padding:14px}
+#vj .again{background:#00a859;color:#fff;border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;width:100%;margin-top:14px}
+#vj .nav{display:flex;justify-content:space-around;background:#fff;border-top:1px solid #e3ebf5;padding:12px 4px;font-size:12px;color:#5b6b82}
+#vj .nav b{color:#00a859}
+</style>
+<div class="splash" id="vjsplash">
+<img src="vj-financas-perfil.png" alt="Logo VJ Finanças">
+<div style="font-size:16px;font-weight:700;margin-top:20px">Seu dinheiro crescendo</div>
+<div class="dots"><span></span><span></span><span></span></div>
+<div id="vjmsg" style="font-size:13px;opacity:.85">Carregando suas contas...</div>
+</div>
+<div class="home" id="vjhome">
+<div class="head"><img src="vj-financas-perfil.png" alt="Logo VJ Finanças"><div><div style="font-size:13px;color:#5b6b82">Olá, Joab</div><div style="font-weight:800;font-size:18px">VJ Finanças</div></div></div>
+<div class="card"><div style="font-size:13px;opacity:.8">Saldo do mês</div><div style="font-size:32px;font-weight:800;margin:6px 0">R$ 2.450,00</div><div style="font-size:13px;color:#35e0a1">▲ 12% em relação ao mês passado</div></div>
+<div class="grid">
+<div class="mini"><div style="font-size:12px;color:#5b6b82">Entradas</div><div style="font-weight:800;color:#00a859;font-size:18px">R$ 3.800</div></div>
+<div class="mini"><div style="font-size:12px;color:#5b6b82">Saídas</div><div style="font-weight:800;color:#d64545;font-size:18px">R$ 1.350</div></div>
+</div>
+<div style="font-weight:800;margin:18px 0 4px">Próximas contas</div>
+<div class="row"><span>Internet Vivo</span><b>R$ 56,00</b></div>
+<div class="row"><span>Cartão de crédito</span><b>R$ 420,00</b></div>
+<div class="row"><span>Meta: reserva</span><b style="color:#00a859">68%</b></div>
+<button class="again" onclick="vjRun()">Ver a abertura de novo</button>
+</div>
+<div class="nav"><b>Início</b><span>Contas</span><span>Metas</span><span>Relatórios</span></div>
+<script>
+(function(){
+var timer=null;
+window.vjRun=function(){
+ if(timer)clearInterval(timer);
+ var s=document.getElementById('vjsplash'),h=document.getElementById('vjhome'),m=document.getElementById('vjmsg');
+ s.style.display='block';s.style.opacity='1';h.style.display='none';
+ var msgs=["Carregando suas contas...","Organizando seus gastos...","Quase lá..."];var p=0;
+ timer=setInterval(function(){p+=Math.random()*15+7;if(p>=100){p=100;clearInterval(timer);
+   setTimeout(function(){s.style.opacity='0';setTimeout(function(){s.style.display='none';h.style.display='block'},450)},350);}
+  m.textContent=msgs[Math.min(2,Math.floor(p/36))];},260);
+};
+vjRun();
+})();
+</script>
+</div>
+</body>
+</html>
