@@ -18,7 +18,7 @@
 <div id="vj" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;border-radius:24px;overflow:hidden;border:1px solid #dbe4f0;background:#f4f7fb;color:#0b1e3f;box-sizing:border-box">
 <style>
 #vj *{box-sizing:border-box}
-#vj .splash{background:linear-gradient(160deg,#00a859,#007a41 55%,#0b2a5b);color:#fff;text-align:center;padding:52px 24px 44px;transition:opacity .5s;min-height:470px}
+#vj .splash{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#00a859,#007a41 55%,#0b2a5b);color:#fff;text-align:center;padding:18vh 24px 44px;transition:opacity .5s}
 #vj .splash img{width:180px;height:180px;border-radius:40px;box-shadow:0 18px 40px rgba(0,0,0,.3);animation:vjfloat 1.8s ease-in-out infinite}
 @keyframes vjfloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-12px) rotate(1deg)}}
 #vj .dots span{display:inline-block;width:9px;height:9px;border-radius:50%;background:#fff;opacity:.35;margin:20px 4px 8px;animation:vjdot 1s infinite}
@@ -54,17 +54,17 @@
 <div class="row"><span>Meta: reserva</span><b style="color:#00a859">68%</b></div>
 <button class="again" onclick="vjRun()">Ver a abertura de novo</button>
 </div>
-<div class="nav"><b>Início</b><span>Contas</span><span>Metas</span><span>Relatórios</span></div>
+<div class="nav" id="vjnav" style="display:none"><b>Início</b><span>Contas</span><span>Metas</span><span>Relatórios</span></div>
 <script>
 (function(){
 var timer=null;
 window.vjRun=function(){
  if(timer)clearInterval(timer);
  var s=document.getElementById('vjsplash'),h=document.getElementById('vjhome'),m=document.getElementById('vjmsg');
- s.style.display='block';s.style.opacity='1';h.style.display='none';
+ s.style.display='block';s.style.opacity='1';h.style.display='none';document.getElementById('vjnav').style.display='none';
  var msgs=["Carregando suas contas...","Organizando seus gastos...","Quase lá..."];var p=0;
  timer=setInterval(function(){p+=Math.random()*15+7;if(p>=100){p=100;clearInterval(timer);
-   setTimeout(function(){s.style.opacity='0';setTimeout(function(){s.style.display='none';h.style.display='block'},450)},350);}
+   setTimeout(function(){s.style.opacity='0';setTimeout(function(){s.style.display='none';h.style.display='block';document.getElementById('vjnav').style.display='flex'},450)},350);}
   m.textContent=msgs[Math.min(2,Math.floor(p/36))];},260);
 };
 vjRun();
