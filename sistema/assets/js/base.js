@@ -185,7 +185,7 @@ function ligarForma(f, enviar) {
     if (f.dataset.indo) return;
     $$('.erro', f).forEach((x) => x.remove());
     $$('.ruim', f).forEach((x) => x.classList.remove('ruim'));
-    const ruim = [...f.elements].find((i) => i.willValidate && !i.validity.valid);
+    const ruim = [...f.elements].find((i) => i.willValidate && !i.validity.valid && i.offsetParent && getComputedStyle(i).visibility !== 'hidden');
     if (ruim) return void erroNoCampo(f, ruim.name, ruim.validity.valueMissing ? 'Preencha este campo.' : ruim.validity.tooShort ? 'Use pelo menos 8 caracteres.' : ruim.type === 'email' ? 'E-mail inválido.' : 'Valor inválido.');
     const b = e.submitter || $('[type=submit]', f);
     f.dataset.indo = 1;

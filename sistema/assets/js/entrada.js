@@ -103,6 +103,12 @@ async function aceitarConvite() {
   } catch (e) { montarQuadro(); aoAbrir(); falhou(e); }
 }
 
+/* O aplicativo pode ficar aberto de um dia para o outro: ao voltar, confere a data. */
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !VJ.e.dentro || new Date().toLocaleDateString('sv') === hoje()) return;
+  try { const r = await pedir('inicio'); if (r.hoje !== hoje()) { VJ.e.hoje = r.hoje; VJ.cache = {}; VJ.atualizar(); } } catch { /* tenta na próxima volta */ }
+});
+
 function aoAbrir() {
   const novo = url.searchParams.get('novo');
   try { if (sessionStorage.vjAviso) { avisar(sessionStorage.vjAviso, { tempo: 6000 }); delete sessionStorage.vjAviso; } } catch { /* segue */ }

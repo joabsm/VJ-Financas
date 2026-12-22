@@ -49,7 +49,13 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     const c = categoria(cat);
     por($('.escolha', forma), c ? html`${disco(c.icone, c.cor, 'p')}<span>${c.nome}</span>` : html`${disco('tag', '#7A8699', 'p')}<span>Escolher</span>`);
   };
-  const verPago = () => { const d = el.data.value; abrir('.pago-em', el.pago.checked && ((!novo && v.pago) || d < hoje()) && el.pago.checked); };
+  // Só vale (e só é conferida) quando aparece na tela.
+  const verPago = () => {
+    const sim = el.pago.checked && ((!novo && v.pago) || el.data.value < hoje());
+    abrir('.pago-em', sim);
+    el.pago_em.disabled = !sim;
+    if (el.pago_em.value > hoje()) el.pago_em.value = hoje();
+  };
   const verParcelas = () => {
     if (serie) return;
     const n = parseInt(el.parcelas.value) || 0, val = Math.abs(lerDin(el.valor.value)), cada = valorSeg('valor_modo') === 'parcela' ? val : Math.floor(val / Math.max(1, n));
@@ -115,7 +121,7 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     ultimaConta[VJ.e.perfil] = Number(d.conta_id);
     await mudar('lancamento_salvar', { ...d, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
     await f.fechar();
-    avisar('Salvo');
+    avisar(mesDe(d.data) === VJ.mes ? 'Salvo' : `Salvo em ${nomeMes(mesDe(d.data)).toLowerCase()}`);
   });
   $('[data-apagar]', f.el)?.addEventListener('click', async () => { if (await apagarLancamento(l)) f.fechar(); });
   return f;

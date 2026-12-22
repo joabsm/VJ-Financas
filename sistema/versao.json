@@ -1,9 +1,10 @@
 {
-    "versao": "1.0.3",
+    "versao": "1.0.4",
     "data": "2026-12-22",
     "php": "8.0.0",
     "novidades": [
-        "Número de parcelas centralizado"
+        "Lançamentos em datas futuras voltaram a salvar",
+        "O aviso mostra em que mês foi salvo"
     ],
     "arquivos": {
         ".htaccess": "524207313c2334e2b4d3bbb0aae4a6970285095e9bad71da9db7a881a695325d",
@@ -26,12 +27,12 @@
         "assets/img/icones.svg": "995adf0335bba5959b25969c6f0359f9b22f44ccb1dfd9e067b41b1f16739ceb",
         "assets/img/marca.svg": "4c854469d8acf357a56539806756ee8f4639bbc745925e829b17656426d39f94",
         "assets/js/ajustes.js": "5f2c005cc1587099b6fa9ec5f400f975db8b06253096e519e2427d224ebbc502",
-        "assets/js/base.js": "b2ad9dc095143ae7665a8f8c55a20cfd2606a3faef7a473c8e07b21b3f445704",
+        "assets/js/base.js": "02ce8f65b9a1b54f6970bf669acf1c01ad1d0f250f8cb329851dbc20937deeee",
         "assets/js/digital.js": "1b9125f529d7adf66253650d3c3e6516bda3b5aadb95aa82b7389643892711f9",
-        "assets/js/entrada.js": "196463f8fefbe067c5b0feb65e3edb1508aa8ffb7311c38dedd18da9aab20b94",
+        "assets/js/entrada.js": "5bfa5225658f6478d801745dba98ec6445735e073b180f5cc47326bacaf3d385",
         "assets/js/graficos.js": "2616e39b4b756c2f45d8d74a90e3cf9d9714a8825424df5eafefc657f5189e3a",
         "assets/js/instalar.js": "6d48995f0b6526d1c46a33e89bea11801c41f24e9acefe533a2a6ea167f26db7",
-        "assets/js/lancar.js": "20b7ce9c4d01e44c0d9350d02b978677fee4826607bc54ca91db45b765a9b538",
+        "assets/js/lancar.js": "615d40800901a8e54436c958100264563225184a62f5b6222d77d027dd39eed2",
         "assets/js/telas.js": "1078cf3b1fc125bb10d171b948a63bc4d1eed4a618261c8cf66576142a0c17ac",
         "assets/lib/gsap.min.js": "3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b",
         "assets/lib/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
