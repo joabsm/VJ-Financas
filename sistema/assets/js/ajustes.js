@@ -12,13 +12,13 @@ TELAS.ajustes = (el) => {
     <div class="papel">${linhaAj('lock-key', 'Segurança', 'seguranca', '', '#6B4BD8')}
       <div class="item">${disco('circle-half', '#64748B', 'p')}<span class="meio"><b>Tema</b></span>${seg('tema', [['auto', 'Auto'], ['claro', 'Claro'], ['escuro', 'Escuro']], eu.tema, 'mini')}</div></div>
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
-      <a class="item" href="backup.php" download style="text-decoration:none">${disco('download-simple', '#1F3F8F', 'p')}<span class="meio"><b>Baixar backup</b></span></a></div>`}
+      ${linhaAj('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}</div>`}
     <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button></div>`);
   ligarSeg($('.seg', el), (t) => { aplicarTema(t); eu.tema = t; pedir('eu_salvar', { tema: t }).catch(falhou); });
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
-    const f = { eu: abrirEu, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, categorias: () => { location.hash = '#/categorias'; },
+    const f = { eu: abrirEu, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, backup: async () => { try { const { bilhete } = await pedir('backup_bilhete'); jaVolto(); location.href = 'backup.php?b=' + bilhete; } catch (x) { falhou(x); } }, categorias: () => { location.hash = '#/categorias'; },
       sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await pedir('sair'); location.href = './'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
@@ -27,11 +27,21 @@ TELAS.ajustes = (el) => {
 function abrirEu() {
   const eu = VJ.e.eu;
   let cor = eu.cor;
-  const f = folha('Seus dados', html`<form class="forma">${campo('nome', 'Nome', { valor: eu.nome, required: true, maxlength: 80, autocomplete: 'name' })}${campo('email', 'E-mail', { tipo: 'email', valor: eu.email, required: true, autocomplete: 'email' })}
+  const f = folha('Seus dados', html`<div class="minha-foto"></div><form class="forma">${campo('nome', 'Nome', { valor: eu.nome, required: true, maxlength: 80, autocomplete: 'name' })}${campo('email', 'E-mail', { tipo: 'email', valor: eu.email, required: true, autocomplete: 'email' })}
     <div><span class="rotulo">Cor</span><div class="cores">${CORES.map((x) => html`<button type="button" style="--c:${x}" data-cor="${x}" aria-pressed="${x === cor}" aria-label="Cor ${x}">${ic('check')}</button>`)}</div></div>
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`);
-  const forma = $('form', f.el);
-  forma.addEventListener('click', (e) => { const b = e.target.closest('[data-cor]'); if (b) { cor = b.dataset.cor; $$('[data-cor]', forma).forEach((x) => x.setAttribute('aria-pressed', x === b)); } });
+  const forma = $('form', f.el), mf = $('.minha-foto', f.el);
+  const verFoto = () => por(mf, html`<button type="button" class="troca-foto" data-foto aria-label="Trocar foto">${pessoa({ ...VJ.e.eu, cor }, 'gg')}<span>${ic('camera')}</span></button>${VJ.e.eu.foto && html`<button type="button" class="bt texto perigo" data-sem-foto>Remover foto</button>`}`);
+  verFoto();
+  mf.addEventListener('click', async (e) => {
+    try {
+      const r = e.target.closest('[data-foto]') ? await trocarFoto() : e.target.closest('[data-sem-foto]') ? await pedir('foto_apagar') : null;
+      if (!r) return;
+      entrarPerfil(r); verFoto();
+      avisar(r.eu.foto ? 'Foto salva' : 'Foto removida');
+    } catch (x) { falhou(x); }
+  });
+  forma.addEventListener('click', (e) => { const b = e.target.closest('[data-cor]'); if (b) { cor = b.dataset.cor; if (!VJ.e.eu.foto) verFoto(); $$('[data-cor]', forma).forEach((x) => x.setAttribute('aria-pressed', x === b)); } });
   ligarForma(forma, async (d) => { entrarPerfil(await pedir('eu_salvar', { ...d, cor })); await f.fechar(); avisar('Salvo'); });
 }
 
@@ -63,6 +73,7 @@ async function abrirVinculo() {
     if (e.target.closest('[data-copiar]')) copiar(r.convite.link);
     if (e.target.closest('[data-enviar]')) {
       const texto = `${eu.nome.split(' ')[0]} convidou você para o VJ Finanças`;
+      jaVolto();
       if (navigator.share) navigator.share({ title: 'VJ Finanças', text: texto, url: r.convite.link }).catch(() => {});
       else open('https://wa.me/?text=' + encodeURIComponent(`${texto}: ${r.convite.link}`), '_blank', 'noopener');
     }
@@ -85,13 +96,15 @@ async function abrirSeguranca() {
   const pode = await Digital.pode();
   const f = folha('Segurança', '');
   const ver = () => por($('.rolagem', f.el), html`<div class="forma" style="gap:22px">
-    <div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${linhaAj('key', 'Trocar senha', 'senha', '', '#6B4BD8')}${linhaAj('note-pencil', 'Novo código de recuperação', 'codigo', '', '#E8743B')}</div>
+    <div class="papel" style="box-shadow:0 0 0 1px var(--traco)"><label class="item" style="cursor:pointer">${disco('password', '#00A96B', 'p')}<span class="meio"><b>PIN ao abrir</b></span><input type="checkbox" class="chave" data-pin ${VJ.e.eu.pin && new Trecho('checked')}></label>${VJ.e.eu.pin && linhaAj('password', 'Trocar PIN', 'pin', '', '#00A96B')}${linhaAj('key', 'Trocar senha', 'senha', '', '#6B4BD8')}${linhaAj('note-pencil', 'Novo código de recuperação', 'codigo', '', '#E8743B')}</div>
     ${(pode || r.digitais.length > 0) && html`<section class="bloco"><header><h2>Digital</h2>${pode && html`<button type="button" class="bt texto" data-digital>${ic('plus')}Adicionar</button>`}</header>${r.digitais.length > 0 && html`<div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${r.digitais.map((d) => html`<div class="item">${disco('fingerprint', '#00A96B', 'p')}<span class="meio"><b>${d.nome}</b><span class="sub">${quando(d.criado_em)}</span></span><button type="button" class="redondo" data-xd="${d.id}" aria-label="Remover">${ic('trash')}</button></div>`)}</div>`}</section>`}
     <section class="bloco"><header><h2>Aparelhos</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${r.aparelhos.map((a) => html`<div class="item">${disco('devices', a.atual ? '#00A96B' : '#64748B', 'p')}<span class="meio"><b>${a.nome}</b><span class="sub">${a.atual ? 'Este aparelho' : quando(a.visto)}</span></span>${!a.atual && html`<button type="button" class="redondo" data-xa="${a.id}" aria-label="Desconectar">${ic('sign-out')}</button>`}</div>`)}</div></section></div>`);
   ver();
+  f.el.addEventListener('change', (e) => { if (e.target.matches('[data-pin]')) ligarPin(e.target, ver); });
   f.el.addEventListener('click', async (e) => {
     const aj = e.target.closest('[data-aj]')?.dataset.aj, dg = e.target.closest('[data-digital]'), xd = e.target.closest('[data-xd]'), xa = e.target.closest('[data-xa]');
     try {
+      if (aj === 'pin') { const n = await trocarPin(); if (n) { receberInicio(n); avisar('PIN trocado'); } }
       if (aj === 'senha') trocarSenha();
       if (aj === 'codigo') mostrarCodigo((await pedir('codigo_novo')).codigo);
       if (dg) await comBotao(dg, async () => { r = await Digital.cadastrar(); ver(); avisar('Digital cadastrada'); });
@@ -99,6 +112,14 @@ async function abrirSeguranca() {
       if (xa) { r = await pedir('aparelho_sair', { id: xa.dataset.xa }); ver(); }
     } catch (x) { falhou(x); }
   });
+}
+async function ligarPin(c, ver) {
+  const querer = c.checked;
+  try {
+    const r = await (querer ? criarPin() : desligarPin());
+    if (r) { receberInicio(r); avisar(querer ? 'PIN ativado' : 'PIN desativado'); }
+  } catch (x) { falhou(x); }
+  ver();
 }
 function trocarSenha() {
   const f = folha('Trocar senha', html`<form class="forma"><input type="email" autocomplete="username" value="${VJ.e.eu.email}" hidden>${senhaCampo('atual', 'Senha atual', 'current-password')}${senhaCampo('senha', 'Nova senha', 'new-password')}<button class="bt cheio" type="submit">Salvar</button></form>`, { classe: 'pequena' });

@@ -322,6 +322,37 @@ a{color:inherit}
 .par .pessoa+.pessoa{margin-left:-14px}
 .vaga{background:var(--papel2)!important;color:var(--tinta2)!important;box-shadow:0 0 0 2px var(--papel),inset 0 0 0 2px var(--traco)!important}
 
+/* ---------- PIN e foto ---------- */
+.pessoa img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.pessoa.gg{width:104px;height:104px;font-size:42px}
+[data-trancado] #app,[data-trancado] dialog:not(.sobre){visibility:hidden!important}
+[data-trancado] dialog:not(.sobre) *{visibility:hidden!important}
+.pin{border:0;padding:calc(20px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));margin:0;width:100%;height:100%;max-width:none;max-height:none;background:var(--papel);color:var(--tinta);display:none;justify-items:center;align-content:space-evenly;overflow:auto}
+.pin[open]{display:grid}.pin:focus{outline:0}
+.pin::backdrop{background:var(--papel)}
+.pin-topo{display:grid;justify-items:center;text-align:center}
+.pin h1{font-size:25px;font-weight:600;margin-top:16px;letter-spacing:-.01em}
+.pin-texto{color:var(--tinta2);font-weight:500;margin-top:6px;min-height:1.45em}
+.pin-texto.despesa{color:var(--despesa)}
+.pin-bolas{display:flex;gap:26px;margin-top:26px}
+.pin-bolas i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--tinta2) 60%,transparent);transition:transform .25s var(--saida),background .15s}
+.pin-bolas i.on{background:var(--verde);box-shadow:none;transform:scale(1.2)}
+.indo .pin-bolas i{animation:pulo .5s ease-in-out infinite alternate}.indo .pin-bolas i:nth-child(2){animation-delay:.1s}.indo .pin-bolas i:nth-child(3){animation-delay:.2s}.indo .pin-bolas i:nth-child(4){animation-delay:.3s}
+@keyframes pulo{to{transform:scale(1.2) translateY(-7px)}}
+.pin-teclas{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,2.2dvh,20px) clamp(20px,8vw,36px)}
+.pin-teclas button{width:clamp(58px,10.4dvh,82px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:500 31px/1 Outfit;box-shadow:inset 0 0 0 1.5px var(--traco);transition:background .12s,transform .12s,box-shadow .12s;user-select:none}
+.pin-teclas button:active{background:var(--acao-fraca);box-shadow:inset 0 0 0 1.5px var(--verde);transform:scale(.94)}
+.pin-teclas .ic{width:26px;height:26px}
+.pin-teclas [data-t=digital]{color:var(--acao)}.pin-teclas [data-t=digital] .ic{width:33px;height:33px}
+.pin-pe{min-height:44px}.pin-pe .chip{background:var(--acao-fraca);color:var(--tinta);box-shadow:none;min-height:44px}
+.minha-foto{display:grid;justify-items:center;gap:4px;padding:6px 0 18px}
+.troca-foto{position:relative;border-radius:50%}
+.troca-foto>span:last-child{position:absolute;right:-2px;bottom:-2px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--acao);color:var(--acao-tinta);box-shadow:0 0 0 3px var(--papel)}
+.quadro-foto{position:relative;width:min(300px,100%);aspect-ratio:1;margin:0 auto;border-radius:24px;overflow:hidden}
+.quadro-foto canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.quadro-foto::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 200px rgba(2,10,36,.5),inset 0 0 0 2px #fff;pointer-events:none}
+.zoom{display:flex;align-items:center;gap:14px;color:var(--tinta2)}.zoom input{flex:1;min-height:44px;accent-color:var(--verde)}.zoom .ic:last-child{width:27px;height:27px}
+
 /* ---------- computador ---------- */
 @media(min-width:960px){
   .so-largo{display:revert}.so-estreito{display:none!important}

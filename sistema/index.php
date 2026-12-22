@@ -7,7 +7,10 @@ if (!config()) { header('Location: instalar.php'); exit; }
 $dados = ['ok' => true, 'dentro' => false];
 $u = null;
 try {
-    if ($u = sessao_usuario()) $dados = ['dentro' => true] + inicio($u);
+    if (esquema_pendente(db())) esquema_migrar(db());
+    if ($u = sessao_usuario()) $dados = ['dentro' => true] + ($u['pin'] === '' ? inicio($u)
+        // Com PIN, nenhum dado sai do servidor antes de ele ser digitado.
+        : ['trancado' => true, 'hoje' => hoje(), 'perfis' => [], 'contas' => [], 'categorias' => [], 'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'pin' => true]]);
 } catch (Throwable $e) {
     if (!$e instanceof Aviso) registrar_falha($e);
     $dados['erro'] = $e instanceof Aviso ? $e->getMessage() : 'Algo deu errado. Tente de novo.';
@@ -15,6 +18,7 @@ try {
 $v = versao_info()['versao'];
 $nonce = sorteio(12);
 $perfil = 'pessoal';
+if ($u && !empty($dados['trancado'])) $perfil = um('SELECT tipo FROM perfis WHERE id=?', [(int)$u['perfil_id']]) ?? 'pessoal';
 foreach ($dados['perfis'] ?? [] as $p) if ($p['id'] === $dados['perfil']) $perfil = $p['tipo'];
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-$nonce'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 header('Referrer-Policy: same-origin');
@@ -52,7 +56,7 @@ $tema = $dados['eu']['tema'] ?? 'auto';
 </div>
 <noscript>Ative o JavaScript para usar o VJ Finanças.</noscript>
 <script type="application/json" id="inicio"><?= json_encode($dados + ['v' => $v], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/lancar', 'js/telas', 'js/ajustes', 'js/entrada'] as $s): ?>
+<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/lancar', 'js/telas', 'js/ajustes', 'js/entrada'] as $s): ?>
 <script src="assets/<?= $s ?>.js?v=<?= $v ?>" defer></script>
 <?php endforeach ?>
 </body>

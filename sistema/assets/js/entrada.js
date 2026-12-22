@@ -4,11 +4,14 @@ const url = new URL(location.href);
 const convite = url.searchParams.get('convite');
 
 /** V cai, o verde sobe, o J fecha a curva e a seta dispara. */
-function abertura(alvo) {
+function abertura(alvo, ritmo = 1) {
   const a = $('#abertura');
   let ja = false;
   try { ja = !!sessionStorage.vjAberto; sessionStorage.vjAberto = '1'; } catch { /* segue */ }
+  let acabou;
+  const fimDela = new Promise((ok) => { acabou = ok; });
   const sair = () => {
+    acabou();
     const r = alvo()?.getBoundingClientRect();
     const fim = () => a.remove();
     if (!r || calmo) return gsap.to(a, { opacity: 0, duration: .25, onComplete: fim });
@@ -18,7 +21,7 @@ function abertura(alvo) {
       .to(a, { clipPath: `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round ${getComputedStyle(alvo()).borderTopLeftRadius})`, duration: .6, ease: 'expo.inOut' }, '-=.08')
       .to(a, { opacity: 0, duration: .2 }, '-=.1');
   };
-  if (calmo || ja) { gsap.delayedCall(calmo ? .3 : .15, sair); return; }
+  if (calmo || ja) { gsap.delayedCall(calmo ? .3 : .15, sair); return fimDela; }
   const inteiro = 'polygon(0% 0%,100% 0%,100% 100%,0% 100%)';
   gsap.timeline({ onComplete: sair })
     .fromTo('.abertura .v1', { clipPath: 'polygon(0% 0%,100% 0%,100% 0%,0% 0%)' }, { clipPath: inteiro, duration: .38, ease: 'power2.in' }, .1)
@@ -27,7 +30,9 @@ function abertura(alvo) {
     .fromTo('.abertura .seta', { x: -230, y: 245, opacity: 0, scale: .55, transformOrigin: '0% 100%' }, { x: 0, y: 0, opacity: 1, scale: 1, duration: .62, ease: 'back.out(1.7)' }, '-=.16')
     .fromTo('.abertura .nome span', { yPercent: 115 }, { yPercent: 0, duration: .5, ease: 'power3.out' }, '-=.42')
     .fromTo('.abertura .lema', { opacity: 0 }, { opacity: .85, duration: .35 }, '-=.15')
-    .to({}, { duration: .45 });
+    .to({}, { duration: .45 })
+    .timeScale(ritmo);
+  return fimDela;
 }
 
 function telaEntrada(miolo, topo) {
@@ -121,7 +126,19 @@ function aoAbrir() {
   corBarra();
   if (url.search) history.replaceState(null, '', convite && !VJ.e.dentro ? location.pathname + '?convite=' + encodeURIComponent(convite) : location.pathname + location.hash);
   if (VJ.e.erro) { telaEntrada(html`<h1>Fora do ar</h1><p style="margin-bottom:20px;font-weight:500">${VJ.e.erro}</p><button type="button" class="bt cheio largo" id="denovo">Tentar de novo</button>`); $('#denovo').onclick = () => location.reload(); abertura(() => $('.lado')); return; }
-  if (VJ.e.dentro && !convite) { montarQuadro(); abertura(() => $('.hero')); aoAbrir(); }
+  if (VJ.e.trancado) {
+    const abriu = abertura(() => null, 1.45);
+    let r;
+    // Recarregou a página sem fechar: o passe desta aba ainda vale.
+    if (passe.ler()) { try { r = await pedir('inicio'); } catch { /* cai no PIN */ } } else { await abriu; r = await destrancar(); }
+    if (!r) return location.reload();
+    delete VJ.e.trancado;
+    Object.assign(VJ.e, r, { dentro: true });
+    raiz.dataset.perfil = perfilAtual().tipo;
+    corBarra();
+    if (convite) aceitarConvite();
+    else { montarQuadro(); if (!calmo) gsap.from('#tela', { opacity: 0, y: 14, duration: .4, ease: 'power3.out', clearProps: 'all' }); aoAbrir(); }
+  } else if (VJ.e.dentro && !convite) { montarQuadro(); abertura(() => $('.hero')); aoAbrir(); }
   else if (VJ.e.dentro) { abertura(() => null); aceitarConvite(); }
   else {
     let c;
@@ -129,6 +146,9 @@ function aoAbrir() {
     telaEntrada(c ? miConvite(c) : miEntrar(), c && html`<div class="par" style="margin:0;--papel:#021346">${pessoa(c, 'g')}<span class="pessoa g vaga">${ic('plus')}</span></div><div class="nome"><b>VJ</b> Finanças</div>`);
     ligarEntrada();
     abertura(() => $('.lado'));
+    let recado;
+    try { recado = sessionStorage.vjAviso; delete sessionStorage.vjAviso; } catch { /* segue */ }
+    if (recado) setTimeout(() => avisar(recado, { ruim: true, tempo: 6000 }), 900);
   }
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

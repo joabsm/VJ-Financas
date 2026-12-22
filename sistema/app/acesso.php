@@ -31,8 +31,31 @@ function sessao_criar(int $usuario, bool $lembrar): void
     inserir('sessoes', ['id' => $id, 'usuario_id' => $usuario, 'segredo' => hash('sha256', $seg), 'lembrar' => (int)$lembrar, 'aparelho' => aparelho_nome(),
         'criado_em' => agora(), 'visto_em' => agora(), 'expira_em' => date('Y-m-d H:i:s', time() + $dur)]);
     cookie_gravar("$id.$seg", $lembrar ? time() + $dur : 0);
+    passe_novo($id);
 }
 function sessao_id(): string { return explode('.', (string)($_COOKIE[COOKIE] ?? ''))[0]; }
+
+/* ---------- passe: prova de que o PIN foi digitado nesta abertura ---------- */
+const PASSE_MINUTOS = 15;
+/** Sem argumento, devolve o passe criado neste pedido (vai na resposta). */
+function passe_novo(?string $sessao = null): string
+{
+    static $passe = '';
+    if ($sessao !== null) {
+        $passe = sorteio(24);
+        alterar('sessoes', ['passe' => hash('sha256', $passe), 'passe_ate' => date('Y-m-d H:i:s', time() + PASSE_MINUTOS * 60)], 'id=?', [$sessao]);
+    }
+    return $passe;
+}
+function passe_ok(array $u): bool
+{
+    if (($u['pin'] ?? '') === '') return true;
+    $s = linha('SELECT passe, passe_ate FROM sessoes WHERE id=?', [sessao_id()]);
+    $veio = (string)($_SERVER['HTTP_X_VJ_PASSE'] ?? '');
+    if (!$s || $s['passe'] === '' || $veio === '' || !hash_equals($s['passe'], hash('sha256', $veio)) || $s['passe_ate'] < agora()) return false;
+    if (strtotime($s['passe_ate']) < time() + (PASSE_MINUTOS - 1) * 60) alterar('sessoes', ['passe_ate' => date('Y-m-d H:i:s', time() + PASSE_MINUTOS * 60)], 'id=?', [sessao_id()]);
+    return true;
+}
 function sessao_usuario(): ?array
 {
     $p = explode('.', (string)($_COOKIE[COOKIE] ?? ''), 2);
@@ -177,6 +200,107 @@ function r_aparelho_sair(array $d, array $u): array
     return r_seguranca($d, $u);
 }
 
+/* ---------- PIN ---------- */
+const PIN_ERROS = 5;
+function pin_ok(array $d, string $k = 'pin'): string
+{
+    $p = (string)($d[$k] ?? '');
+    if (!preg_match('/^\d{4}$/', $p)) throw new Aviso('O PIN tem 4 números.', $k);
+    return $p;
+}
+/** Confere o PIN. Depois de 5 erros a sessão cai e só a senha abre. */
+function pin_conferir(array $u, string $pin): void
+{
+    $chave = 'pin|' . $u['id'] . '|' . sessao_id();
+    if (password_verify($pin, $u['pin'])) {
+        q('DELETE FROM tentativas WHERE chave=?', [hash('sha256', $chave)]);
+        return;
+    }
+    freio_marcar($chave);
+    $resta = PIN_ERROS - (int)um('SELECT COUNT(*) FROM tentativas WHERE chave=? AND quando > ?', [hash('sha256', $chave), date('Y-m-d H:i:s', time() - 86400)]);
+    if ($resta <= 0) {
+        sessao_sair();
+        throw new Aviso('PIN errado 5 vezes. Entre com a senha.', tipo: 'entrar');
+    }
+    throw new Aviso($resta === 1 ? 'PIN errado. Última tentativa.' : 'PIN errado', 'pin');
+}
+function r_pin_abrir(array $d, array $u): array
+{
+    if ($u['pin'] !== '') pin_conferir($u, (string)($d['pin'] ?? ''));
+    passe_novo(sessao_id());
+    return inicio($u);
+}
+function r_pin_salvar(array $d, array $u): array
+{
+    if ($u['pin'] !== '') pin_conferir($u, (string)($d['atual'] ?? ''));
+    $u['pin'] = password_hash(pin_ok($d), PASSWORD_DEFAULT);
+    alterar('usuarios', ['pin' => $u['pin']], 'id=?', [$u['id']]);
+    alterar('sessoes', ['passe' => ''], 'usuario_id=?', [$u['id']]);
+    passe_novo(sessao_id());
+    return inicio($u);
+}
+function r_pin_remover(array $d, array $u): array
+{
+    if ($u['pin'] !== '') pin_conferir($u, (string)($d['atual'] ?? ''));
+    alterar('usuarios', ['pin' => $u['pin'] = ''], 'id=?', [$u['id']]);
+    return inicio($u);
+}
+/** Esqueceu o PIN: a senha da conta abre e desativa. */
+function r_pin_esqueci(array $d, array $u): array
+{
+    $chave = 'senha|' . $u['id'];
+    freio($chave, 6, 15);
+    if (!password_verify((string)($d['senha'] ?? ''), $u['senha'])) {
+        freio_marcar($chave);
+        throw new Aviso('Senha incorreta.', 'senha');
+    }
+    alterar('usuarios', ['pin' => $u['pin'] = ''], 'id=?', [$u['id']]);
+    return inicio($u);
+}
+function r_trancar(array $d, array $u): array
+{
+    alterar('sessoes', ['passe' => ''], 'id=?', [sessao_id()]);
+    return [];
+}
+
+/* ---------- foto ---------- */
+function r_foto_salvar(array $d, array $u): array
+{
+    $b = (string)($d['imagem'] ?? '');
+    $bin = strlen($b) <= 700_000 ? base64_decode($b, true) : false;
+    $info = $bin ? @getimagesizefromstring($bin) : false;
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] > 1200 || $info[1] > 1200) throw new Aviso('Esta imagem não serve. Escolha outra.');
+    $tipo = $info['mime'];
+    // Redesenhar joga fora qualquer coisa escondida no arquivo.
+    if (function_exists('imagecreatefromstring') && ($i = @imagecreatefromstring($bin))) {
+        $lado = min(imagesx($i), imagesy($i));
+        $n = imagecreatetruecolor(320, 320);
+        imagefill($n, 0, 0, imagecolorallocate($n, 255, 255, 255));
+        imagecopyresampled($n, $i, 0, 0, intdiv(imagesx($i) - $lado, 2), intdiv(imagesy($i) - $lado, 2), 320, 320, $lado, $lado);
+        ob_start();
+        imagejpeg($n, null, 86);
+        $bin = (string)ob_get_clean();
+        $tipo = 'image/jpeg';
+    }
+    q('REPLACE INTO fotos (usuario_id, tipo, dados) VALUES (?, ?, ?)', [$u['id'], $tipo, base64_encode($bin)]);
+    alterar('usuarios', ['foto' => $u['foto'] = substr(hash('sha256', $bin), 0, 12)], 'id=?', [$u['id']]);
+    return inicio($u);
+}
+function r_foto_apagar(array $d, array $u): array
+{
+    q('DELETE FROM fotos WHERE usuario_id=?', [$u['id']]);
+    alterar('usuarios', ['foto' => $u['foto'] = ''], 'id=?', [$u['id']]);
+    return inicio($u);
+}
+
+/** O link do backup é aberto fora do aplicativo: vale uma vez, por um minuto. */
+function r_backup_bilhete(array $d, array $u): array
+{
+    $b = desafio_criar('backup', $u['id']);
+    alterar('desafios', ['expira_em' => date('Y-m-d H:i:s', time() + 60)], 'id=?', [$b['id']]);
+    return ['bilhete' => $b['id']];
+}
+
 /* ---------- digital (WebAuthn) ---------- */
 function dominio(): string { return (string)preg_replace('/:\d+$/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'))); }
 function desafio_criar(string $tipo, ?int $usuario): array
@@ -241,6 +365,9 @@ function r_digital_entrar(array $d): array
         throw new Aviso('Digital não reconhecida. Entre com a senha.');
     }
     alterar('digitais', ['contador' => $cont], 'id=?', [$g['id']]);
-    sessao_criar($g['usuario_id'], true);
+    // No desbloqueio a sessão já existe: basta um passe novo.
+    $atual = sessao_usuario();
+    if ($atual && (int)$atual['id'] === (int)$g['usuario_id']) passe_novo(sessao_id());
+    else sessao_criar($g['usuario_id'], true);
     return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$g['usuario_id']]));
 }

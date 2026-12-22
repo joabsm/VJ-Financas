@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
 
+/** Acrescenta uma coluna se ela ainda não existe. */
+function esquema_coluna(string $tabela, string $nome, string $tipo): callable
+{
+    return function (PDO $pdo) use ($tabela, $nome, $tipo): void {
+        if (!$pdo->query("SHOW COLUMNS FROM `$tabela` LIKE '$nome'")->fetch()) $pdo->exec("ALTER TABLE `$tabela` ADD COLUMN `$nome` $tipo");
+    };
+}
+
 /** Cada número é uma mudança do banco. Só acrescente no fim: nunca edite uma já publicada. */
 function esquema_passos(): array
 {
@@ -55,6 +63,14 @@ function esquema_passos(): array
             "CREATE TABLE IF NOT EXISTS desfazer (
                 id VARCHAR(32) PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, dados MEDIUMTEXT NOT NULL, criado_em DATETIME NOT NULL) $fim",
         ],
+        // 1.0.5: entrada com PIN e foto de perfil
+        2 => [
+            esquema_coluna('usuarios', 'pin', "VARCHAR(255) NOT NULL DEFAULT ''"),
+            esquema_coluna('usuarios', 'foto', "VARCHAR(16) NOT NULL DEFAULT ''"),
+            esquema_coluna('sessoes', 'passe', "CHAR(64) NOT NULL DEFAULT ''"),
+            esquema_coluna('sessoes', 'passe_ate', 'DATETIME NULL'),
+            "CREATE TABLE IF NOT EXISTS fotos (usuario_id INT UNSIGNED PRIMARY KEY, tipo VARCHAR(20) NOT NULL, dados MEDIUMTEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL) $fim",
+        ],
     ];
 }
 
@@ -63,6 +79,9 @@ function esquema_versao(PDO $pdo): int
     $pdo->exec('CREATE TABLE IF NOT EXISTS sistema (chave VARCHAR(40) PRIMARY KEY, valor MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     return (int)$pdo->query("SELECT valor FROM sistema WHERE chave='esquema'")->fetchColumn();
 }
+
+/** O banco está atrás do código? Acontece quando os arquivos são trocados à mão. */
+function esquema_pendente(PDO $pdo): bool { return esquema_versao($pdo) < max(array_keys(esquema_passos())); }
 
 /** Aplica o que falta. Devolve quantos passos rodou. */
 function esquema_migrar(PDO $pdo): int

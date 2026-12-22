@@ -41,7 +41,7 @@ const conta = (id) => VJ.e.contas.find((c) => c.id === id);
 const categoria = (id) => VJ.e.categorias.find((c) => c.id === id);
 const contasAtivas = () => VJ.e.contas.filter((c) => !c.arquivada);
 const TIPO_CONTA = { corrente: ['Conta', 'bank'], carteira: ['Carteira', 'wallet'], poupanca: ['Poupança', 'piggy-bank'], investimento: ['Investimento', 'chart-line-up'], outra: ['Outra', 'coins'] };
-const pessoa = (p, cl = '') => html`<span class="pessoa ${cl}" style="--c:${p.cor}" title="${p.nome}">${(p.nome || '?').trim()[0].toUpperCase()}</span>`;
+const pessoa = (p, cl = '') => html`<span class="pessoa ${cl}" style="--c:${p.cor}" title="${p.nome}">${p.foto ? html`<img src="foto.php?u=${p.id}&amp;v=${p.foto}" alt="">` : (p.nome || '?').trim()[0].toUpperCase()}</span>`;
 const disco = (icone, cor, cl = '') => html`<span class="disco ${cl}" style="--c:${cor}">${ic(icone)}</span>`;
 
 /* ---------- servidor ---------- */
@@ -49,7 +49,7 @@ class Recusa extends Error { constructor(m, campo, tipo) { super(m); this.campo 
 async function pedir(rota, dados = {}) {
   let t;
   try {
-    const r = await fetch('api.php?r=' + rota, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-VJ': '1' }, body: JSON.stringify({ perfil: VJ.e.perfil, ...dados }) });
+    const r = await fetch('api.php?r=' + rota, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-VJ': '1', 'X-VJ-Passe': passe.ler() }, body: JSON.stringify({ perfil: VJ.e.perfil, ...dados }) });
     t = await r.text();
   } catch { throw new Recusa('Sem conexão. Verifique a internet.', '', 'rede'); }
   let j;
@@ -62,12 +62,20 @@ async function pedir(rota, dados = {}) {
   }
   try { delete sessionStorage.vjDesafio; } catch { /* segue */ }
   if (!j.ok) {
-    if (j.tipo === 'entrar' && VJ.e.dentro) { location.reload(); await new Promise(() => {}); }
+    // O PIN venceu no meio do uso: pede e repete o que a pessoa estava fazendo.
+    if (j.tipo === 'pin') { const r = await destrancar(); if (r) receberInicio(r); return pedir(rota, dados); }
+    if (j.tipo === 'entrar' && VJ.e.dentro) { try { sessionStorage.vjAviso = j.erro; } catch { /* segue */ } location.reload(); await new Promise(() => {}); }
     if (j.tipo === 'perfil') { location.reload(); await new Promise(() => {}); }
     throw new Recusa(j.erro || 'Algo deu errado.', j.campo, j.tipo);
   }
   delete j.ok;
+  if (j.passe) passe.guardar(j.passe);
   return j;
+}
+/** Dados frescos sem trocar o perfil que está na tela. */
+function receberInicio(r) {
+  VJ.e.eu = r.eu; VJ.e.hoje = r.hoje; VJ.e.perfis = r.perfis;
+  if (!VJ.e.perfil || VJ.e.perfil === r.perfil) Object.assign(VJ.e, r, { dentro: true });
 }
 /** Muda dados do perfil: atualiza cadastros, limpa o que estava guardado e redesenha. */
 async function mudar(rota, dados) {

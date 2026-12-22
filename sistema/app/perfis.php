@@ -47,7 +47,7 @@ function perfis_de(int $usuario): array
 {
     $ps = linhas("SELECT p.id, p.nome, p.tipo, p.dono_id FROM perfis p JOIN perfil_membros m ON m.perfil_id=p.id AND m.ativo=1 WHERE m.usuario_id=? ORDER BY p.tipo='conjunto', p.id", [$usuario]);
     foreach ($ps as &$p) {
-        $p['membros'] = linhas('SELECT u.id, u.nome, u.cor FROM perfil_membros m JOIN usuarios u ON u.id=m.usuario_id WHERE m.perfil_id=? AND m.ativo=1 ORDER BY u.id', [$p['id']]);
+        $p['membros'] = linhas('SELECT u.id, u.nome, u.cor, u.foto FROM perfil_membros m JOIN usuarios u ON u.id=m.usuario_id WHERE m.perfil_id=? AND m.ativo=1 ORDER BY u.id', [$p['id']]);
     }
     return $ps;
 }
@@ -68,9 +68,9 @@ function inicio(array $u): array
         alterar('usuarios', ['perfil_id' => $ids[0]], 'id=?', [$u['id']]);
     }
     return [
-        'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'cor' => $u['cor'], 'tema' => $u['tema'], 'admin' => (bool)$u['admin']],
+        'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'admin' => (bool)$u['admin'], 'pin' => $u['pin'] !== ''],
         'perfis' => $perfis, 'perfil' => (int)$u['perfil_id'], 'hoje' => hoje(), 'versao' => versao_info()['versao'],
-    ] + cadastro((int)$u['perfil_id']);
+    ] + (passe_novo() !== '' ? ['passe' => passe_novo()] : []) + cadastro((int)$u['perfil_id']);
 }
 function r_perfil_trocar(array $d, array $u): array
 {
@@ -82,7 +82,7 @@ function r_perfil_trocar(array $d, array $u): array
 /* ---------- vínculo entre duas pessoas ---------- */
 function vinculo_atual(int $usuario): ?array
 {
-    return linha("SELECT p.id perfil, p.dono_id, u.id, u.nome, u.cor FROM perfis p
+    return linha("SELECT p.id perfil, p.dono_id, u.id, u.nome, u.cor, u.foto FROM perfis p
         JOIN perfil_membros a ON a.perfil_id=p.id AND a.usuario_id=? AND a.ativo=1
         JOIN perfil_membros b ON b.perfil_id=p.id AND b.usuario_id<>? AND b.ativo=1
         JOIN usuarios u ON u.id=b.usuario_id WHERE p.tipo='conjunto' LIMIT 1", [$usuario, $usuario]);
@@ -91,7 +91,7 @@ function r_vinculo(array $d, array $u): array
 {
     $v = vinculo_atual($u['id']);
     $c = $v ? null : linha('SELECT codigo, expira_em FROM convites WHERE usuario_id=? AND expira_em > ? ORDER BY id DESC LIMIT 1', [$u['id'], agora()]);
-    return ['pessoa' => $v ? ['nome' => $v['nome'], 'cor' => $v['cor'], 'dono' => (int)$v['dono_id'] === (int)$u['id']] : null,
+    return ['pessoa' => $v ? ['id' => $v['id'], 'nome' => $v['nome'], 'cor' => $v['cor'], 'foto' => $v['foto'], 'dono' => (int)$v['dono_id'] === (int)$u['id']] : null,
         'convite' => $c ? ['link' => endereco_base() . '?convite=' . $c['codigo'], 'expira' => $c['expira_em']] : null];
 }
 function r_vinculo_convidar(array $d, array $u): array

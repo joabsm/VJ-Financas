@@ -8,6 +8,7 @@ const Digital = {
   traduzir(e) { return e instanceof Recusa ? e : new Recusa(e.name === 'InvalidStateError' ? 'Este aparelho já está cadastrado.' : 'Digital não confirmada.'); },
   async cadastrar() {
     const o = await pedir('digital_preparar');
+    jaVolto();
     try {
       const c = await navigator.credentials.create({ publicKey: {
         challenge: this.b(o.valor), rp: { id: o.dominio, name: 'VJ Finanças' }, user: { id: this.b(o.usuario.id), name: o.usuario.nome, displayName: o.usuario.exibir },
@@ -21,6 +22,7 @@ const Digital = {
   },
   async entrar() {
     const o = await pedir('digital_pedir');
+    jaVolto();
     try {
       const c = await navigator.credentials.get({ publicKey: { challenge: this.b(o.valor), rpId: o.dominio, userVerification: 'required', timeout: 60000 } });
       return await pedir('digital_entrar', { desafio: o.desafio, credencial: this.s(c.rawId), cliente: this.s(c.response.clientDataJSON), autenticador: this.s(c.response.authenticatorData), assinatura: this.s(c.response.signature) });

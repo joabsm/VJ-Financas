@@ -5,7 +5,10 @@ foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'atualizador'] as
 /* Baixa os dados em um zip. */
 try {
     $u = sessao_usuario();
-    if (!$u || !$u['admin'] || !in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin', 'none'], true)) { header('Location: ./'); exit; }
+    $b = (string)($_GET['b'] ?? '');
+    $vale = $u ? linha("SELECT id FROM desafios WHERE id=? AND tipo='backup' AND usuario_id=? AND expira_em > ?", [$b, $u['id'], agora()]) : null;
+    q('DELETE FROM desafios WHERE id=?', [$b]);
+    if (!$vale || !$u['admin']) { header('Location: ./'); exit; }
     $sql = at_pasta(TEMP) . '/baixar-' . bin2hex(random_bytes(8)) . '.sql';
     at_exportar($sql);
     $z = new ZipArchive();
