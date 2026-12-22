@@ -1,6 +1,6 @@
 'use strict';
 /* Telas: resumo, lançamentos, contas e categorias. */
-const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['categorias', 'Categorias', 'tag'], ['ajustes', 'Ajustes', 'gear-six']];
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['categorias', 'Categorias', 'tag'], ['ajustes', 'Ajustes', 'gear-six']];
 const TELAS = {};
 
 function montarQuadro() {
@@ -10,7 +10,7 @@ function montarQuadro() {
       <button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button>${MENU.map((m) => link(m, 'nav'))}
       <button type="button" class="quem" data-perfis></button></nav>
     <main class="miolo" id="tela"></main>
-    <nav class="barra" aria-label="Menu">${link(MENU[0])}${link(MENU[1])}<button type="button" class="mais" data-lancar aria-label="Lançar">${ic('plus')}</button>${link(MENU[2])}${link(MENU[4])}</nav></div>`);
+    <nav class="barra" aria-label="Menu">${link(MENU[0])}${link(MENU[1])}<button type="button" class="mais" data-lancar aria-label="Lançar">${ic('plus')}</button>${link(MENU[2])}${link(MENU[5])}</nav></div>`);
   VJ.mes ||= mesDe(hoje());
   addEventListener('hashchange', navegar);
   navegar();
@@ -21,7 +21,7 @@ function navegar() {
   const mudou = VJ.tela !== t || !$('#tela').childElementCount;
   VJ.tela = t;
   $$('[data-ir]').forEach((a) => {
-    const aqui = a.dataset.ir === t || (a.closest('.barra') && t === 'categorias' && a.dataset.ir === 'ajustes');
+    const aqui = a.dataset.ir === t || (a.closest('.barra') && { categorias: 'ajustes', cartoes: 'contas' }[t] === a.dataset.ir);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     const base = MENU.find((m) => m[0] === a.dataset.ir)[2];
     $('use', a).setAttribute('href', `assets/img/icones.svg?v=${VJ.e.v}#${base}${aqui ? '-cheio' : ''}`);
@@ -54,7 +54,7 @@ document.addEventListener('click', (e) => {
   let b;
   if ((b = x('[data-mes]'))) VJ.irMes(somaMes(VJ.mes, Number(b.dataset.mes)));
   else if (x('[data-meses]')) escolherMes();
-  else if ((b = x('[data-lancar]'))) lancar({}, b.dataset.lancar || 'despesa');
+  else if ((b = x('[data-lancar]'))) lancar(VJ.tela === 'cartoes' && aberto.id && !b.dataset.lancar ? { cartao_id: aberto.id } : {}, b.dataset.lancar || 'despesa');
   else if (x('[data-perfis]')) escolherPerfil();
   else if ((b = x('[data-olho]'))) {
     VJ.oculto = !VJ.oculto;
@@ -68,7 +68,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 
 /* Passar o dedo no topo troca o mês */
 let dedo = null;
-document.addEventListener('touchstart', (e) => { dedo = e.target.closest('.hero') && !e.target.closest('.grafico-mes') && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener('touchstart', (e) => { dedo = e.target.closest('.hero')?.querySelector('.mes') && !e.target.closest('.grafico-mes') && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 document.addEventListener('touchend', (e) => { if (!dedo) return; const dx = e.changedTouches[0].clientX - dedo[0], dy = e.changedTouches[0].clientY - dedo[1]; dedo = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) VJ.irMes(somaMes(VJ.mes, dx < 0 ? 1 : -1)); }, { passive: true });
 
 function escolherPerfil() {
@@ -94,7 +94,9 @@ function entrarPerfil(r) {
 }
 
 /* ---------- linhas de lançamento ---------- */
-function linhaLanc(l, { dia = false } = {}) {
+function linhaLanc(l, { dia = false, compra = false } = {}) {
+  if (l.grupo) return linhaFatura(l, { dia });
+  if (l.cartao_id) return linhaCompra(l, compra);
   const c = categoria(l.categoria_id), t = l.tipo === 'transferencia', ct = conta(l.conta_id), para = conta(l.conta_destino_id);
   const umaConta = !t && contasAtivas().length < 2;
   const atraso = !l.pago && l.ref < hoje(), quem = perfilAtual().membros.length > 1 && perfilAtual().membros.find((m) => m.id === l.criado_por);
@@ -105,11 +107,25 @@ function linhaLanc(l, { dia = false } = {}) {
     <button type="button" class="abrir" aria-label="Abrir ${l.descricao}"></button>
     <button type="button" class="ck" aria-pressed="${!!l.pago}" aria-label="${l.tipo === 'receita' ? 'Recebido' : 'Pago'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19 7"/></svg></button></div>`;
 }
+/** Compra no cartão: quem marca como paga é a fatura. */
+function linhaCompra(l, compra) {
+  const c = categoria(l.categoria_id), k = cartao(l.cartao_id), quem = perfilAtual().membros.length > 1 && perfilAtual().membros.find((m) => m.id === l.criado_por);
+  return html`<div class="item" data-l="${l.id}"><span class="com-quem">${disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quem && pessoa(quem)}</span>
+    <span class="meio"><b>${l.descricao}</b><span class="sub"><span class="fixo">${curta(l.data)}</span>${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}${compra ? c && c.nome !== l.descricao && html`<span>${c.nome}</span>` : html`<span class="cta" style="--c:${k?.cor}"><span>${k?.nome}</span></span>`}</span></span>
+    <span class="fim">${l.valor < 0 ? html`<span class="n receita"><span class="rs">R$</span>+${num(-l.valor)}</span>` : din(l.valor, compra ? '' : 'despesa')}</span><button type="button" class="abrir" aria-label="Abrir ${l.descricao}"></button></div>`;
+}
 function ligarLancs(el, lista) {
   el.addEventListener('click', (e) => {
     const i = e.target.closest('[data-l]');
     if (!i) return;
-    const l = lista.find((x) => x.id === Number(i.dataset.l));
+    const l = lista.find((x) => String(x.id) === i.dataset.l), noCk = e.target.closest('.ck');
+    if (l.grupo) {
+      const c = cartao(l.cartao_id);
+      if (!noCk) location.hash = `#/cartoes/${l.cartao_id}/${l.fatura}`;
+      else if (l.pago) desfazerPagamento(c, l.fatura);
+      else pagarFatura(c, { mes: l.fatura, falta: l.valor });
+      return;
+    }
     e.target.closest('.ck') ? pagar(l, e.target.closest('.ck')) : e.target.closest('.abrir') && lancar(l);
   });
 }
@@ -128,7 +144,7 @@ TELAS[''] = async (el, _, mudou) => {
     correr($('.v-ini', el), r.totais.inicial); correr($('.v-sal', el), r.totais.saldo, .9); correr($('.v-pre', el), r.totais.previsto);
     $('.trio', el).classList.toggle('longo', ['inicial', 'saldo', 'previsto'].reduce((s, k) => s + num(r.totais[k]).length, 0) > 23);
     linhaDoMes.mostrar(r);
-    corpoResumo($('#corpo', el), r);
+    corpoResumo($('#corpo', el), { ...r, pendentes: agruparFaturas(r.pendentes) });
   };
   if (VJ.cache[chave]) return ver(VJ.cache[chave]);
   try {
@@ -156,6 +172,7 @@ function corpoResumo(el, r) {
     <section class="bloco so-largo"><header><h2>Contas</h2></header><div class="papel"><table class="tabela"><thead><tr><th>Conta</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Previsto</th></tr></thead><tbody>${r.contas.map((c) => html`<tr data-conta="${c.id}"><td><span class="nomeconta">${disco(TIPO_CONTA[c.tipo][1], c.cor, 'p')}${c.nome}</span></td><td>${din(c.receitas)}</td><td>${din(c.despesas)}</td><td><b>${din(c.saldo, c.saldo < 0 && 'despesa')}</b></td><td>${din(c.previsto, c.previsto < 0 && 'despesa')}</td></tr>`)}</tbody>
       ${r.contas.length > 1 && html`<tfoot><tr><td>Total</td><td>${din(r.contas.reduce((s, c) => s + c.receitas, 0))}</td><td>${din(r.contas.reduce((s, c) => s + c.despesas, 0))}</td><td>${din(r.totais.saldo)}</td><td>${din(r.totais.previsto)}</td></tr></tfoot>`}</table></div></section>
   </div><div class="folga">
+    ${r.faturas.length > 0 && html`<section class="bloco"><header><h2>Faturas</h2></header>${listaCartoes(r.faturas)}</section>`}
     <section class="bloco so-estreito"><header><h2>Contas</h2></header><div class="papel">${r.contas.map((c) => html`<button type="button" class="item" data-conta="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b></span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}${c.previsto !== c.saldo && html`<small>Previsto ${din(c.previsto)}</small>`}</span></button>`)}</div></section>
     ${m.des_prev > 0 && html`<section class="bloco"><header><h2>Despesas por recorrência</h2></header><div class="papel">${rosca(r.recorrencia, 'total')}</div></section>`}
     ${ultimo && html`<section class="bloco"><header><h2>Fluxo de caixa</h2></header><div class="papel fluxo"></div></section>`}
@@ -197,7 +214,8 @@ TELAS.lancamentos = async (el, _, mudou) => {
   }
   const passa = (l) => (filtro.tipo === 'todos' || (filtro.tipo === 'pendentes' ? !l.pago : l.tipo === filtro.tipo)) && (!filtro.conta || l.conta_id === filtro.conta || l.conta_destino_id === filtro.conta)
     && (filtro.cat === null || (l.tipo === 'despesa' && (filtro.cat ? l.categoria_id === filtro.cat || categoria(l.categoria_id)?.pai_id === filtro.cat : !l.categoria_id)));
-  const lista = r.lista.filter(passa), atras = (r.atrasados || []).filter(passa), dias = Map.groupBy ? Map.groupBy(lista, (l) => l.ref) : lista.reduce((m, l) => m.set(l.ref, [...(m.get(l.ref) || []), l]), new Map());
+  const arrumar = (ls) => busca || filtro.cat !== null ? ls.filter((l) => passa(l) && !l.especie) : agruparFaturas(ls.filter(passa));
+  const lista = arrumar(r.lista), atras = arrumar(r.atrasados || []), dias = Map.groupBy ? Map.groupBy(lista, (l) => busca ? l.data : l.ref) : lista.reduce((m, l) => m.set(busca ? l.data : l.ref, [...(m.get(busca ? l.data : l.ref) || []), l]), new Map());
   const soma = (ls) => ls.reduce((s, l) => s + (l.tipo === 'receita' ? l.valor : l.tipo === 'despesa' ? -l.valor : 0), 0);
   // No mês atual, o que já aconteceu vem primeiro; o que ainda vem fica no fim, em ordem de data.
   const separa = !busca && VJ.mes === mesDe(hoje()), passados = [...dias].filter(([d]) => !separa || d <= hoje()), proximos = separa ? [...dias].filter(([d]) => d > hoje()).reverse() : [];
@@ -219,6 +237,7 @@ TELAS.contas = (el) => {
     <div class="trio" style="grid-template-columns:1fr"><div class="g"><small>Saldo nas contas</small>${contador(Number(antes || 0), 'v-tot')}</div></div></section>
     <div class="pagina estreita"><section class="bloco"><header><h2>Contas</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova</button></header>
       <div class="papel">${ativas.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b><span class="sub"><span>${TIPO_CONTA[c.tipo][0]}</span>${!c.no_total && html`<span class="selo">Fora do total</span>`}</span></span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}</span></button>`)}</div></section>
+      <section class="bloco"><header><h2>Cartões</h2><button type="button" class="bt texto" data-novo-cartao>${ic('plus')}Novo</button></header>${cartoesAtivos().length > 0 && listaCartoes(cartoesAtivos().map((c) => ({ cartao_id: c.id, ...c.fatura })))}</section>
       ${ativas.length > 1 && html`<button type="button" class="bt leve largo" data-lancar="transferencia">${ic('arrows-left-right')}Transferir</button>`}
       ${velhas.length > 0 && html`<section class="bloco"><header><h2>Arquivadas</h2></header><div class="papel">${velhas.map((c) => html`<div class="item">${disco(TIPO_CONTA[c.tipo][1], '#7A8699')}<span class="meio"><b>${c.nome}</b></span><button type="button" class="bt texto" data-volta="${c.id}">Reativar</button></div>`)}</div></section>`}</div>`);
   correr($('.v-tot', el), total);
@@ -226,6 +245,7 @@ TELAS.contas = (el) => {
     const c = e.target.closest('[data-c]'), v = e.target.closest('[data-volta]');
     if (c) editarConta(conta(Number(c.dataset.c)));
     if (e.target.closest('[data-nova]')) editarConta();
+    if (e.target.closest('[data-novo-cartao]')) editarCartao();
     if (v) mudar('conta_reativar', { id: Number(v.dataset.volta) }).catch(falhou);
   });
 };

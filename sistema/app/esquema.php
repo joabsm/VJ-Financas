@@ -71,6 +71,20 @@ function esquema_passos(): array
             esquema_coluna('sessoes', 'passe_ate', 'DATETIME NULL'),
             "CREATE TABLE IF NOT EXISTS fotos (usuario_id INT UNSIGNED PRIMARY KEY, tipo VARCHAR(20) NOT NULL, dados MEDIUMTEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL) $fim",
         ],
+        // 1.1.0: cartões de crédito
+        3 => [
+            "CREATE TABLE IF NOT EXISTS cartoes (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, nome VARCHAR(40) NOT NULL, cor CHAR(7) NOT NULL DEFAULT '#1F3F8F', limite BIGINT NOT NULL DEFAULT 0,
+                fechamento INT NOT NULL, vencimento INT NOT NULL, conta_id INT UNSIGNED NOT NULL, arquivado TINYINT NOT NULL DEFAULT 0, ordem INT NOT NULL DEFAULT 0, criado_em DATETIME NOT NULL, KEY perfil (perfil_id)) $fim",
+            esquema_coluna('lancamentos', 'cartao_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('lancamentos', 'fatura', 'CHAR(7) NULL'),
+            esquema_coluna('lancamentos', 'especie', "VARCHAR(10) NOT NULL DEFAULT ''"),
+            esquema_coluna('series', 'cartao_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('series', 'fatura_desloc', 'INT NOT NULL DEFAULT 0'),
+            function (PDO $pdo): void {
+                if (!$pdo->query("SHOW INDEX FROM lancamentos WHERE Key_name='cartao'")->fetch()) $pdo->exec('ALTER TABLE lancamentos ADD KEY cartao (cartao_id, fatura)');
+            },
+        ],
     ];
 }
 

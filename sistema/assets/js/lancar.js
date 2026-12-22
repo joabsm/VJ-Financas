@@ -6,6 +6,11 @@ const ESCOPOS = [{ nome: 'Só este', valor: 'este' }, { nome: 'Este e os próxim
 const CORES = ['#00A96B', '#0F8A7E', '#1F3F8F', '#3B8FE0', '#6B4BD8', '#8A5CD6', '#C2559D', '#D6456B', '#C8323E', '#E8743B', '#F08C2E', '#D9A21B', '#64748B', '#1F2937'];
 const ICONES = 'house shopping-cart fork-knife car heartbeat graduation-cap confetti monitor-play t-shirt user bank briefcase hand-coins storefront chart-line-up piggy-bank gift paw-print baby airplane-tilt game-controller barbell scissors wrench lightning drop flame wifi-high device-mobile coffee beer-bottle pizza hamburger book-open music-notes film-slate bus gas-pump bicycle first-aid pill tooth plant church credit-card receipt percent coins money house-line couch washing-machine paint-roller camera handshake star heart tag dots-three-circle'.split(' ');
 const opcoesConta = (sel) => VJ.e.contas.filter((c) => !c.arquivada || c.id === sel).map((c) => html`<option value="${c.id}" ${c.id === sel && new Trecho('selected')}>${c.nome}</option>`);
+/** Contas e, para despesa, os cartões. Cartão vai com "c" na frente do número. */
+const opcoesOrigem = (tipo, sel) => {
+  const id = Number(sel) || 0, cs = tipo === 'despesa' ? (VJ.e.cartoes || []).filter((c) => !c.arquivado || 'c' + c.id === sel) : [];
+  return cs.length ? html`<optgroup label="Contas">${opcoesConta(id)}</optgroup><optgroup label="Cartões">${cs.map((c) => html`<option value="c${c.id}" ${'c' + c.id === sel && new Trecho('selected')}>${c.nome}</option>`)}</optgroup>` : opcoesConta(id);
+};
 let ultimaConta = {};
 
 function lancar(l = {}, tipoNovo = 'despesa') {
@@ -13,24 +18,29 @@ function lancar(l = {}, tipoNovo = 'despesa') {
   const v = { tipo: tipoNovo, data: hoje(), pago: true, descricao: '', obs: '', ...l };
   if (novo && VJ.mes && VJ.mes !== mesDe(hoje()) && !l.data) { v.data = VJ.mes + '-01'; v.pago = VJ.mes < mesDe(hoje()); }
   const contas = contasAtivas();
-  v.conta_id ||= contas.find((c) => c.id === ultimaConta[VJ.e.perfil])?.id || contas[0]?.id;
+  const ultima = String(ultimaConta[VJ.e.perfil] || ''), cartaoUltimo = v.tipo === 'despesa' && cartoesAtivos().find((c) => 'c' + c.id === ultima);
+  let origem = v.cartao_id ? 'c' + v.cartao_id : novo && !v.conta_id && cartaoUltimo ? ultima : '';
+  v.conta_id ||= contas.find((c) => String(c.id) === ultima)?.id || contas[0]?.id;
+  origem ||= String(v.conta_id);
   v.conta_destino_id ||= contas.find((c) => c.id !== v.conta_id)?.id;
   let cat = v.categoria_id || null, tocouPago = !novo;
 
   const f = folha(novo ? 'Lançar' : serie ? (v.repeticao === 'fixa' ? 'Lançamento fixo' : `Parcela ${v.numero} de ${v.total}`) : 'Lançamento', html`<form class="forma" autocomplete="off">
     ${seg('tipo', Object.entries(TIPOS), v.tipo)}
-    <div class="valorzao"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor" data-solto="1" value="${v.valor ? num(v.valor) : ''}"></div>
+    <div class="valorzao"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor" data-solto="1" value="${v.valor ? num(Math.abs(v.valor)) : ''}"></div>
     <div class="campo"><label class="rotulo" for="l-desc">Descrição</label><input id="l-desc" name="descricao" maxlength="120" value="${v.descricao}"><div class="sugestoes" hidden></div></div>
     <div class="dupla">
       <div class="campo so-cat"><span id="r-cat">Categoria</span><button type="button" class="escolha" data-campo="categoria_id" aria-labelledby="r-cat"></button></div>
-      <label class="campo"><span class="r-conta">Conta</span><select name="conta_id">${opcoesConta(v.conta_id)}</select></label>
+      <label class="campo"><span class="r-conta">Conta</span><select name="conta_id">${opcoesOrigem(v.tipo, origem)}</select></label>
       <label class="campo so-transf" hidden><span>Para</span><select name="conta_destino_id">${opcoesConta(v.conta_destino_id)}</select></label>
     </div>
     <div><div class="dupla">
       ${campo('data', 'Data', { tipo: 'date', valor: v.data, required: true, min: '2000-01-01', max: '2100-12-31' })}
-      <div class="campo"><span class="r-pago">Pago</span><label class="marcar" style="min-height:52px"><input type="checkbox" class="chave" name="pago" ${v.pago && new Trecho('checked')}><span class="so-leitor">Pago</span></label></div>
+      <label class="campo so-cartao" hidden><span>Fatura</span><select name="fatura"></select></label>
+      <div class="campo so-pago"><span class="r-pago">Pago</span><label class="marcar" style="min-height:52px"><input type="checkbox" class="chave" name="pago" ${v.pago && new Trecho('checked')}><span class="so-leitor">Pago</span></label></div>
     </div>
-    <div class="abre pago-em"><div>${campo('pago_em', 'Pago em', { tipo: 'date', valor: v.pago_em || v.data, max: hoje() })}</div></div></div>
+    <div class="abre pago-em"><div>${campo('pago_em', 'Pago em', { tipo: 'date', valor: v.pago_em || v.data, max: hoje() })}</div></div>
+    <div class="abre estorno"><div><label class="marcar"><span>Estorno</span><input type="checkbox" class="chave" name="estorno" ${v.valor < 0 && new Trecho('checked')}></label></div></div></div>
     ${!serie && html`<div>
       <span class="rotulo">Repetir</span>${seg('repeticao', [['unica', 'Única'], ['fixa', 'Fixa'], ['parcelada', 'Parcelada']], 'unica')}
       <div class="abre rep-freq"><div><label class="campo"><span>Frequência</span><select name="frequencia">${Object.entries(FREQ).map(([k, r]) => html`<option value="${k}" ${k === 'mensal' && new Trecho('selected')}>${r}</option>`)}</select></label></div></div>
@@ -49,9 +59,30 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     const c = categoria(cat);
     por($('.escolha', forma), c ? html`${disco(c.icone, c.cor, 'p')}<span>${c.nome}</span>` : html`${disco('tag', '#7A8699', 'p')}<span>Escolher</span>`);
   };
+  const noCartao = () => valorSeg('tipo') === 'despesa' && el.conta_id.value[0] === 'c' ? cartao(Number(el.conta_id.value.slice(1))) : null;
+  let tocouFatura = false;
+  /** No cartão entra a fatura no lugar do "pago". */
+  const verOrigem = () => {
+    const c = noCartao(), rep = valorSeg('repeticao') || '';
+    $('.so-pago', forma).hidden = !!c;
+    $('.so-cartao', forma).hidden = !c;
+    el.pago.disabled = !!c;
+    el.fatura.disabled = !c;
+    if (c) {
+      const auto = faturaDe(c, el.data.value || hoje()), igual = v.fatura && v.cartao_id === c.id && el.data.value === v.data;
+      const sel = tocouFatura && el.fatura.value ? el.fatura.value : igual ? v.fatura : auto, de = somaMes(sel < auto ? sel : auto, -1);
+      por(el.fatura, Array.from({ length: 7 }, (_, i) => somaMes(de, i)).map((m) => html`<option value="${m}" ${m === sel && new Trecho('selected')}>${nomeMes(m)}</option>`));
+    }
+    const podeEstornar = !!c && (serie ? v.valor < 0 : rep === 'unica');
+    if (!podeEstornar) el.estorno.checked = false;
+    abrir('.estorno', podeEstornar);
+    abrir('.rep-freq', rep === 'fixa' || (rep === 'parcelada' && !c));
+    if (c) forma.style.setProperty('--cor', `var(--${el.estorno.checked ? 'receita' : 'despesa'})`);
+    verPago();
+  };
   // Só vale (e só é conferida) quando aparece na tela.
   const verPago = () => {
-    const sim = el.pago.checked && ((!novo && v.pago) || el.data.value < hoje());
+    const sim = !noCartao() && el.pago.checked && ((!novo && v.pago) || el.data.value < hoje());
     abrir('.pago-em', sim);
     el.pago_em.disabled = !sim;
     if (el.pago_em.value > hoje()) el.pago_em.value = hoje();
@@ -65,20 +96,25 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     forma.style.setProperty('--cor', `var(--${{ despesa: 'despesa', receita: 'receita', transferencia: 'transf' }[t]})`);
     $('.so-cat', forma).hidden = t === 'transferencia';
     $('.so-transf', forma).hidden = t !== 'transferencia';
-    $('.r-conta', forma).textContent = t === 'transferencia' ? 'De' : 'Conta';
+    $('.r-conta', forma).textContent = t === 'transferencia' ? 'De' : t === 'despesa' && cartoesAtivos().length ? 'Conta ou cartão' : 'Conta';
+    origem = el.conta_id.value || origem;
+    por(el.conta_id, opcoesOrigem(t, t !== 'despesa' && origem[0] === 'c' ? String(v.conta_id) : origem));
     const p = { despesa: 'Pago', receita: 'Recebido', transferencia: 'Feita' }[t];
     $('.r-pago', forma).textContent = p; $('.marcar .so-leitor', forma).textContent = p; $('.pago-em span', forma).textContent = p + ' em';
     if (cat && categoria(cat)?.tipo !== t) { cat = null; verCat(); }
   };
   $$('.seg', forma).forEach((s) => ligarSeg(s, (x) => {
-    if (s.dataset.seg === 'tipo') verTipo(x);
-    if (s.dataset.seg === 'repeticao') { abrir('.rep-freq', x !== 'unica'); abrir('.rep-parc', x === 'parcelada'); }
+    if (s.dataset.seg === 'tipo') { verTipo(x); verOrigem(); }
+    if (s.dataset.seg === 'repeticao') { abrir('.rep-parc', x === 'parcelada'); verOrigem(); }
     verParcelas();
   }));
   ligarDinheiro(el.valor, { ao: verParcelas });
-  verCat(); verTipo(v.tipo); verPago(); verParcelas();
+  verCat(); verTipo(v.tipo); verOrigem(); verParcelas();
+  el.conta_id.addEventListener('change', () => { tocouFatura = false; verOrigem(); });
+  el.fatura.addEventListener('change', () => { tocouFatura = true; });
+  el.estorno.addEventListener('change', verOrigem);
   if (novo && !v.valor && matchMedia('(hover:hover)').matches) el.valor.focus();
-  el.data.addEventListener('change', () => { if (!tocouPago) el.pago.checked = el.data.value <= hoje(); if (novo) el.pago_em.value = el.data.value; verPago(); });
+  el.data.addEventListener('change', () => { if (!tocouPago) el.pago.checked = el.data.value <= hoje(); if (novo) el.pago_em.value = el.data.value; tocouFatura = false; verOrigem(); });
   el.pago.addEventListener('change', () => { tocouPago = true; if (el.pago.checked && !v.pago_em && !novo) el.pago_em.value = hoje(); v.pago ||= !novo; verPago(); });
   $('.escolha', forma).addEventListener('click', async () => { const c = await escolherCategoria(valorSeg('tipo'), cat); if (c !== undefined) { cat = c; verCat(); $('.escolha', forma).closest('.campo').classList.remove('ruim'); } });
   forma.addEventListener('click', (e) => {
@@ -108,7 +144,8 @@ function lancar(l = {}, tipoNovo = 'despesa') {
         $$('button', sug).forEach((b, i) => b.addEventListener('click', () => {
           el.descricao.value = boas[i].descricao;
           if (categoria(boas[i].categoria_id) && !categoria(boas[i].categoria_id).arquivada) { cat = boas[i].categoria_id; verCat(); }
-          if (conta(boas[i].conta_id) && !conta(boas[i].conta_id).arquivada) el.conta_id.value = boas[i].conta_id;
+          const k = cartao(boas[i].cartao_id), o = k ? !k.arquivado && 'c' + k.id : conta(boas[i].conta_id) && !conta(boas[i].conta_id).arquivada && String(boas[i].conta_id);
+          if (o && !l.cartao_id) { el.conta_id.value = o; verOrigem(); }
           sug.hidden = true;
         }));
       } catch { /* sugestão é só um atalho */ }
@@ -118,9 +155,11 @@ function lancar(l = {}, tipoNovo = 'despesa') {
 
   ligarForma(forma, async (d) => {
     if (serie) { d.escopo = await perguntar('Aplicar em', ESCOPOS); if (!d.escopo) return; }
-    ultimaConta[VJ.e.perfil] = Number(d.conta_id);
-    await mudar('lancamento_salvar', { ...d, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
+    const c = noCartao();
+    ultimaConta[VJ.e.perfil] = d.conta_id;
+    await mudar('lancamento_salvar', { ...d, conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
     await f.fechar();
+    if (c) return avisar(`Salvo na fatura de ${nomeMes(d.fatura).toLowerCase()}`);
     avisar(mesDe(d.data) === VJ.mes ? 'Salvo' : `Salvo em ${nomeMes(mesDe(d.data)).toLowerCase()}`);
   });
   $('[data-apagar]', f.el)?.addEventListener('click', async () => { if (await apagarLancamento(l)) f.fechar(); });

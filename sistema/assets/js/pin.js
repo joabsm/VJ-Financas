@@ -104,8 +104,10 @@ function abrirComSenha() {
 }
 
 /* ---------- trancar ao sair ---------- */
-/** Abrir a galeria ou compartilhar também tira o aplicativo da frente: não conta como fechar. */
-const jaVolto = () => { VJ.voltaAte = Date.now() + 180000; };
+/** Abrir a galeria ou compartilhar também tira o aplicativo da frente: não conta como fechar.
+    Vale só se ele sair nos próximos segundos, e por até 3 minutos fora. */
+const jaVolto = () => { VJ.voltaAte = Date.now() + 5000; };
+const naoSaiu = () => { VJ.voltaAte = 0; };
 let saiuEm = 0;
 const celular = matchMedia('(pointer: coarse)').matches;
 function trancar() {
@@ -121,8 +123,8 @@ document.addEventListener('visibilitychange', () => {
     if (celular && !(VJ.voltaAte > Date.now())) trancar();
   } else {
     // No computador trocar de aba é normal: tranca depois de 5 minutos fora.
-    if (!celular && saiuEm && Date.now() - saiuEm > 300000) trancar();
-    VJ.voltaAte = 0;
+    if (saiuEm && Date.now() - saiuEm > (celular ? 180000 : 300000)) trancar();
+    naoSaiu();
   }
 });
 

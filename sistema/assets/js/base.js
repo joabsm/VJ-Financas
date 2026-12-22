@@ -80,7 +80,7 @@ function receberInicio(r) {
 /** Muda dados do perfil: atualiza cadastros, limpa o que estava guardado e redesenha. */
 async function mudar(rota, dados) {
   const r = await pedir(rota, dados);
-  if (r.contas) { VJ.e.contas = r.contas; VJ.e.categorias = r.categorias; }
+  if (r.contas) { VJ.e.contas = r.contas; VJ.e.categorias = r.categorias; VJ.e.cartoes = r.cartoes; }
   VJ.cache = {};
   VJ.atualizar?.();
   return r;
@@ -205,8 +205,14 @@ function ligarForma(f, enviar) {
 async function comBotao(b, f) { if (b.classList.contains('gira')) return; b.classList.add('gira'); try { return await f(); } catch (x) { falhou(x); } finally { b.classList.remove('gira'); } }
 
 /* Valor em centavos, digitado da direita para a esquerda */
+const regua = document.createElement('canvas').getContext('2d');
 function ligarDinheiro(i, { negativo = false, ao } = {}) {
-  const ajustar = () => { i.style.width = i.dataset.solto ? Math.max(4, i.value.length + .4) * .56 + 'em' : ''; };
+  const ajustar = () => {
+    if (!i.dataset.solto) return;
+    const e = getComputedStyle(i);
+    regua.font = `${e.fontWeight} ${e.fontSize} ${e.fontFamily}`;
+    i.style.width = Math.ceil(regua.measureText(i.value || i.placeholder).width) + 8 + 'px';
+  };
   i.addEventListener('input', () => {
     const v = lerDin(i.value);
     const neg = negativo && /[-−]/.test(i.value);

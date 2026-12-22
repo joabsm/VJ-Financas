@@ -9,9 +9,14 @@
 - Resumo do mês: inicial, saldo, previsto, pendentes, ranking, recorrência e fluxo de caixa
 - Buscar e instalar atualização do GitHub, com cópia e volta automática
 - Tema claro e escuro, esconder valores, baixar backup
+- PIN ao abrir e foto de perfil (1.0.5)
 
-## 2. Cartões (1.1)
-Cartões de crédito, faturas, limite, compra parcelada e pagamento da fatura.
+## 2. Cartões (1.1): pronta
+- Cadastro com limite, dia de fechamento, dia de vencimento e conta que paga
+- Compra única, fixa ou parcelada, e estorno
+- Fatura por mês, com as próximas já previstas
+- Pagamento total ou de uma parte, e desfazer
+- Limite disponível
 
 ## 3. Planejamento (1.2)
 Orçamento por categoria e objetivos.

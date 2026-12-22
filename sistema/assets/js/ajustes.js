@@ -166,7 +166,7 @@ async function abrirSistema() {
     if (v && await perguntar(`Voltar para a ${v.dataset.v}?`, [{ nome: 'Restaurar', valor: 1, cl: 'cheio' }])) comBotao(v, async () => { await pedir('sistema_voltar', { copia: v.dataset.volta }); recarregar(); });
   });
 }
-function recarregar() { location.replace('./?r=' + Date.now() + location.hash); }
+function recarregar() { jaVolto(); location.replace('./?r=' + Date.now() + location.hash); }
 
 async function atualizarSistema(f, s, cx, acao, ver) {
   const passos = [['Baixar', 'sistema_baixar'], ['Guardar cópia', 'sistema_copiar'], ['Instalar', 'sistema_instalar'], ['Ajustar banco', 'sistema_concluir']];

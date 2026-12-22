@@ -18,7 +18,7 @@ const Digital = {
       const r = await pedir('digital_salvar', { desafio: o.desafio, credencial: this.s(c.rawId), cliente: this.s(c.response.clientDataJSON), autenticador: this.s(c.response.getAuthenticatorData()), chave: this.s(c.response.getPublicKey()) });
       try { localStorage.vjDigital = '1'; } catch { /* segue */ }
       return r;
-    } catch (e) { throw this.traduzir(e); }
+    } catch (e) { throw this.traduzir(e); } finally { naoSaiu(); }
   },
   async entrar() {
     const o = await pedir('digital_pedir');
@@ -26,6 +26,6 @@ const Digital = {
     try {
       const c = await navigator.credentials.get({ publicKey: { challenge: this.b(o.valor), rpId: o.dominio, userVerification: 'required', timeout: 60000 } });
       return await pedir('digital_entrar', { desafio: o.desafio, credencial: this.s(c.rawId), cliente: this.s(c.response.clientDataJSON), autenticador: this.s(c.response.authenticatorData), assinatura: this.s(c.response.signature) });
-    } catch (e) { throw this.traduzir(e); }
+    } catch (e) { throw this.traduzir(e); } finally { naoSaiu(); }
   },
 };

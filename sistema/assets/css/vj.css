@@ -322,6 +322,45 @@ a{color:inherit}
 .par .pessoa+.pessoa{margin-left:-14px}
 .vaga{background:var(--papel2)!important;color:var(--tinta2)!important;box-shadow:0 0 0 2px var(--papel),inset 0 0 0 2px var(--traco)!important}
 
+.selo.estado.aberta{background:color-mix(in srgb,var(--transf) 14%,var(--papel));color:var(--transf)}.selo.estado.paga{background:var(--acao-fraca);color:var(--receita)}
+.selo.estado.fechada{background:var(--alerta-fundo);color:var(--alerta)}.selo.estado.atrasada{background:var(--erro-fundo);color:var(--despesa)}
+
+/* ---------- cartões ---------- */
+.carteira{--l:min(318px,80vw);display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:14px calc((100% - var(--l))/2) 6px}
+.carteira::-webkit-scrollbar{display:none}
+.plastico{--t:#fff;position:relative;flex:none;width:var(--l,100%);aspect-ratio:1.586;border-radius:20px;background:var(--c);color:var(--t);padding:19px 20px 18px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;overflow:hidden;scroll-snap-align:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:transform .35s var(--saida),opacity .3s}
+.plastico.claro{--t:#0B1B3F}
+.plastico .filete{position:absolute;inset:0;width:100%;height:100%;fill:var(--t);opacity:.1}
+.carteira .plastico[aria-pressed=false]{transform:scale(.93);opacity:.72}
+.plastico .cima,.plastico .baixo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:relative}
+.plastico .cima b{font:600 20px/1.2 Outfit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plastico .cima .ic{width:26px;height:26px;opacity:.85}
+.plastico .baixo{align-items:flex-end;margin-top:auto}
+.plastico small{display:block;font-size:13.5px;font-weight:500;opacity:.88}
+.plastico .baixo .n{font-size:22px;font-weight:600}
+.plastico .datas{text-align:right;line-height:1.35}
+.plastico .fio{position:relative;margin-top:13px;background:color-mix(in srgb,var(--t) 26%,transparent)}.plastico .fio i{background:var(--t)}
+.plastico.novo{--c:transparent;align-items:center;justify-content:center;gap:9px;box-shadow:none;border:2px dashed rgba(255,255,255,.42);font-family:Outfit}
+.plastico.novo .ic{width:28px;height:28px}
+.amostra-cartao{display:grid;justify-items:center;pointer-events:none}.amostra-cartao .plastico{--l:min(300px,100%)}
+.fatura{padding:16px 0 18px}
+.tira{display:flex;align-items:flex-end;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-bottom:1px solid var(--traco)}
+.tira::-webkit-scrollbar{display:none}
+.tira button{flex:1 0 50px;display:grid;justify-items:center;align-content:end;gap:7px;min-height:98px;padding-bottom:9px;font-size:14px;font-weight:500;color:var(--tinta2);position:relative}
+.tira i{width:24px;border-radius:6px 6px 2px 2px;background:color-mix(in srgb,var(--c) 32%,var(--papel));transition:background .25s,height .4s var(--saida)}
+[data-modo=escuro] .tira i{background:color-mix(in srgb,var(--c) 50%,#8FA3CC)}
+.tira .atrasada i{background:var(--g-despesa)}
+.tira [aria-pressed=true]{color:var(--tinta);font-weight:700}
+.tira [aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:11px;right:11px;height:3px;border-radius:3px 3px 0 0;background:var(--tinta)}
+.tira [aria-pressed=true]:not(.atrasada) i{background:var(--c)}
+[data-modo=escuro] .tira [aria-pressed=true]:not(.atrasada) i{background:color-mix(in srgb,var(--c) 55%,#fff)}
+.resumo-fatura{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 0}
+.resumo-fatura small{display:block;color:var(--tinta2);font-size:15px;font-weight:500}
+.resumo-fatura .g{font-size:33px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:normal}
+.datas-fatura{display:flex;flex-wrap:wrap;gap:4px 20px;padding:4px 20px 0;color:var(--tinta2);font-weight:500;font-size:15px}
+.acoes-fatura{display:flex;flex-wrap:wrap;gap:10px;padding:16px 20px 0;align-items:center}
+.acoes-fatura .bt{flex:1 1 auto}.acoes-fatura .redondo{color:var(--tinta2);box-shadow:inset 0 0 0 1px var(--traco)}
+
 /* ---------- PIN e foto ---------- */
 .pessoa img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .pessoa.gg{width:104px;height:104px;font-size:42px}
@@ -382,6 +421,8 @@ a{color:inherit}
   .hero .mes b{min-width:190px}
   .trio-mov>*{padding:20px 20px 18px!important}.trio-mov .n{font-size:25px}.trio-mov .rs{display:inline}
   .filtros{margin:0;padding:2px 0;flex-wrap:wrap}
+  .carteira{--l:300px;padding:16px 24px 8px;scroll-snap-type:none}
+  .acoes-fatura .bt{flex:0 1 auto;min-width:130px}
   .folha-corpo{inset:0 0 0 auto;width:470px;max-height:none;border-radius:28px 0 0 28px}
   .folha.pequena .folha-corpo{inset:auto;left:50%;top:50%;translate:-50% -50%;width:420px;max-height:88dvh;border-radius:28px}
   .folha header.cab{touch-action:auto;padding-top:20px}.folha header.cab::before{display:none}
