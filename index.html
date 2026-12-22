@@ -18,7 +18,7 @@
 <div id="vj" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;border-radius:24px;overflow:hidden;border:1px solid #dbe4f0;background:#f4f7fb;color:#0b1e3f;box-sizing:border-box">
 <style>
 #vj *{box-sizing:border-box}
-#vj .splash{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#00a859,#007a41 55%,#0b2a5b);color:#fff;text-align:center;padding:18vh 24px 44px;transition:opacity .5s}
+#vj .splash{position:fixed;inset:0;z-index:50;background:linear-gradient(165deg,#00c853,#00a859 45%,#007a41);color:#fff;text-align:center;padding:18vh 24px 44px;transition:opacity .5s}
 #vj .splash img{width:180px;height:180px;border-radius:40px;box-shadow:0 18px 40px rgba(0,0,0,.3);animation:vjfloat 1.8s ease-in-out infinite}
 @keyframes vjfloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-12px) rotate(1deg)}}
 #vj .dots span{display:inline-block;width:9px;height:9px;border-radius:50%;background:#fff;opacity:.35;margin:20px 4px 8px;animation:vjdot 1s infinite}
@@ -34,12 +34,42 @@
 #vj .again{background:#00a859;color:#fff;border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;width:100%;margin-top:14px}
 #vj .nav{display:flex;justify-content:space-around;background:#fff;border-top:1px solid #e3ebf5;padding:12px 4px;font-size:12px;color:#5b6b82}
 #vj .nav b{color:#00a859}
+#vj .login{display:none;background:#fff;color:#045c33;text-align:center;padding:34px 24px 28px;min-height:560px}
+#vj .login img.logo{width:128px;height:128px;border-radius:30px;box-shadow:0 10px 26px rgba(0,122,65,.22)}
+#vj .login h2{margin:16px 0 4px;font-size:23px}
+#vj .login .sub{font-size:14px;opacity:.82;margin-bottom:24px}
+#vj .field{text-align:left;margin:16px 0}
+#vj .field label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#007a41;font-weight:700;display:block;margin-bottom:8px}
+#vj .field input{width:100%;color:#045c33;border:2px solid #cfe8da;border-radius:16px;padding:16px 46px 16px 16px;font-size:16px;background:#f4fbf7;outline:none}
+#vj .field input:focus{border-color:#00a859;box-shadow:0 0 0 4px rgba(0,168,89,.18);background:#fff}
+#vj .field input::placeholder{color:#7db894}
+#vj .passwrap{position:relative}
+#vj .eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:13px;font-weight:700;color:#007a41;cursor:pointer;padding:6px}
+#vj .remember{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;margin:14px 0 2px;cursor:pointer;text-align:left}
+#vj .remember input{width:20px;height:20px;accent-color:#00a859;cursor:pointer}
+#vj .enter{width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:800;cursor:pointer;margin-top:16px;background:#00a859;color:#fff}
+#vj .links{display:flex;justify-content:space-between;font-size:13.5px;margin-top:16px}
+#vj .links a{color:#045c33;font-weight:700;text-decoration:none}
+#vj .bio{margin-top:22px;font-size:13.5px}
+#vj .bio button{display:block;margin:8px auto 0;width:58px;height:58px;border-radius:50%;border:2px solid #007a41;background:transparent;color:#007a41;font-size:24px;cursor:pointer}
 </style>
 <div class="splash" id="vjsplash">
 <img src="vj-financas-perfil.png" alt="Logo VJ Finanças">
 <div style="font-size:16px;font-weight:700;margin-top:20px">Seu dinheiro crescendo</div>
 <div class="dots"><span></span><span></span><span></span></div>
 <div id="vjmsg" style="font-size:13px;opacity:.85">Carregando suas contas...</div>
+</div>
+
+<div class="login" id="vjlogin">
+<img class="logo" src="vj-financas-perfil.png" alt="Logo VJ Finanças">
+<h2>Entrar no VJ Finanças</h2>
+<div class="sub">Suas contas e metas em um só lugar</div>
+<div class="field"><label>E-mail</label><input type="email" id="vjemail" placeholder="seu@email.com" autocomplete="username"></div>
+<div class="field"><label>Senha</label><div class="passwrap"><input type="password" id="vjpass" placeholder="Sua senha" autocomplete="current-password"><button class="eye" type="button" onclick="vjEye(this)">Mostrar</button></div></div>
+<label class="remember"><input type="checkbox" id="vjremember" checked> Lembrar meu usuário</label>
+<button class="enter" onclick="vjEnter()">Entrar</button>
+<div class="links"><a href="#" onclick="return false">Esqueci minha senha</a><a href="#" onclick="return false">Criar conta</a></div>
+<div class="bio">ou entre com a digital<button onclick="vjEnter()" aria-label="Entrar com digital">◉</button></div>
 </div>
 <div class="home" id="vjhome">
 <div class="head"><img src="vj-financas-perfil.png" alt="Logo VJ Finanças"><div><div style="font-size:13px;color:#5b6b82">Olá, Joab</div><div style="font-weight:800;font-size:18px">VJ Finanças</div></div></div>
@@ -60,13 +90,25 @@
 var timer=null;
 window.vjRun=function(){
  if(timer)clearInterval(timer);
- var s=document.getElementById('vjsplash'),h=document.getElementById('vjhome'),m=document.getElementById('vjmsg');
- s.style.display='block';s.style.opacity='1';h.style.display='none';document.getElementById('vjnav').style.display='none';
+ var s=document.getElementById('vjsplash'),h=document.getElementById('vjhome'),m=document.getElementById('vjmsg'),l=document.getElementById('vjlogin');
+ s.style.display='block';s.style.opacity='1';h.style.display='none';l.style.display='none';document.getElementById('vjnav').style.display='none';
  var msgs=["Carregando suas contas...","Organizando seus gastos...","Quase lá..."];var p=0;
  timer=setInterval(function(){p+=Math.random()*15+7;if(p>=100){p=100;clearInterval(timer);
-   setTimeout(function(){s.style.opacity='0';setTimeout(function(){s.style.display='none';h.style.display='block';document.getElementById('vjnav').style.display='flex'},450)},350);}
+   setTimeout(function(){s.style.opacity='0';setTimeout(function(){s.style.display='none';l.style.display='block'},450)},350);}
   m.textContent=msgs[Math.min(2,Math.floor(p/36))];},260);
 };
+
+window.vjEye=function(b){var p=document.getElementById('vjpass');var show=p.type==='password';p.type=show?'text':'password';b.textContent=show?'Ocultar':'Mostrar';};
+window.vjEnter=function(){
+ try{
+  if(document.getElementById('vjremember').checked){localStorage.setItem('vj-usuario',document.getElementById('vjemail').value.trim());}
+  else{localStorage.removeItem('vj-usuario');}
+ }catch(e){}
+ document.getElementById('vjlogin').style.display='none';
+ document.getElementById('vjhome').style.display='block';
+ document.getElementById('vjnav').style.display='flex';
+};
+try{var saved=localStorage.getItem('vj-usuario');if(saved){document.getElementById('vjemail').value=saved;document.getElementById('vjremember').checked=true;}}catch(e){}
 vjRun();
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
 })();
