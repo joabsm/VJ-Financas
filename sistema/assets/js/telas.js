@@ -199,10 +199,13 @@ TELAS.lancamentos = async (el, _, mudou) => {
     && (filtro.cat === null || (l.tipo === 'despesa' && (filtro.cat ? l.categoria_id === filtro.cat || categoria(l.categoria_id)?.pai_id === filtro.cat : !l.categoria_id)));
   const lista = r.lista.filter(passa), atras = (r.atrasados || []).filter(passa), dias = Map.groupBy ? Map.groupBy(lista, (l) => l.ref) : lista.reduce((m, l) => m.set(l.ref, [...(m.get(l.ref) || []), l]), new Map());
   const soma = (ls) => ls.reduce((s, l) => s + (l.tipo === 'receita' ? l.valor : l.tipo === 'despesa' ? -l.valor : 0), 0);
+  // No mês atual, o que já aconteceu vem primeiro; o que ainda vem fica no fim, em ordem de data.
+  const separa = !busca && VJ.mes === mesDe(hoje()), passados = [...dias].filter(([d]) => !separa || d <= hoje()), proximos = separa ? [...dias].filter(([d]) => d > hoje()).reverse() : [];
+  const secao = ([d, ls]) => html`<section><div class="dia"><span>${busca ? curta(d) : nomeDia(d)}</span>${din(soma(ls))}</div><div class="papel">${ls.map((l) => linhaLanc(l))}</div></section>`;
   const novo = document.createElement('div');
   novo.className = 'lista-l dias';
   por(novo, lista.length || atras.length ? html`${atras.length > 0 && html`<section><div class="dia despesa"><span>Atrasados</span>${din(soma(atras))}</div><div class="papel">${atras.map((l) => linhaLanc(l))}</div></section>`}
-    ${[...dias].map(([d, ls]) => html`<section><div class="dia"><span>${busca ? `${curta(d)}` : nomeDia(d)}</span>${din(soma(ls))}</div><div class="papel">${ls.map((l) => linhaLanc(l))}</div></section>`)}`
+    ${passados.map(secao)}${proximos.length > 0 && html`<h2 style="padding:6px 4px 0">Próximos</h2>`}${proximos.map(secao)}`
     : html`<div class="papel vazio">${marca()}<span>${busca ? 'Nada encontrado' : `Nada em ${nomeMes(VJ.mes).toLowerCase()}`}</span>${!busca && html`<button type="button" class="bt cheio" data-lancar="${filtro.tipo === 'receita' || filtro.tipo === 'transferencia' ? filtro.tipo : 'despesa'}">${ic('plus')}Lançar</button>`}</div>`);
   ligarLancs(novo, [...lista, ...atras]);
   $('.lista-l', el).replaceWith(novo);

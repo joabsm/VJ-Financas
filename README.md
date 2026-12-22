@@ -26,7 +26,7 @@ No sistema: **Ajustes, Atualização, Buscar atualização**. Antes de instalar,
 
 ```
 php ferramentas/publicar.php 1.0.1 "O que mudou"
-git add -A && git commit -m "v1.0.1" && git tag v1.0.1 && git push origin main v1.0.1
+git add -A && git commit -m "v1.0.1" && git push origin main
 ```
 
 O GitHub pode levar até 5 minutos para mostrar a versão nova ao sistema.

@@ -85,16 +85,11 @@ function r_sistema_baixar(array $d, array $u): array
 {
     @set_time_limit(120);
     if (!class_exists('ZipArchive')) throw new Aviso('A hospedagem está sem suporte a zip.');
-    $nova = r_sistema($d, $u)['nova'] ?? throw new Aviso('O sistema já está na versão mais nova.');
+    r_sistema($d, $u)['nova'] ?? throw new Aviso('O sistema já está na versão mais nova.');
     at_limpar(TEMP);
     at_pasta(TEMP);
     $zip = TEMP . '/pacote.zip';
-    $base = 'https://codeload.github.com/' . REPO . '/zip/refs/';
-    try {
-        at_baixar($base . 'tags/v' . $nova['versao'], $zip);
-    } catch (Aviso) {
-        at_baixar($base . 'heads/main', $zip);
-    }
+    at_baixar('https://codeload.github.com/' . REPO . '/zip/refs/heads/main', $zip);
     $z = new ZipArchive();
     if ($z->open($zip) !== true) throw new Aviso('O pacote chegou incompleto. Tente de novo.');
     $novo = at_pasta(TEMP . '/novo');
