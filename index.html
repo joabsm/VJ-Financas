@@ -4,8 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VJ Finanças</title>
-<link rel="icon" type="image/png" href="vj-financas-perfil.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icones/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icones/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icones/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#007a41">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VJ Finanças">
 <style>body{margin:0;background:#eef3f9;padding:18px 10px}</style>
 </head>
 <body>
@@ -37,10 +43,18 @@
 </div>
 <div class="home" id="vjhome">
 <div class="head"><img src="vj-financas-perfil.png" alt="Logo VJ Finanças"><div><div style="font-size:13px;color:#5b6b82">Olá, Joab</div><div style="font-weight:800;font-size:18px">VJ Finanças</div></div></div>
-
+<div class="card"><div style="font-size:13px;opacity:.8">Saldo do mês</div><div style="font-size:32px;font-weight:800;margin:6px 0">R$ 2.450,00</div><div style="font-size:13px;color:#35e0a1">▲ 12% em relação ao mês passado</div></div>
+<div class="grid">
+<div class="mini"><div style="font-size:12px;color:#5b6b82">Entradas</div><div style="font-weight:800;color:#00a859;font-size:18px">R$ 3.800</div></div>
+<div class="mini"><div style="font-size:12px;color:#5b6b82">Saídas</div><div style="font-weight:800;color:#d64545;font-size:18px">R$ 1.350</div></div>
+</div>
+<div style="font-weight:800;margin:18px 0 4px">Próximas contas</div>
+<div class="row"><span>Internet Vivo</span><b>R$ 56,00</b></div>
+<div class="row"><span>Cartão de crédito</span><b>R$ 420,00</b></div>
+<div class="row"><span>Meta: reserva</span><b style="color:#00a859">68%</b></div>
 <button class="again" onclick="vjRun()">Ver a abertura de novo</button>
 </div>
-
+<div class="nav"><b>Início</b><span>Contas</span><span>Metas</span><span>Relatórios</span></div>
 <script>
 (function(){
 var timer=null;
@@ -54,6 +68,7 @@ window.vjRun=function(){
   m.textContent=msgs[Math.min(2,Math.floor(p/36))];},260);
 };
 vjRun();
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
 })();
 </script>
 </div>
