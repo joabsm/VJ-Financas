@@ -245,7 +245,7 @@ a{color:inherit}
 .sugestoes button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 12px;text-align:left;font-weight:500}
 .sugestoes button:hover,.sugestoes button:focus-visible{background:var(--papel2)}
 .passo{display:flex;align-items:center;border:1.5px solid var(--traco);border-radius:14px;min-height:52px}
-.passo input{border:0!important;box-shadow:none!important;text-align:center;padding:0!important;min-height:44px!important;background:none!important;font:600 18px Outfit}
+.passo input{border:0!important;box-shadow:none!important;text-align:center!important;padding:0!important;min-height:44px!important;background:none!important;font:600 18px Outfit}
 .conta-parcelas{text-align:center;font-weight:600;color:var(--tinta);background:var(--papel2);border-radius:14px;padding:12px}
 .abre{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s var(--saida)}
 .abre>div{overflow:hidden;min-height:0;display:grid;gap:14px;visibility:hidden;transition:visibility .35s,padding .35s var(--saida);padding:0 4px;margin:0 -4px}
