@@ -65,6 +65,38 @@
  #vj .login-form{display:flex;flex-direction:column;justify-content:center;padding:48px 52px;background:#fff}
  #vj .home{max-width:760px;margin:0 auto}
 }
+
+#vj .app{max-width:1180px;margin:0 auto}
+#vj .top{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#fff;border-bottom:1px solid #e3ebf5}
+#vj .top img{width:38px;height:38px;border-radius:10px} #vj .brand{font-weight:900;color:#045c33} #vj .brand span{color:#00a859}
+#vj .month{margin-left:auto;background:#eef3f9;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}
+#vj .plus{background:#00a859;color:#fff;border:0;width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer}
+#vj .body{display:flex} #vj .side{width:58px;background:#fff;border-right:1px solid #e3ebf5;padding:12px 8px;text-align:center;font-size:18px;line-height:2.2;color:#5b7a68}
+#vj .main{flex:1;padding:14px;min-width:0} #vj .grid{display:grid;gap:12px}
+#vj .grid{grid-template-columns:1fr 1.4fr 1fr}
+#vj .mobile .main>.grid:first-of-type{display:none}
+#vj .card{background:#fff;border:1px solid #e3ebf5;border-radius:18px;padding:16px}
+#vj .card h3{margin:0 0 12px;font-size:15px} #vj .muted{color:#6b7f74;font-size:12px}
+#vj .big{font-size:24px;font-weight:900} #vj .green{color:#00a859} #vj .red{color:#d64545} #vj .blue{color:#1976d2}
+#vj .bar{height:16px;border-radius:999px;margin:7px 0;color:#fff;font-size:11px;text-align:right;padding-right:7px;line-height:16px}
+#vj .cards4{display:grid;gap:10px;margin-top:12px} #vj .cards4{grid-template-columns:repeat(4,1fr)}
+#vj .mini{background:#fff;border:1px solid #e3ebf5;border-radius:16px;padding:14px} #vj .ico{width:34px;height:34px;border-radius:50%;color:#fff;text-align:center;line-height:34px;font-weight:900;margin-bottom:8px}
+#vj table{width:100%;border-collapse:collapse;font-size:13px} #vj td,#vj th{padding:10px 6px;border-bottom:1px solid #edf2f7;text-align:left}
+
+#vj .monly{display:none}
+#vj .mhead{display:none;background:linear-gradient(160deg,#00a859,#007a41);color:#fff;text-align:center;padding:18px}
+
+#vj .prog{height:10px;background:#edf2f7;border-radius:999px;overflow:hidden} #vj .prog i{display:block;height:100%;background:#f4511e}
+#vj .donut{width:150px;height:150px;border-radius:50%;margin:8px auto;background:conic-gradient(#d64545 0 74%,#1976d2 74% 97%,#f9a825 97% 100%);display:flex;align-items:center;justify-content:center}
+#vj .donut b{background:#fff;width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;text-align:center}
+#vjbottom{grid-template-columns:2fr 1fr!important}
+@media (max-width:899px){
+ #vj{max-width:420px!important}
+ #vj .top{display:none} #vj .side{display:none} #vj .mhead{display:block} #vj .monly{display:block}
+ #vj .grid{grid-template-columns:1fr} #vj .main>.grid:first-of-type{display:none}
+ #vj .cards4{grid-template-columns:1fr 1fr} #vj .hideM{display:none}
+ #vjbottom{grid-template-columns:1fr!important}
+}
 </style>
 <div class="splash" id="vjsplash">
 <img src="vj-financas-perfil.png" alt="Logo VJ Finanças">
@@ -88,27 +120,50 @@
 <div class="bio">ou entre com a digital<button onclick="vjEnter()" aria-label="Entrar com digital">◉</button></div>
 </div>
 </div>
-<div class="home" id="vjhome">
-<div class="head"><img src="vj-financas-perfil.png" alt="Logo VJ Finanças"><div><div style="font-size:13px;color:#5b6b82">Olá, Joab</div><div style="font-weight:800;font-size:18px">VJ Finanças</div></div></div>
-<div class="card"><div style="font-size:13px;opacity:.8">Saldo do mês</div><div style="font-size:32px;font-weight:800;margin:6px 0">R$ 2.450,00</div><div style="font-size:13px;color:#35e0a1">▲ 12% em relação ao mês passado</div></div>
+<div class="app" id="vjapp" style="display:none">
+<div class="top"><img src="vj-financas-perfil.png"><div class="brand">VJ <span>Finanças</span></div><div class="month">‹ &nbsp; Dezembro &nbsp; ›</div><button class="plus">+</button><div class="muted">Pessoal ▾</div></div>
+<div class="mhead">
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:20px"><span>☰</span><span>‹</span><b style="text-decoration:underline">Dez./26</b><span>›</span><span>⋮</span></div>
+<div style="display:flex;justify-content:space-around;margin-top:18px;font-size:13px"><span>✓ Inicial<br><b>R$ 1.200,00</b></span><span>● Saldo<br><b style="font-size:28px">R$ 2.450,00</b></span><span>◷ Previsto<br><b>R$ 3.450,00</b></span></div>
+<svg width="100%" height="64" viewBox="0 0 300 64"><polyline points="10,48 60,44 110,14 160,38 210,42 260,36 295,40" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 5"/><g fill="#c8f5dc"><circle cx="10" cy="48" r="4"/><circle cx="110" cy="14" r="4"/><circle cx="295" cy="40" r="4"/></g></svg>
+<div style="display:flex;justify-content:space-between;font-size:11px;opacity:.9"><span>16/12</span><span>17/12</span><span>18/12</span><span>19/12</span><span>20/12</span><span>21/12</span><span>22/12</span></div>
+</div>
+<div class="body"><div class="side">▦<br>⌂<br>▤<br>%<br>◎<br>▦<br>⚙</div>
+<div class="main">
+<div class="monly card" style="border-radius:999px;padding:13px 18px;color:#6b7f74;margin-bottom:12px">⌕ &nbsp;Pesquisar no VJ Finanças</div>
+<div class="monly card" style="text-align:center;padding:24px;margin-bottom:12px"><div style="font-size:34px">▣</div><p>Você tem <b>8 despesas pendentes</b> no total de <b>R$ 1.350,00</b></p><button style="border:0;background:#fdecea;color:#d64545;font-weight:800;border-radius:999px;padding:10px 24px;cursor:pointer">Verificar</button></div>
 <div class="grid">
-<div class="mini"><div style="font-size:12px;color:#5b6b82">Entradas</div><div style="font-weight:800;color:#00a859;font-size:18px">R$ 3.800</div></div>
-<div class="mini"><div style="font-size:12px;color:#5b6b82">Saídas</div><div style="font-weight:800;color:#d64545;font-size:18px">R$ 1.350</div></div>
+<div class="card"><div class="muted">✓ Inicial</div><div class="big">R$ 1.200,00</div><div class="muted" style="margin-top:14px">● Saldo atual</div><div class="big green">R$ 2.450,00</div><div class="muted" style="margin-top:14px">◷ Previsto</div><div class="big">R$ 3.450,00</div></div>
+<div class="card"><h3>Ranking categorias</h3>
+<div class="muted">Moradia</div><div class="bar" style="width:92%;background:#00897b">36,8%</div>
+<div class="muted">Pessoal</div><div class="bar" style="width:72%;background:#5e35b1">27,3%</div>
+<div class="muted">Mercado</div><div class="bar" style="width:62%;background:#fb8c00">25,8%</div>
+<div class="muted">Transporte</div><div class="bar" style="width:28%;background:#42a5f5">7,5%</div>
+<div class="muted">Outros</div><div class="bar" style="width:16%;background:#66bb6a">2,7%</div></div>
+<div class="card"><h3>Orçamentos de despesas</h3><b>Delivery</b> <span class="green" style="float:right">R$ 180,00</span><div class="prog"><i style="width:35%"></i></div><div class="muted">35% do orçamento</div><br><b>Mercado</b> <span class="green" style="float:right">R$ 420,00</span><div class="prog"><i style="width:56%;background:#7b1fa2"></i></div><div class="muted">56% do orçamento</div><br><b>Transporte</b> <span class="green" style="float:right">R$ 150,00</span><div class="prog"><i style="width:30%;background:#fb8c00"></i></div><div class="muted">30% do orçamento</div></div>
 </div>
-<div style="font-weight:800;margin:18px 0 4px">Próximas contas</div>
-<div class="row"><span>Internet Vivo</span><b>R$ 56,00</b></div>
-<div class="row"><span>Cartão de crédito</span><b>R$ 420,00</b></div>
-<div class="row"><span>Meta: reserva</span><b style="color:#00a859">68%</b></div>
-<button class="again" onclick="vjRun()">Ver a abertura de novo</button>
+<h3 style="margin:16px 0 0">Visão geral</h3>
+<div class="cards4">
+<div class="mini"><div class="ico" style="background:#1976d2">⌂</div><b class="blue">R$ 2.450,00</b><div class="muted">Saldo nas contas</div></div>
+<div class="mini"><div class="ico" style="background:#00a859">+</div><b class="green">R$ 3.800,00</b><div class="muted">Receitas · Previsto R$ 4.200</div></div>
+<div class="mini"><div class="ico" style="background:#d64545">−</div><b class="red">R$ 1.350,00</b><div class="muted">Despesas · Previsto R$ 1.900</div></div>
+<div class="mini"><div class="ico" style="background:#1976d2">▤</div><b class="blue">R$ 420,00</b><div class="muted">Cartões · Faturas a pagar</div></div>
 </div>
-<div class="nav" id="vjnav" style="display:none"><b>Início</b><span>Contas</span><span>Metas</span><span>Relatórios</span></div>
+<div class="grid" style="margin-top:12px;grid-template-columns:1fr" id="vjbottom">
+<div class="card"><h3>Contas</h3><table><tr><th>Descrição</th><th class="hideM">Receitas</th><th class="hideM">Despesas</th><th>Saldo</th></tr>
+<tr><td><b>Conta principal</b></td><td class="hideM">R$ 3.200</td><td class="hideM">R$ 1.100</td><td><b>R$ 2.100</b></td></tr>
+<tr><td><b>Carteira</b></td><td class="hideM">R$ 600</td><td class="hideM">R$ 250</td><td><b>R$ 350</b></td></tr>
+<tr><td><b>Total</b></td><td class="hideM">R$ 3.800</td><td class="hideM">R$ 1.350</td><td><b class="green">R$ 2.450</b></td></tr></table></div>
+<div class="card"><h3>Despesas por recorrência</h3><div class="donut"><b>R$ 1.350,00</b></div><div class="muted">● Fixas R$ 650 · ● Parceladas R$ 200<br>● Variáveis R$ 500</div></div>
+</div>
+</div></div></div></div>
 <script>
 (function(){
 var timer=null;
 window.vjRun=function(){
  if(timer)clearInterval(timer);
- var s=document.getElementById('vjsplash'),h=document.getElementById('vjhome'),m=document.getElementById('vjmsg'),l=document.getElementById('vjlogin');
- s.style.display='block';s.style.opacity='1';h.style.display='none';l.style.display='none';l.classList.remove('on');document.getElementById('vjnav').style.display='none';
+ var s=document.getElementById('vjsplash'),h=document.getElementById('vjapp'),m=document.getElementById('vjmsg'),l=document.getElementById('vjlogin');
+ s.style.display='block';s.style.opacity='1';h.style.display='none';l.style.display='none';l.classList.remove('on');
  var msgs=["Carregando suas contas...","Organizando seus gastos...","Quase lá..."];var p=0;
  timer=setInterval(function(){p+=Math.random()*15+7;if(p>=100){p=100;clearInterval(timer);
    setTimeout(function(){s.style.opacity='0';setTimeout(function(){s.style.display='none';l.style.display='';l.classList.add('on')},450)},350);}
@@ -122,8 +177,7 @@ window.vjEnter=function(){
   else{localStorage.removeItem('vj-usuario');}
  }catch(e){}
  var lg=document.getElementById('vjlogin');lg.style.display='none';lg.classList.remove('on');
- document.getElementById('vjhome').style.display='block';
- document.getElementById('vjnav').style.display='flex';
+ document.getElementById('vjapp').style.display='block';
 };
 try{var saved=localStorage.getItem('vj-usuario');if(saved){document.getElementById('vjemail').value=saved;document.getElementById('vjremember').checked=true;}}catch(e){}
 vjRun();
