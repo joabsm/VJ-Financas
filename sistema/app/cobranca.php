@@ -113,7 +113,7 @@ function cobranca_criar(array $x, array $plano): array
     }
     // Às vezes o código chega um instante depois.
     for ($i = 0; $i < 3 && empty($o['transactions']['payments'][0]['payment_method']['qr_code']); $i++) {
-        sleep(1);
+        function_exists('sleep') ? sleep(1) : usleep(900_000);
         $g = mp_falar('GET', '/v1/orders/' . $ordem);
         if ($g['http'] === 200) $o = $g['j'];
     }
@@ -312,7 +312,7 @@ function p_pix_conferir(array $d, array $u): array
 function p_pix_varrer(array $d, array $u): array
 {
     $n = cobrancas_varrer(20, 12);
-    avisos_varrer();
+    try { avisos_varrer(); } catch (Throwable $e) { registrar_falha($e); }
     return ['mudou' => $n];
 }
 function p_pix_cancelar(array $d, array $u): array

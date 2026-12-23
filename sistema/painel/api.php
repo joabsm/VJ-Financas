@@ -13,7 +13,7 @@ const ROTAS = [
     'assinaturas' => 1, 'plano_salvar' => 2, 'plano_arquivar' => 2, 'assinatura_salvar' => 2, 'pagamento_registrar' => 1, 'pagamento_resolver' => 1, 'pagamento_estornar' => 2,
     'regras' => 1, 'regras_salvar' => 1, 'cobranca' => 2, 'pix_salvar' => 2,
     'pix' => 1, 'pix_ver' => 1, 'pix_conferir' => 1, 'pix_varrer' => 1, 'pix_cancelar' => 1, 'pix_gerar' => 1, 'pix_testar' => 1, 'pix_opcoes' => 2, 'pix_conectar' => 2, 'pix_desconectar' => 2, 'pix_devolver' => 2,
-    'seguranca' => 1, 'reservas' => 2, 'verificacao_trocar' => 2, 'backup' => 2, 'versao_voltar' => 2,
+    'seguranca' => 1, 'falhas' => 1, 'reservas' => 2, 'verificacao_trocar' => 2, 'backup' => 2, 'versao_voltar' => 2,
 ];
 
 try {

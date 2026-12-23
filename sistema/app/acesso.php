@@ -258,8 +258,8 @@ function r_apagar_codigo(array $d, array $u): array
 {
     if ($u['admin']) throw new Aviso('Quem administra não pode apagar a própria conta.');
     senha_repetir($d, $u);
-    freio('apagar-codigo|' . $u['id'], 6, 60);
-    freio_marcar('apagar-codigo|' . $u['id']);
+    freio('codigo-apagar|' . $u['id'], 6, 30);
+    freio_marcar('codigo-apagar|' . $u['id']);
     $c = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     q("DELETE FROM desafios WHERE usuario_id=? AND tipo='apagar'", [$u['id']]);
     inserir('desafios', ['id' => sorteio(18), 'valor' => apagar_marca((int)$u['id'], $c), 'tipo' => 'apagar', 'usuario_id' => $u['id'], 'expira_em' => date('Y-m-d H:i:s', time() + 600)]);

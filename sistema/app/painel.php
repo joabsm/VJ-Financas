@@ -481,9 +481,18 @@ function p_pix_salvar(array $d, array $u): array
 function p_seguranca(array $d, array $u): array
 {
     $antes = numero($d, 'antes') ?: PHP_INT_MAX;
-    return ['reservas' => (int)um('SELECT COUNT(*) FROM painel_reservas WHERE usuario_id=? AND usado_em IS NULL', [$u['id']]), 'ativado_em' => um('SELECT ativado_em FROM painel_acesso WHERE usuario_id=?', [$u['id']]),
+    return ['falhas' => $antes === PHP_INT_MAX ? count(falhas()) : null, 'reservas' => (int)um('SELECT COUNT(*) FROM painel_reservas WHERE usuario_id=? AND usado_em IS NULL', [$u['id']]), 'ativado_em' => um('SELECT ativado_em FROM painel_acesso WHERE usuario_id=?', [$u['id']]),
         'integro' => $antes === PHP_INT_MAX ? registro_integro() : null, 'copias' => $antes === PHP_INT_MAX ? at_copias() : null,
         'registro' => linhas('SELECT id, quando, acao, alvo, ip, aparelho FROM painel_registro WHERE id<? ORDER BY id DESC LIMIT 15', [$antes])];
+}
+function p_falhas(array $d, array $u): array
+{
+    if (!empty($d['limpar'])) {
+        @unlink(DADOS . '/erros.log');
+        @unlink(DADOS . '/erros-antigo.log');
+        registrar('Limpou as falhas', '', (int)$u['id']);
+    }
+    return ['falhas' => falhas(), 'versao' => versao_info()['versao'], 'php' => PHP_VERSION];
 }
 function p_backup(array $d, array $u): array
 {

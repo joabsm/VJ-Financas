@@ -451,7 +451,7 @@ P.sistema = async (el, mudou) => {
   por(el, html`${topoP('Sistema')}<div class="pagina duas"><div class="folga">
     <section class="bloco"><header><h2>Quem pode criar conta</h2></header><div class="papel pad">${seg('cadastro', [['convite', 'Convidados'], ['aprovacao', 'Com liberação'], ['aberto', 'Todos']], r.cadastro)}</div></section>
     <section class="bloco"><header><h2>Regras</h2></header><form class="papel pad forma"><div class="dupla">${campo('teste', 'Dias de teste', { tipo: 'number', valor: r.teste, min: 0, max: 365, inputmode: 'numeric', required: true })}${campo('tolerancia', 'Dias de atraso', { tipo: 'number', valor: r.tolerancia, min: 0, max: 60, inputmode: 'numeric', required: true })}</div>${campo('contato', 'WhatsApp do suporte', { tipo: 'tel', valor: r.contato.replace(/^55/, ''), inputmode: 'tel', placeholder: '(99) 99999-9999', autocomplete: 'off' })}<button class="bt leve" type="submit">Salvar</button></form></section>
-    <section class="bloco"><header><h2>Segurança</h2></header><div class="papel">${linhaP('device-mobile', 'Trocar celular da verificação', 'trocar', '', '#6B4BD8')}${linhaP('password', 'Códigos reserva', 'reservas', html`<span class="selo ${s.reservas < 3 && 'atraso'}">${s.reservas}</span>`, '#00A96B')}${linhaP('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}</div></section>
+    <section class="bloco"><header><h2>Segurança</h2></header><div class="papel">${linhaP('device-mobile', 'Trocar celular da verificação', 'trocar', '', '#6B4BD8')}${linhaP('password', 'Códigos reserva', 'reservas', html`<span class="selo ${s.reservas < 3 && 'atraso'}">${s.reservas}</span>`, '#00A96B')}${linhaP('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}${linhaP('warning-circle', 'Falhas', 'falhas', s.falhas > 0 ? html`<span class="selo atraso">${s.falhas}</span>` : html`<span style="color:var(--tinta2)">Nenhuma</span>`, '#D6456B')}</div></section>
     <section class="bloco"><header><h2>Termos e privacidade</h2></header><div class="papel">${linhaP('identification-card', 'Responsável', 'resp', r.responsavel ? html`<span style="color:var(--tinta2)">${r.responsavel.split(' ')[0]}</span>` : html`<span class="selo atraso">Falta</span>`, '#2B59C3')}<a class="item" href="../termos.php" target="_blank">${disco('file-text', '#64748B', 'p')}<span class="meio"><b>Termos de uso</b></span>${ic('arrow-square-out')}</a><a class="item" href="../privacidade.php" target="_blank">${disco('shield-check', '#64748B', 'p')}<span class="meio"><b>Privacidade</b></span>${ic('arrow-square-out')}</a></div></section>
     ${s.copias.length > 0 && html`<section class="bloco"><header><h2>Versões anteriores</h2></header><div class="papel">${s.copias.map((c) => html`<div class="item">${disco('clock', '#64748B', 'p')}<span class="meio"><b>${c.versao}</b><span class="sub">${quando(c.quando)}</span></span><button type="button" class="bt texto" data-volta="${c.arquivo}" data-v="${c.versao}">Restaurar</button></div>`)}</div></section>`}
   </div><div class="folga"><section class="bloco"><header><h2>Registro</h2><span class="selo estado ${s.integro ? 'paga' : 'atrasada'}">${ic(s.integro ? 'shield-check' : 'warning-circle')}${s.integro ? 'Íntegro' : 'Alterado'}</span></header><div class="papel registro">${l.map(linhaReg)}</div>${l.length === 15 && html`<button type="button" class="bt leve largo" data-antes style="margin-top:14px">Mostrar mais</button>`}</section></div></div>`);
@@ -460,6 +460,7 @@ P.sistema = async (el, mudou) => {
   el.onclick = async (e) => {
     const at = e.target.closest('[data-at]')?.dataset.at, v = e.target.closest('[data-volta]'), m = e.target.closest('[data-antes]');
     try {
+      if (at === 'falhas') abrirFalhas();
       if (at === 'resp') editarResponsavel(r);
       if (at === 'trocar') trocarCelular(await pedir('verificacao_trocar'));
       if (at === 'reservas' && await perguntar('Gerar novos códigos reserva?', [{ nome: 'Gerar', valor: 1, cl: 'cheio' }], 'Os anteriores deixam de valer.')) { await mostrarReservas((await pedir('reservas')).reservas); VJ.atualizar(); }
@@ -469,6 +470,20 @@ P.sistema = async (el, mudou) => {
     } catch (x) { falhou(x); }
   };
 };
+/** O que deu errado no servidor, para copiar e mandar a quem cuida do sistema. */
+async function abrirFalhas() {
+  let r;
+  try { r = await pedir('falhas'); } catch (e) { return falhou(e); }
+  const f = folha('Falhas', '', { aoFechar: () => VJ.atualizar() });
+  const ver = () => por($('.rolagem', f.el), r.falhas.length ? html`<div class="forma"><div class="papel" style="${borda}">${r.falhas.map((x) => html`<div class="item reg">${disco('warning-circle', '#D6456B', 'p')}<span class="meio"><span class="alvo">${x.texto}</span><span class="sub"><span>${quando(x.quando)}</span>${x.vezes > 1 && html`<span>${x.vezes} vezes</span>`}</span></span></div>`)}</div>
+    <div class="dupla"><button type="button" class="bt cheio" data-c>${ic('copy')}Copiar</button><button type="button" class="bt leve" data-l>${ic('trash')}Limpar</button></div></div>` : html`<div class="papel vazio" style="box-shadow:none">${ic('check-circle-cheio', 'tudo-certo')}<span>Nenhuma falha</span></div>`);
+  ver();
+  f.el.addEventListener('click', (e) => {
+    const l = e.target.closest('[data-l]');
+    if (e.target.closest('[data-c]')) copiar(`VJ Finanças ${r.versao}, PHP ${r.php}\n` + r.falhas.map((x) => `${x.quando} ${x.texto}${x.vezes > 1 ? ` (${x.vezes} vezes)` : ''}`).join('\n'));
+    if (l) comBotao(l, async () => { r = await pedir('falhas', { limpar: true }); ver(); });
+  });
+}
 function trocarCelular(r) {
   const f = folha('Trocar celular', corpoCelular(r), { classe: 'pequena' });
   $('[data-chave]', f.el).onclick = () => copiar(r.chave);

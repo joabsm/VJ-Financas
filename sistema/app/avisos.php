@@ -83,18 +83,23 @@ function r_avisos_enviar(array $d, array $u): array
 function avisos_varrer(): array
 {
     $h = (int)date('G');
-    if ($h < 8 || $h > 20 || !function_exists('curl_multi_init') || (string)ajuste('avisos_parado') > agora() || (string)ajuste('avisos_em') > date('Y-m-d H:i:s', time() - 900)) return [];
+    if ($h < 8 || $h > 20 || !function_exists('curl_exec') || (string)ajuste('avisos_parado') > agora() || (string)ajuste('avisos_em') > date('Y-m-d H:i:s', time() - 900)) return [];
     ajuste('avisos_em', agora());
     $fila = [];
     foreach (linhas("SELECT a.* FROM avisos a JOIN sessoes s ON s.id=a.sessao_id AND s.expira_em > ? WHERE a.sessao_id<>? AND (a.avisado_em IS NULL OR a.avisado_em < ?) ORDER BY a.avisado_em, a.id LIMIT 40", [agora(), sessao_id(), hoje()]) as $a) {
         $p = linha("SELECT * FROM usuarios WHERE id=? AND situacao='ativo'", [$a['usuario_id']]);
-        alterar('avisos', ['avisado_em' => hoje()], 'id=?', [$a['id']]);
-        if (!$p) continue;
+        if (!$p) { alterar('avisos', ['avisado_em' => hoje()], 'id=?', [$a['id']]); continue; }
         $c = lembretes_config($p);
-        if ($i = array_slice(lembretes_de_hoje(lembretes_itens($p, 7), $c), 0, 12)) $fila[] = [$a, json_encode(['itens' => array_map(fn($x) => ['n' => mb_substr($x['n'], 0, 60)] + $x, $i), 'config' => $c], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)];
+        $i = array_slice(lembretes_de_hoje(lembretes_itens($p, 7), $c), 0, 12);
+        if (!$i) { alterar('avisos', ['avisado_em' => hoje()], 'id=?', [$a['id']]); continue; }
+        $fila[] = [$a, json_encode(['itens' => array_map(fn($x) => ['n' => mb_substr($x['n'], 0, 60)] + $x, $i), 'config' => $c], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)];
     }
     $r = $fila ? aviso_entregar($fila) : [];
-    foreach ($r as $id => $http) if (in_array($http, [404, 410], true)) q('DELETE FROM avisos WHERE id=?', [$id]);
+    foreach ($r as $id => $http) {
+        if (in_array($http, [404, 410], true)) q('DELETE FROM avisos WHERE id=?', [$id]);
+        // Só quem foi tentado fica marcado; o resto da fila vai na próxima vez.
+        else alterar('avisos', ['avisado_em' => hoje()], 'id=?', [$id]);
+    }
     // A hospedagem pode bloquear a saída para estes serviços: se nenhum respondeu, tenta de novo só amanhã.
     if ($r && !array_filter($r)) ajuste('avisos_parado', date('Y-m-d H:i:s', time() + 86400));
     return ['enviados' => count(array_filter($r, fn($x) => $x >= 200 && $x < 300))];
@@ -103,7 +108,6 @@ function avisos_varrer(): array
 /** Manda uma mensagem agora para todos os aparelhos da pessoa. Devolve as sessões que receberam. */
 function aviso_mandar(int $usuario, array $msg, int $vale): array
 {
-    if (!function_exists('curl_multi_init')) return [];
     $fila = [];
     foreach (linhas('SELECT a.* FROM avisos a JOIN sessoes s ON s.id=a.sessao_id AND s.expira_em > ? WHERE a.usuario_id=? ORDER BY a.id DESC LIMIT 12', [agora(), $usuario]) as $a) $fila[] = [$a, (string)json_encode(['msg' => $msg], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)];
     if (!$fila) return [];
@@ -162,20 +166,40 @@ function aviso_assinar(string $endereco, string $site): string
     $lado = fn(string $x) => str_pad(ltrim($x, "\0"), 32, "\0", STR_PAD_LEFT);
     return 'vapid t=' . $t . '.' . b64u($lado($r) . $lado($s)) . ', k=' . $k['publica'];
 }
-/** Envia todos juntos. Devolve [id do aparelho => resposta HTTP, 0 se não conectou]. */
-function aviso_entregar(array $fila, int $vale = 36000, string $pressa = 'normal'): array
+/**
+ * Envia um por um, no máximo por $prazo segundos. Devolve [id do aparelho => resposta HTTP, 0 se não conectou].
+ * A hospedagem grátis bloqueia curl_multi_exec: por isso a mesma conexão é reaproveitada em sequência.
+ * Aviso nunca derruba o que a pessoa estava fazendo: a falha fica registrada e segue.
+ */
+function aviso_entregar(array $fila, int $vale = 36000, string $pressa = 'normal', int $prazo = 12): array
 {
-    if (!aviso_chaves()) return [];
-    $m = curl_multi_init();
-    $site = 'https://' . preg_replace('/[^a-z0-9.-]/i', '', dominio());
-    $cs = [];
-    foreach ($fila as [$a, $texto]) {
-        $c = curl_init($a['endereco']);
-        curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => aviso_cifrar($texto, b64u_ler($a['p256dh']), b64u_ler($a['auth'])), CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 9, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', "TTL: $vale", "Urgency: $pressa", 'Authorization: ' . aviso_assinar($a['endereco'], $site)]]);
-        curl_multi_add_handle($m, $c);
-        $cs[$a['id']] = $c;
+    $r = [];
+    try {
+        if (!function_exists('curl_exec') || !aviso_chaves()) return [];
+        $site = 'https://' . preg_replace('/[^a-z0-9.-]/i', '', dominio());
+        $fim = microtime(true) + $prazo;
+        $mudos = [];
+        $c = curl_init();
+        foreach ($fila as [$a, $texto]) {
+            $casa = (string)parse_url($a['endereco'], PHP_URL_HOST);
+            if (microtime(true) > $fim) break;
+            // Serviço que não respondeu uma vez não segura a fila dos outros.
+            if (isset($mudos[$casa])) { $r[$a['id']] = 0; continue; }
+            try {
+                $corpo = aviso_cifrar($texto, b64u_ler($a['p256dh']), b64u_ler($a['auth']));
+                curl_reset($c);
+                curl_setopt_array($c, [CURLOPT_URL => $a['endereco'], CURLOPT_POST => true, CURLOPT_POSTFIELDS => $corpo, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 7, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                    CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', "TTL: $vale", "Urgency: $pressa", 'Authorization: ' . aviso_assinar($a['endereco'], $site)]]);
+                curl_exec($c);
+                $r[$a['id']] = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+                if ($r[$a['id']] === 0) $mudos[$casa] = true;
+            } catch (Throwable $e) {
+                registrar_falha($e);
+                $r[$a['id']] = 0;
+            }
+        }
+    } catch (Throwable $e) {
+        registrar_falha($e);
     }
-    do { $s = curl_multi_exec($m, $vivo); if ($vivo) curl_multi_select($m, 1); } while ($vivo && $s === CURLM_OK);
-    return array_map(fn($c) => (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE), $cs);
+    return $r;
 }

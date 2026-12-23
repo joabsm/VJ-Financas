@@ -164,4 +164,24 @@ function registrar_falha(Throwable $e): void
     @file_put_contents($arq, date('c') . ' ' . get_class($e) . ': ' . $e->getMessage() . ' em ' . basename($e->getFile()) . ':' . $e->getLine() . "\n", FILE_APPEND | LOCK_EX);
 }
 
+/** As últimas falhas, da mais nova para a mais velha. */
+function falhas(int $quantas = 30): array
+{
+    $arq = DADOS . '/erros.log';
+    if (!is_file($arq) || !($f = @fopen($arq, 'rb'))) return [];
+    $tam = (int)filesize($arq);
+    fseek($f, max(0, $tam - 60_000));
+    $l = explode("\n", trim((string)stream_get_contents($f)));
+    fclose($f);
+    $r = [];
+    foreach (array_reverse($l) as $x) {
+        if (!preg_match('/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)\S* (.+)$/u', mb_scrub($x), $m)) continue;
+        // A mesma falha repetida vira uma linha só.
+        if ($r && $r[array_key_last($r)]['texto'] === mb_substr($m[3], 0, 400)) { $r[array_key_last($r)]['vezes']++; continue; }
+        if (count($r) >= $quantas) break;
+        $r[] = ['quando' => "$m[1] $m[2]", 'texto' => mb_substr($m[3], 0, 400), 'vezes' => 1];
+    }
+    return $r;
+}
+
 config();
