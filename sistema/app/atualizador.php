@@ -169,7 +169,7 @@ function at_exportar(string $arq): void
 function at_tabelas_extras(): array
 {
     $fixas = ['sistema', 'usuarios', 'digitais', 'perfis', 'perfil_membros', 'contas', 'categorias', 'series', 'lancamentos'];
-    return array_values(array_diff(db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), $fixas, ['sessoes', 'desafios', 'tentativas', 'convites', 'desfazer', 'painel_sessoes', 'acessos']));
+    return array_values(array_diff(db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), $fixas, ['sessoes', 'desafios', 'tentativas', 'convites', 'desfazer', 'painel_sessoes', 'acessos', 'avisos']));
 }
 
 function at_por(string $de, string $para): void

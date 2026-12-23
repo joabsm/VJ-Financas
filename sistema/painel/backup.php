@@ -14,6 +14,11 @@ try {
     $z = new ZipArchive();
     $z->open("$sql.zip", ZipArchive::CREATE | ZipArchive::OVERWRITE);
     $z->addFile($sql, 'vj-financas.sql');
+    // Os comprovantes já são comprimidos: guardar sem comprimir de novo deixa rápido.
+    foreach (linhas('SELECT perfil_id, arquivo, tipo FROM comprovantes') as $k) {
+        $a = comprovantes_pasta($k['perfil_id']) . '/' . basename($k['arquivo']);
+        if (is_file($a) && $z->addFile($a, $n = "comprovantes/{$k['perfil_id']}/" . basename($k['arquivo']))) $z->setCompressionName($n, ZipArchive::CM_STORE);
+    }
     $z->close();
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="vj-financas-' . date('Y-m-d') . '.zip"');

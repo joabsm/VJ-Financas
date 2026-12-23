@@ -14,7 +14,7 @@ function cadastro(int $perfil): array
     foreach ($contas as &$c) { $c['saldo'] = (int)$c['saldo']; $c['no_total'] = (bool)$c['no_total']; $c['arquivada'] = (bool)$c['arquivada']; }
     $cats = linhas('SELECT id, pai_id, tipo, nome, icone, cor, arquivada FROM categorias WHERE perfil_id=? ORDER BY arquivada, id', [$perfil]);
     foreach ($cats as &$k) $k['arquivada'] = (bool)$k['arquivada'];
-    return ['contas' => $contas, 'categorias' => $cats, 'cartoes' => cartoes_de($perfil), 'objetivos' => objetivos_de($perfil), 'divisao' => dois_resumo($perfil)];
+    return ['contas' => $contas, 'categorias' => $cats, 'cartoes' => cartoes_de($perfil), 'objetivos' => objetivos_de($perfil), 'divisao' => dois_resumo($perfil), 'importar' => ex_quantos($perfil)];
 }
 function conta_do_perfil(int $perfil, mixed $id, string $campo = 'conta_id'): array
 {
@@ -164,12 +164,14 @@ function lanc_do_perfil(int $perfil, mixed $id): array
 
 function r_lancamento_salvar(array $d, array $u, int $perfil): array
 {
-    $mes = lanc_salvar($d, $u, $perfil);
+    $id = null;
+    $mes = lanc_salvar($d, $u, $perfil, [], $id);
+    if (!empty($d['importado'])) ex_marcar($perfil, numero($d, 'importado'), $id);
     $alerta = ($d['tipo'] ?? '') === 'despesa' && numero($d, 'categoria_id') ? orcamento_alerta($perfil, numero($d, 'categoria_id'), $mes) : null;
-    return cadastro($perfil) + ['alerta' => $alerta];
+    return cadastro($perfil) + ['alerta' => $alerta, 'id' => $id];
 }
-/** Grava e devolve o mês em que o lançamento pesa. $extra liga a transferência a um objetivo. */
-function lanc_salvar(array $d, array $u, int $perfil, array $extra = []): string
+/** Grava e devolve o mês em que o lançamento pesa. $extra liga a transferência a um objetivo; $id recebe o número do lançamento. */
+function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$id = null): string
 {
     $sit = null;
     $campos = lanc_campos($d, $perfil);
@@ -181,7 +183,8 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = []): string
 
     if ($antigo && $antigo['objetivo_id']) $extra = ['objetivo_id' => $antigo['objetivo_id'], 'objetivo_sinal' => $antigo['objetivo_sinal']];
 
-    transacao(function () use ($campos, $data, $rep, $freq, $antigo, $d, $u, $perfil, $extra, &$sit) {
+    transacao(function () use ($campos, $data, $rep, $freq, $antigo, $d, $u, $perfil, $extra, &$sit, &$id) {
+        $id = $antigo['id'] ?? null;
         $novo = ['alterado_em' => agora()];
         if ($antigo && ($antigo['serie_id'] || $rep === 'unica')) {
             $escopo = $antigo['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
@@ -219,14 +222,14 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = []): string
         $sit += quem_marcou($sit, $antigo, $u);
         if ($antigo) q('DELETE FROM lancamentos WHERE id=?', [$antigo['id']]);
         if ($rep === 'unica') {
-            inserir('lancamentos', $sit + $base + ['data' => $data]);
+            $id = lanc_no_lugar(inserir('lancamentos', $sit + $base + ['data' => $data]), $antigo);
             return;
         }
         $c = $campos['cartao_id'] ? cartao_do_perfil($perfil, $campos['cartao_id']) : null;
         $serie = $campos + ['objetivo_id' => $extra['objetivo_id'] ?? null, 'perfil_id' => $perfil, 'repeticao' => $rep, 'criado_por' => $u['id'], 'fatura_desloc' => $c ? meses_entre(fatura_da_compra($c, $data), $sit['fatura']) : 0];
         if ($rep === 'fixa') {
             $sid = inserir('series', $serie + ['frequencia' => $freq, 'ancora' => $data, 'ancora_n' => 1, 'proximo_n' => 2, 'proxima' => data_na_serie($data, $freq, 1)]);
-            inserir('lancamentos', $sit + $base + ['data' => $data, 'serie_id' => $sid, 'numero' => 1]);
+            $id = lanc_no_lugar(inserir('lancamentos', $sit + $base + ['data' => $data, 'serie_id' => $sid, 'numero' => 1]), $antigo);
             return;
         }
         if ($c) $freq = 'mensal';   // no cartão cada parcela cai em uma fatura
@@ -244,11 +247,18 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = []): string
         for ($n = $de; $n <= $total; $n++) {
             $dt = $c ? $data : data_na_serie($data, $freq, $n - $de);
             $fat = $c ? mes_mais($sit['fatura'], $n - $de) : null;
-            inserir('lancamentos', ['valor' => $sinal * ($cada + ($n <= $sobra ? 1 : 0))] + ($n === $de ? $sit : ['pago' => 0, 'pago_em' => null, 'ref' => $c ? fatura_vence($c, $fat) : $dt, 'fatura' => $fat])
+            $novoId = inserir('lancamentos', ['valor' => $sinal * ($cada + ($n <= $sobra ? 1 : 0))] + ($n === $de ? $sit : ['pago' => 0, 'pago_em' => null, 'ref' => $c ? fatura_vence($c, $fat) : $dt, 'fatura' => $fat])
                 + $base + ['data' => $dt, 'serie_id' => $sid, 'numero' => $n]);
+            if ($n === $de) $id = lanc_no_lugar($novoId, $antigo);
         }
     });
     return substr($sit['ref'], 0, 7);
+}
+/** Virou fixo ou parcelado: o que estava preso ao lançamento antigo passa para o novo. */
+function lanc_no_lugar(int $novo, ?array $antigo): int
+{
+    if ($antigo) foreach (['comprovantes', 'importados'] as $t) alterar($t, ['lancamento_id' => $novo], 'lancamento_id=?', [$antigo['id']]);
+    return $novo;
 }
 function r_lancamento_pagar(array $d, array $u, int $perfil): array
 {
@@ -292,7 +302,7 @@ function r_lancamento_desfazer(array $d, array $u, int $perfil): array
     return cadastro($perfil);
 }
 
-const LANC_SELECT = "SELECT l.id, l.tipo, l.descricao, l.valor, l.data, l.pago, l.pago_em, l.ref, l.conta_id, l.conta_destino_id, l.categoria_id, l.cartao_id, l.fatura, l.especie, l.objetivo_id, l.numero, l.obs, l.criado_por, l.pago_por, l.pagou_id, l.divide, l.parte_id, l.parte,
+const LANC_SELECT = "SELECT l.id, l.tipo, l.descricao, l.valor, l.data, l.pago, l.pago_em, l.ref, l.conta_id, l.conta_destino_id, l.categoria_id, l.cartao_id, l.fatura, l.especie, l.objetivo_id, l.numero, l.obs, l.criado_por, l.pago_por, l.pagou_id, l.divide, l.parte_id, l.parte, (SELECT COUNT(*) FROM comprovantes k WHERE k.lancamento_id=l.id) anexos,
     s.repeticao, s.frequencia, s.total FROM lancamentos l LEFT JOIN series s ON s.id=l.serie_id WHERE l.perfil_id=? AND l.excluido=0";
 
 function mes_limites(array $d): array
@@ -307,6 +317,10 @@ function r_lancamentos(array $d, array $u, int $perfil): array
     series_garantir($perfil, $fim);
     return ['mes' => $m, 'lista' => linhas(LANC_SELECT . ' AND l.ref BETWEEN ? AND ? ORDER BY l.ref DESC, l.id DESC', [$perfil, $ini, $fim]),
         'atrasados' => $m === date('Y-m') ? linhas(LANC_SELECT . ' AND l.pago=0 AND l.ref < ? ORDER BY l.ref, l.id', [$perfil, $ini]) : []];
+}
+function r_lancamento(array $d, array $u, int $perfil): array
+{
+    return ['lancamento' => linha(LANC_SELECT . ' AND l.id=?', [$perfil, numero($d, 'id')]) ?? throw new Aviso('Este lançamento não existe mais.')];
 }
 function r_buscar(array $d, array $u, int $perfil): array
 {

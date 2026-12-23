@@ -128,6 +128,9 @@ function aoAbrir() {
   const novo = url.searchParams.get('novo');
   try { if (sessionStorage.vjAviso) { avisar(sessionStorage.vjAviso, { tempo: 6000 }); delete sessionStorage.vjAviso; } } catch { /* segue */ }
   if (novo) setTimeout(() => lancar({}, novo === 'receita' ? 'receita' : 'despesa'), 500);
+  if (url.searchParams.has('recebido')) setTimeout(() => abrirRecebidos().catch(falhou), 500);
+  if (url.searchParams.has('aviso')) setTimeout(() => abrirDoAviso({ id: url.searchParams.get('aviso'), p: url.searchParams.get('p'), pagar: url.searchParams.has('pagar') }), 400);
+  setTimeout(() => Lembretes.abrir().catch(() => {}), novo || url.searchParams.has('recebido') || url.searchParams.has('aviso') ? 9000 : 1700);
   setTimeout(buscarEmSilencio, 2500);
 }
 
@@ -151,6 +154,8 @@ function aoAbrir() {
   } else if (VJ.e.dentro && !convite) { montarQuadro(); abertura(() => $('.hero')); aoAbrir(); }
   else if (VJ.e.dentro) { abertura(() => null); aceitarConvite(); }
   else {
+    // Ninguém entrou neste aparelho: a agenda de quem saiu não fica.
+    window.caches?.delete('vj-lembretes').catch(() => {});
     let c;
     let vale = false;
     if (convite) try { c = await pedir('convite_ver', { convite }); } catch (e) { setTimeout(() => falhou(e), 2600); }

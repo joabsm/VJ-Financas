@@ -155,6 +155,23 @@ function esquema_passos(): array
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, de_id INT UNSIGNED NOT NULL, para_id INT UNSIGNED NOT NULL, valor BIGINT NOT NULL, data DATE NOT NULL,
                 lancamento_id INT UNSIGNED NULL, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, KEY perfil (perfil_id, data)) $fim",
         ],
+        // 1.6.0: extrato, comprovantes e lembretes
+        7 => [
+            esquema_coluna('usuarios', 'lembretes', "VARCHAR(200) NOT NULL DEFAULT ''"),
+            "CREATE TABLE IF NOT EXISTS importacoes (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, origem VARCHAR(12) NOT NULL, arquivo VARCHAR(120) NOT NULL DEFAULT '', quantos INT NOT NULL DEFAULT 0,
+                saldo BIGINT NULL, saldo_em DATE NULL, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, KEY perfil (perfil_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS importados (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, importacao_id INT UNSIGNED NOT NULL, origem VARCHAR(12) NOT NULL, fatura CHAR(7) NULL, chave CHAR(40) NOT NULL,
+                data DATE NOT NULL, valor BIGINT NOT NULL, descricao VARCHAR(200) NOT NULL DEFAULT '', situacao VARCHAR(10) NOT NULL DEFAULT 'novo', lancamento_id INT UNSIGNED NULL, criou TINYINT NOT NULL DEFAULT 0, antes TEXT NULL,
+                UNIQUE KEY unica (perfil_id, origem, chave), KEY fila (perfil_id, situacao, data), KEY lancamento (lancamento_id), KEY importacao (importacao_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS comprovantes (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, lancamento_id INT UNSIGNED NOT NULL, arquivo CHAR(36) NOT NULL, tipo CHAR(3) NOT NULL, nome VARCHAR(90) NOT NULL DEFAULT '', tamanho INT UNSIGNED NOT NULL,
+                mini TEXT NOT NULL, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, KEY lancamento (lancamento_id), KEY perfil (perfil_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS avisos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, sessao_id VARCHAR(32) NOT NULL, ponta CHAR(64) NOT NULL, endereco VARCHAR(600) NOT NULL, p256dh VARCHAR(100) NOT NULL, auth VARCHAR(40) NOT NULL,
+                avisado_em DATE NULL, criado_em DATETIME NOT NULL, UNIQUE KEY ponta (ponta), KEY usuario (usuario_id), KEY sessao (sessao_id)) $fim",
+        ],
     ];
 }
 

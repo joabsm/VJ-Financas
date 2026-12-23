@@ -250,7 +250,7 @@ function festejar(o) {
 
 /* ---------- menu "Mais" do celular ---------- */
 function abrirMais() {
-  const adm = VJ.e.eu.admin, novo = { ajustes: VJ.novidade, suporte: VJ.e.suporte, painel: VJ.e.fila };
-  const f = folha('Mais', html`<div class="grade-mais ${dupla() && 'com-dois'}">${['relatorios', dupla() && 'dois', 'cartoes', 'orcamentos', 'objetivos', 'categorias', adm ? 'painel' : 'suporte', 'ajustes'].filter(Boolean).map((k) => { const m = k === 'painel' ? [k, 'Administração', 'shield-check'] : itemMenu(k); return html`<button type="button" data-vai="${k}" class="${novo[k] && 'aviso-novo'}">${disco(m[2], { relatorios: '#12A594', dois: '#00805C', cartoes: '#1F3F8F', orcamentos: '#E8743B', objetivos: '#00A96B', categorias: '#8A5CD6', suporte: '#2B59C3', painel: '#6B4BD8', ajustes: '#64748B' }[k])}${m[1]}</button>`; })}</div>`, { classe: 'pequena' });
+  const adm = VJ.e.eu.admin, novo = { importar: VJ.e.importar, ajustes: VJ.novidade, suporte: VJ.e.suporte, painel: VJ.e.fila };
+  const f = folha('Mais', html`<div class="grade-mais ${dupla() && 'com-dois'}">${['relatorios', dupla() && 'dois', 'importar', 'cartoes', 'orcamentos', 'objetivos', 'categorias', adm ? 'painel' : 'suporte', 'ajustes'].filter(Boolean).map((k) => { const m = k === 'painel' ? [k, 'Administração', 'shield-check'] : itemMenu(k); return html`<button type="button" data-vai="${k}" class="${novo[k] && 'aviso-novo'}">${disco(m[2], { relatorios: '#12A594', dois: '#00805C', importar: '#2B59C3', cartoes: '#1F3F8F', orcamentos: '#E8743B', objetivos: '#00A96B', categorias: '#8A5CD6', suporte: '#2B59C3', painel: '#6B4BD8', ajustes: '#64748B' }[k])}${m[1]}</button>`; })}</div>`, { classe: 'pequena' });
   f.el.addEventListener('click', async (e) => { const b = e.target.closest('[data-vai]'); if (!b) return; if (b.dataset.vai === 'painel') { location.href = 'painel/'; return; } await f.fechar(); location.hash = '#/' + b.dataset.vai; });
 }

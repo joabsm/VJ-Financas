@@ -8,7 +8,7 @@ TELAS.ajustes = (el) => {
     <button type="button" class="papel cartao-eu" data-aj="eu">${pessoa(eu, 'g')}<span><b>${eu.nome}</b><small>${eu.email}</small></span>${ic('pencil-simple')}</button>
     ${VJ.e.assinatura && html`<div class="papel">${linhaAj('crown-simple', 'Assinatura', 'assinatura', seloAssinatura(VJ.e.assinatura), '#D9A21B')}</div>`}
     <div class="papel">${linhaAj('link', par ? 'Vínculo' : 'Vincular pessoa', 'vinculo', par && html`<span style="display:flex;align-items:center;gap:8px;font-weight:500">${pessoa(par)}${par.nome.split(' ')[0]}</span>`, '#00A96B')}</div>
-    <div class="papel">${linhaAj('lock-key', 'Segurança', 'seguranca', '', '#6B4BD8')}
+    <div class="papel">${linhaAj('bell', 'Lembretes', 'lembretes', Lembretes.pode() && Lembretes.ligado() ? '' : html`<span style="color:var(--tinta2)">Desligados</span>`, '#E8743B')}${linhaAj('lock-key', 'Segurança', 'seguranca', '', '#6B4BD8')}
       <div class="item">${disco('circle-half', '#64748B', 'p')}<span class="meio"><b>Tema</b></span>${seg('tema', [['auto', 'Auto'], ['claro', 'Claro'], ['escuro', 'Escuro']], eu.tema, 'mini')}</div></div>
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
       ${linhaAj('shield-check', 'Administração', 'painel', VJ.e.fila > 0 && html`<span class="selo cheio">${VJ.e.fila}</span>`, '#6B4BD8')}</div>`}
@@ -17,8 +17,8 @@ TELAS.ajustes = (el) => {
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
-    const f = { eu: abrirEu, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: () => { location.href = 'painel/'; },
-      sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await pedir('sair'); location.href = './'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
+    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: () => { location.href = 'painel/'; },
+      sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.desligar(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = './'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
 };

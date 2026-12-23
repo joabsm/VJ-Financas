@@ -47,8 +47,12 @@
 - Quanto cada um pagou, a parte de cada um e quem paga a quem
 - Acerto total ou parcial, com ou sem transferência entre contas, e desfazer
 
-## 7. Automação (1.6)
-Importar extrato OFX e CSV, comprovantes e lembrete de vencimento.
+## 7. Automação (1.6): pronta
+- Extrato do banco em OFX ou CSV, de conta ou de cartão, com lista para conferir antes de entrar
+- Reconhece o que já foi lançado, paga o pendente do mesmo valor e a fatura do cartão, e aprende a categoria de cada lugar
+- O mesmo extrato não entra duas vezes; dá para desfazer; compara com o saldo do banco
+- Comprovantes em cada lançamento: foto, imagem ou PDF, também pelo "Compartilhar" do celular
+- Lembretes de vencimento com notificação; a permissão é pedida na tela inicial
 
 ## 8. Cobrança automática (1.7)
 Pix confirmado sozinho por um provedor de pagamento, e-mail de aviso e de nova senha, termos de uso e privacidade.

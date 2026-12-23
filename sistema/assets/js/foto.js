@@ -11,13 +11,16 @@ function escolherFoto() {
     i.click();
   });
 }
-async function abrirImagem(arq) {
+async function abrirImagem(arq, escala = (w, h) => Math.min(1, 1600 / Math.max(w, h))) {
   try {
     const b = await createImageBitmap(arq);
     // Fotos de câmera têm milhões de pontos: uma versão menor deixa o enquadramento leve.
-    const k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    const k = escala(b.width, b.height), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
-    c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(b, 0, 0, c.width, c.height);
     b.close?.();
     return c;
   } catch { throw new Recusa('Não consegui abrir esta imagem. Escolha outra.'); }

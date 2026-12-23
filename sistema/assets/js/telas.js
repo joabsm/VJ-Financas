@@ -1,11 +1,11 @@
 'use strict';
 /* Telas: resumo, lançamentos, contas e categorias. */
-const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['dois', 'A dois', 'handshake'], ['relatorios', 'Relatórios', 'chart-bar'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['dois', 'A dois', 'handshake'], ['relatorios', 'Relatórios', 'chart-bar'], ['importar', 'Importar', 'tray-arrow-down'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
 /** Quem administra responde o suporte no painel; os outros pedem por aqui. */
 const menuDe = () => MENU.filter(([k]) => k !== 'suporte' || !VJ.e.eu.admin);
 const itemMenu = (k) => MENU.find((m) => m[0] === k);
 /** No celular, o que não está na barra fica em "Mais"; os cartões acendem Contas. */
-const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', dois: 'mais', relatorios: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
+const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', dois: 'mais', relatorios: 'mais', importar: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
 const TELAS = {};
 
 function montarQuadro() {
@@ -120,7 +120,7 @@ function linhaLanc(l, { dia = false, compra = false } = {}) {
   const atraso = !l.pago && l.ref < hoje();
   return html`<div class="item" data-l="${l.id}"><span class="com-quem">${ob ? disco(ob.icone, ob.cor) : t ? disco(l.especie === 'acerto' ? 'handshake' : 'arrows-left-right', '#2B59C3') : disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quemDe(l)}</span>
     <span class="meio"><b>${l.descricao}</b><span class="sub">${dia && !atraso && html`<span class="fixo">${l.ref === hoje() || l.ref === somaDia(hoje(), 1) ? nomeDia(l.ref) : curta(l.ref)}</span>`}${atraso && html`<span class="selo atraso">${ic('warning-circle')}${curta(l.data)}</span>`}
-      ${!umaConta && html`<span class="cta" style="--c:${ct?.cor}"><span>${ct?.nome}${t && html` ${new Trecho('&rsaquo;')} ${para?.nome}`}</span></span>`}${umaConta && !dia && c && c.nome !== l.descricao && html`<span>${c.nome}</span>`}${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}</span></span>
+      ${!umaConta && html`<span class="cta" style="--c:${ct?.cor}"><span>${ct?.nome}${t && html` ${new Trecho('&rsaquo;')} ${para?.nome}`}</span></span>`}${umaConta && !dia && c && c.nome !== l.descricao && html`<span>${c.nome}</span>`}${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}${l.anexos > 0 && html`<span class="selo" title="Comprovante">${ic('paperclip')}</span>`}</span></span>
     <span class="fim">${din(l.valor, l.tipo)}</span>
     <button type="button" class="abrir" aria-label="Abrir ${l.descricao}"></button>
     <button type="button" class="ck" aria-pressed="${!!l.pago}" aria-label="${l.tipo === 'receita' ? 'Recebido' : 'Pago'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19 7"/></svg></button></div>`;
@@ -129,7 +129,7 @@ function linhaLanc(l, { dia = false, compra = false } = {}) {
 function linhaCompra(l, compra) {
   const c = categoria(l.categoria_id), k = cartao(l.cartao_id);
   return html`<div class="item" data-l="${l.id}"><span class="com-quem">${disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quemDe(l)}</span>
-    <span class="meio"><b>${l.descricao}</b><span class="sub"><span class="fixo">${curta(l.data)}</span>${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}${compra ? c && c.nome !== l.descricao && html`<span>${c.nome}</span>` : html`<span class="cta" style="--c:${k?.cor}"><span>${k?.nome}</span></span>`}</span></span>
+    <span class="meio"><b>${l.descricao}</b><span class="sub"><span class="fixo">${curta(l.data)}</span>${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}${l.anexos > 0 && html`<span class="selo" title="Comprovante">${ic('paperclip')}</span>`}${compra ? c && c.nome !== l.descricao && html`<span>${c.nome}</span>` : html`<span class="cta" style="--c:${k?.cor}"><span>${k?.nome}</span></span>`}</span></span>
     <span class="fim">${l.valor < 0 ? html`<span class="n receita"><span class="rs">R$</span>+${num(-l.valor)}</span>` : din(l.valor, compra ? '' : 'despesa')}</span><button type="button" class="abrir" aria-label="Abrir ${l.descricao}"></button></div>`;
 }
 function ligarLancs(el, lista) {
@@ -178,7 +178,7 @@ function corpoResumo(el, r) {
   const totPend = r.pendentes.reduce((s, l) => s + (l.tipo === 'despesa' ? l.valor : 0), 0), nDesp = r.pendentes.filter((l) => l.tipo === 'despesa').length;
   const cats = r.categorias.map((c) => ({ ...c, v: c[verRank] })).filter((c) => c.v).sort((x, y) => y.v - x.v), totCat = cats.reduce((s, c) => s + c.v, 0);
   const ultimo = r.fluxo.some((f) => f.receitas || f.despesas);
-  por(el, html`${faixaAssinatura()}<div class="folga">
+  por(el, html`${faixaAssinatura()}<div class="folga">${resumoImportar()}
     <section class="papel trio-mov" aria-label="Movimento do mês">
       <button type="button" data-f="receita"><small>Receitas</small>${din(m.rec, 'receita')}${barra(m.rec, m.rec_prev, '--g-receita')}</button>
       <button type="button" data-f="despesa"><small>Despesas</small>${din(m.des, 'despesa')}${barra(m.des, m.des_prev, '--g-despesa')}</button>
@@ -263,13 +263,14 @@ TELAS.contas = (el) => {
     <div class="pagina estreita"><section class="bloco"><header><h2>Contas</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova</button></header>
       <div class="papel">${ativas.map((c) => html`<button type="button" class="item" data-c="${c.id}"><span class="com-quem">${disco(TIPO_CONTA[c.tipo][1], c.cor)}${donoDe(c)}</span><span class="meio"><b>${c.nome}</b><span class="sub"><span>${TIPO_CONTA[c.tipo][0]}</span>${!c.no_total && html`<span class="selo">Fora do total</span>`}</span>${reserva(c.id) > 0 && html`<span class="sub"><span class="selo ${reserva(c.id) > c.saldo && 'atraso'}" title="Em objetivos">${ic('target')}${din(reserva(c.id))}</span></span>`}</span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}</span></button>`)}</div></section>
       <section class="bloco"><header><h2>Cartões</h2><button type="button" class="bt texto" data-novo-cartao>${ic('plus')}Novo</button></header>${cartoesAtivos().length > 0 && listaCartoes(cartoesAtivos().map((c) => ({ cartao_id: c.id, ...c.fatura })))}</section>
-      ${ativas.length > 1 && html`<button type="button" class="bt leve largo" data-lancar="transferencia">${ic('arrows-left-right')}Transferir</button>`}
+      <div class="${ativas.length > 1 && 'dupla'}">${ativas.length > 1 && html`<button type="button" class="bt leve largo" data-lancar="transferencia">${ic('arrows-left-right')}Transferir</button>`}<button type="button" class="bt leve largo" data-extrato>${ic('tray-arrow-down')}Extrato</button></div>
       ${velhas.length > 0 && html`<section class="bloco"><header><h2>Arquivadas</h2></header><div class="papel">${velhas.map((c) => html`<div class="item">${disco(TIPO_CONTA[c.tipo][1], '#7A8699')}<span class="meio"><b>${c.nome}</b></span><button type="button" class="bt texto" data-volta="${c.id}">Reativar</button></div>`)}</div></section>`}</div>`);
   correr($('.v-tot', el), total);
   $('.pagina', el).addEventListener('click', (e) => {
     const c = e.target.closest('[data-c]'), v = e.target.closest('[data-volta]');
     if (c) editarConta(conta(Number(c.dataset.c)));
     if (e.target.closest('[data-nova]')) editarConta();
+    if (e.target.closest('[data-extrato]')) abrirExtrato();
     if (e.target.closest('[data-novo-cartao]')) editarCartao();
     if (v) mudar('conta_reativar', { id: Number(v.dataset.volta) }).catch(falhou);
   });

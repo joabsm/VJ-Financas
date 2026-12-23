@@ -10,7 +10,10 @@ const ROTAS = [
     'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'perfil_trocar' => 1,
     'vinculo' => 1, 'vinculo_convidar' => 1, 'vinculo_cancelar' => 1, 'vinculo_desfazer' => 1, 'convite_aceitar' => 1,
     'eu_apagar' => 1, 'suporte' => 1, 'suporte_ver' => 1, 'suporte_enviar' => 1, 'assinatura' => 1, 'assinatura_avisar' => 1,
-    'resumo' => 2, 'lancamentos' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
+    'lembretes' => 1, 'lembretes_salvar' => 1, 'aviso_ligar' => 1, 'aviso_desligar' => 1, 'avisos_enviar' => 1,
+    'resumo' => 2, 'lancamentos' => 2, 'lancamento' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
+    'extrato' => 2, 'extrato_ler' => 2, 'extrato_salvar' => 2, 'extrato_desfazer' => 2, 'extrato_saldo' => 2,
+    'comprovantes' => 2, 'comprovante_salvar' => 2, 'comprovante_ver' => 2, 'comprovante_apagar' => 2,
     'dois' => 2, 'dois_regra' => 2, 'dois_regra_apagar' => 2, 'dois_item' => 2, 'dois_acertar' => 2, 'dois_acerto_apagar' => 2,
     'relatorio' => 2, 'relatorio_itens' => 2, 'relatorio_exportar' => 2,
     'orcamentos' => 2, 'orcamento_salvar' => 2, 'orcamento_apagar' => 2,
@@ -22,7 +25,7 @@ const ROTAS = [
 // As únicas que respondem com o aplicativo trancado pelo PIN
 const TRANCADO_PODE = ['sair', 'pin_abrir', 'pin_esqueci', 'trancar'];
 // Com a assinatura vencida a pessoa continua vendo tudo, só não muda
-const SO_LEITURA = ['resumo', 'lancamentos', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'relatorio', 'relatorio_itens', 'relatorio_exportar'];
+const SO_LEITURA = ['resumo', 'lancamentos', 'lancamento', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'extrato', 'comprovantes', 'comprovante_ver', 'relatorio', 'relatorio_itens', 'relatorio_exportar'];
 
 try {
     require __DIR__ . '/app/tudo.php';
