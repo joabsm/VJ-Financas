@@ -1,22 +1,26 @@
 'use strict';
 /* Telas: resumo, lançamentos, contas e categorias. */
-const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['categorias', 'Categorias', 'tag'], ['ajustes', 'Ajustes', 'gear-six']];
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
+/** Quem administra responde o suporte no painel; os outros pedem por aqui. */
+const menuDe = () => MENU.filter(([k]) => k !== 'suporte' || !VJ.e.eu.admin);
 const itemMenu = (k) => MENU.find((m) => m[0] === k);
 /** No celular, o que não está na barra fica em "Mais"; os cartões acendem Contas. */
-const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', categorias: 'mais', ajustes: 'mais' };
+const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
 const TELAS = {};
 
 function montarQuadro() {
   const link = ([r, n, i], cl) => html`<a class="${cl}" href="#/${r}" data-ir="${r}">${ic(i)}<span>${n}</span></a>`;
   por($('#app'), html`<div class="quadro">
     <nav class="trilho" aria-label="Menu"><a class="logo" href="#/">${marca()}<span><b>VJ</b> Finanças</span></a>
-      <button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button>${MENU.map((m) => link(m, 'nav'))}
+      <button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button>${menuDe().map((m) => link(m, 'nav'))}${VJ.e.eu.admin && html`<a class="nav" href="painel/" data-adm>${ic('shield-check')}<span>Administração</span></a>`}
       <button type="button" class="quem" data-perfis></button></nav>
     <main class="miolo" id="tela"></main>
     <nav class="barra" aria-label="Menu">${link(itemMenu(''))}${link(itemMenu('lancamentos'))}<button type="button" class="mais" data-lancar aria-label="Lançar">${ic('plus')}</button>${link(itemMenu('contas'))}<button type="button" class="aba" data-mais-menu>${ic('dots-three-circle')}<span>Mais</span></button></nav></div>`);
   VJ.mes ||= mesDe(hoje());
+  removeEventListener('hashchange', navegar);
   addEventListener('hashchange', navegar);
   navegar();
+  marcarPontos();
 }
 function navegar() {
   const [tela, ...resto] = location.hash.replace(/^#\/?/, '').split('/');
@@ -27,11 +31,11 @@ function navegar() {
     const aqui = a.dataset.ir === t || (a.closest('.barra') && NA_BARRA[t] === a.dataset.ir);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     const base = itemMenu(a.dataset.ir)[2];
-    $('use', a).setAttribute('href', `assets/img/icones.svg?v=${VJ.e.v}#${base}${aqui ? '-cheio' : ''}`);
+    $('use', a).setAttribute('href', `${BASE}assets/img/icones.svg?v=${VJ.e.v}#${base}${aqui ? '-cheio' : ''}`);
   });
   const mais = $('[data-mais-menu]'), noMais = NA_BARRA[t] === 'mais';
   noMais ? mais.setAttribute('aria-current', 'page') : mais.removeAttribute('aria-current');
-  $('use', mais).setAttribute('href', `assets/img/icones.svg?v=${VJ.e.v}#dots-three-circle${noMais ? '-cheio' : ''}`);
+  $('use', mais).setAttribute('href', `${BASE}assets/img/icones.svg?v=${VJ.e.v}#dots-three-circle${noMais ? '-cheio' : ''}`);
   const p = perfilAtual();
   por($('.trilho .quem'), html`<span class="pessoas">${p.membros.map((m) => pessoa(m))}</span><span>${p.nome}</span>${ic('caret-down')}`);
   if (mudou) scrollTo(0, 0);
@@ -166,7 +170,7 @@ function corpoResumo(el, r) {
   const totPend = r.pendentes.reduce((s, l) => s + (l.tipo === 'despesa' ? l.valor : 0), 0), nDesp = r.pendentes.filter((l) => l.tipo === 'despesa').length;
   const cats = r.categorias.map((c) => ({ ...c, v: c[verRank] })).filter((c) => c.v).sort((x, y) => y.v - x.v), totCat = cats.reduce((s, c) => s + c.v, 0);
   const ultimo = r.fluxo.some((f) => f.receitas || f.despesas);
-  por(el, html`<div class="folga">
+  por(el, html`${faixaAssinatura()}<div class="folga">
     <section class="papel trio-mov" aria-label="Movimento do mês">
       <button type="button" data-f="receita"><small>Receitas</small>${din(m.rec, 'receita')}${barra(m.rec, m.rec_prev, '--g-receita')}</button>
       <button type="button" data-f="despesa"><small>Despesas</small>${din(m.des, 'despesa')}${barra(m.des, m.des_prev, '--g-despesa')}</button>
@@ -195,6 +199,7 @@ function corpoResumo(el, r) {
     const v = e.target.closest('[data-ir-para]'), o = e.target.closest('[data-obj]');
     if (v || e.target.closest('[data-orc]')) location.hash = '#/' + (v ? v.dataset.irPara : 'orcamentos');
     if (o) location.hash = '#/objetivos/' + o.dataset.obj;
+    if (e.target.closest('[data-assinatura]')) abrirAssinatura();
     if (f) { filtro = { ...FILTRO, tipo: f.dataset.f }; location.hash = '#/lancamentos'; }
     if (k) { filtro = { ...FILTRO, cat: Number(k.dataset.cat) }; location.hash = '#/lancamentos'; }
     if (c) { filtro = { ...FILTRO, conta: Number(c.dataset.conta) }; location.hash = '#/lancamentos'; }

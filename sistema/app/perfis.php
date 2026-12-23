@@ -70,6 +70,7 @@ function inicio(array $u): array
     return [
         'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'admin' => (bool)$u['admin'], 'pin' => $u['pin'] !== ''],
         'perfis' => $perfis, 'perfil' => (int)$u['perfil_id'], 'hoje' => hoje(), 'versao' => versao_info()['versao'],
+        'assinatura' => assinatura_resumo($u), 'suporte' => (int)um('SELECT COUNT(*) FROM chamados WHERE usuario_id=? AND novo_pessoa=1', [$u['id']]), 'fila' => $u['admin'] ? fila_total() : 0,
     ] + (passe_novo() !== '' ? ['passe' => passe_novo()] : []) + cadastro((int)$u['perfil_id']);
 }
 function r_perfil_trocar(array $d, array $u): array
@@ -153,4 +154,28 @@ function r_vinculo_desfazer(array $d, array $u): array
     $v = vinculo_atual($u['id']);
     if ($v) q('UPDATE perfil_membros SET ativo=0 WHERE perfil_id=? AND usuario_id<>?', [$v['perfil'], $v['dono_id']]);
     return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$u['id']]));
+}
+
+/* ---------- apagar uma conta por inteiro ---------- */
+const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'objetivos', 'cartoes', 'categorias', 'contas', 'desfazer', 'perfil_membros'];
+/** O perfil conjunto continua com quem ficou; o resto da pessoa some. */
+function usuario_apagar(int $id): void
+{
+    transacao(function () use ($id) {
+        $u = linha('SELECT * FROM usuarios WHERE id=? FOR UPDATE', [$id]) ?? throw new Aviso('Esta conta não existe mais.');
+        if ($u['admin']) throw new Aviso('Quem administra não pode ser apagado.');
+        foreach (linhas('SELECT id FROM perfis WHERE dono_id=?', [$id]) as $p) {
+            if ($outro = um('SELECT usuario_id FROM perfil_membros WHERE perfil_id=? AND usuario_id<>? AND ativo=1 LIMIT 1', [$p['id'], $id])) {
+                alterar('perfis', ['dono_id' => $outro], 'id=?', [$p['id']]);
+                continue;
+            }
+            foreach (TABELAS_DO_PERFIL as $t) q("DELETE FROM `$t` WHERE perfil_id=?", [$p['id']]);
+            q('DELETE FROM perfis WHERE id=?', [$p['id']]);
+        }
+        q('DELETE m FROM mensagens m JOIN chamados c ON c.id=m.chamado_id WHERE c.usuario_id=?', [$id]);
+        foreach (['perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
+        q("DELETE FROM pagamentos WHERE usuario_id=? AND situacao IN ('conferir', 'recusado')", [$id]);
+        q("UPDATE pagamentos SET nome='Conta apagada' WHERE usuario_id=?", [$id]);
+        q('DELETE FROM usuarios WHERE id=?', [$id]);
+    });
 }

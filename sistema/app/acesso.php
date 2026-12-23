@@ -24,6 +24,13 @@ function cookie_gravar(string $valor, int $expira): void
 }
 function sessao_criar(int $usuario, bool $lembrar): void
 {
+    // Única porta de entrada do aplicativo: conta parada não passa por senha, digital nem código.
+    match (um('SELECT situacao FROM usuarios WHERE id=?', [$usuario])) {
+        'ativo' => null,
+        'espera' => throw new Aviso('Sua conta ainda não foi liberada.', tipo: 'espera'),
+        default => throw new Aviso('Acesso suspenso.', tipo: 'suspenso'),
+    };
+    alterar('usuarios', ['visto_em' => agora()], 'id=?', [$usuario]);
     q('DELETE FROM sessoes WHERE expira_em < ?', [agora()]);
     $id = sorteio(18);
     $seg = sorteio(32);
@@ -65,9 +72,10 @@ function sessao_usuario(): ?array
     if (strtotime($s['visto_em']) < time() - 900) {
         $dur = $s['lembrar'] ? 90 * 86400 : 12 * 3600;
         alterar('sessoes', ['visto_em' => agora(), 'expira_em' => date('Y-m-d H:i:s', time() + $dur)], 'id=?', [$s['id']]);
+        alterar('usuarios', ['visto_em' => agora()], 'id=?', [$s['usuario_id']]);
         if ($s['lembrar']) cookie_gravar($_COOKIE[COOKIE], time() + $dur);
     }
-    return linha('SELECT * FROM usuarios WHERE id=?', [$s['usuario_id']]);
+    return linha("SELECT * FROM usuarios WHERE id=? AND situacao='ativo'", [$s['usuario_id']]);
 }
 function sessao_sair(): void
 {
@@ -92,12 +100,31 @@ function email_ok(array $d): string
     if (!filter_var($e, FILTER_VALIDATE_EMAIL)) throw new Aviso('E-mail inválido.', 'email');
     return $e;
 }
+/** Conferir contra isto leva o mesmo tempo que uma senha de verdade: a demora não diz se o e-mail existe. */
+function senha_falsa(): string { return sprintf('$2y$%02d$', PASSWORD_BCRYPT_DEFAULT_COST) . 'C6UzMDM.H6dfI/f/IKcEeO5bW8bC0cVnN5mXcWQ1n8nJ8nQ1lq5bG'; }
 function senha_ok(array $d, string $k = 'senha'): string
 {
     $s = (string)($d[$k] ?? '');
     if (mb_strlen($s) < 8) throw new Aviso('Use pelo menos 8 caracteres.', $k);
     if (strlen($s) > 200) throw new Aviso('Senha longa demais.', $k);
     return $s;
+}
+/** Quem administra abre a porta de todos: a senha dele precisa ser melhor. */
+function senha_forte(string $s, array $u): bool
+{
+    $b = mb_strtolower($s);
+    foreach ([explode('@', $u['email'])[0], ...explode(' ', mb_strtolower($u['nome']))] as $p) if (mb_strlen($p) > 3 && str_replace($p, '', $b) !== $b && mb_strlen(str_replace($p, '', $b)) < 8) return false;
+    return mb_strlen($s) >= 10 && preg_match('/\p{L}/u', $s) && preg_match('/[^\p{L}]/u', $s) && count(array_unique(mb_str_split($b))) >= 6
+        && !preg_match('/^(senha|password|qwerty|abc|mudar|admin|financas)?[\d!@#.]*$/', $b);
+}
+/** Troca a senha e derruba as sessões. A do painel cai sempre. */
+function senha_gravar(array $u, string $senha, string $campo = 'senha', string $manter = ''): void
+{
+    if ($u['admin'] && !senha_forte($senha, $u)) throw new Aviso('Use 10 ou mais caracteres, com letras e números, sem o seu nome.', $campo);
+    alterar('usuarios', ['senha' => password_hash($senha, PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
+    q('DELETE FROM sessoes WHERE usuario_id=? AND id<>?', [$u['id'], $manter]);
+    q('DELETE FROM painel_sessoes WHERE usuario_id=?', [$u['id']]);
+    if ($u['admin']) registrar('Senha da conta trocada', '', (int)$u['id']);
 }
 function codigo_novo(int $usuario): string
 {
@@ -112,6 +139,7 @@ function usuario_criar(array $d, bool $admin): array
     $nome = txt($d, 'nome', 80, true, 'Nome');
     $email = email_ok($d);
     $senha = senha_ok($d);
+    if ($admin && !senha_forte($senha, ['nome' => $nome, 'email' => $email])) throw new Aviso('Use 10 ou mais caracteres, com letras e números, sem o seu nome.', 'senha');
     if (um('SELECT id FROM usuarios WHERE email=?', [$email])) throw new Aviso('Este e-mail já tem conta.', 'email');
     $id = inserir('usuarios', ['nome' => $nome, 'email' => $email, 'senha' => password_hash($senha, PASSWORD_DEFAULT), 'admin' => (int)$admin,
         'cor' => $admin ? '#00A96B' : '#3B6FE0', 'chave_digital' => sorteio(24), 'criado_em' => agora()]);
@@ -126,15 +154,17 @@ function r_entrar(array $d): array
     $chave = 'entrar|' . $email . '|' . ip();
     freio($chave, 6, 15);
     freio('entrar|' . ip(), 30, 15);
+    freio('entrar|' . $email, 40, 60);
     $u = linha('SELECT * FROM usuarios WHERE email=?', [$email]);
-    $ok = password_verify((string)($d['senha'] ?? ''), $u['senha'] ?? '$2y$10$C6UzMDM.H6dfI/f/IKcEeO5bW8bC0cVnN5mXcWQ1n8nJ8nQ1lq5bG');
+    $ok = password_verify((string)($d['senha'] ?? ''), $u['senha'] ?? senha_falsa());
     if (!$u || !$ok) {
         freio_marcar($chave);
         freio_marcar('entrar|' . ip());
+        freio_marcar('entrar|' . $email);
         throw new Aviso('E-mail ou senha incorretos.', 'senha');
     }
     if (password_needs_rehash($u['senha'], PASSWORD_DEFAULT)) alterar('usuarios', ['senha' => password_hash((string)$d['senha'], PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
-    q('DELETE FROM tentativas WHERE chave=?', [hash('sha256', $chave)]);
+    q('DELETE FROM tentativas WHERE chave IN (?, ?)', [hash('sha256', $chave), hash('sha256', 'entrar|' . $email)]);
     sessao_criar($u['id'], !empty($d['lembrar']));
     return inicio($u);
 }
@@ -152,9 +182,7 @@ function r_recuperar(array $d): array
         freio_marcar('recuperar|' . $email);
         throw new Aviso('E-mail ou código incorretos.', 'codigo');
     }
-    $senha = senha_ok($d);
-    alterar('usuarios', ['senha' => password_hash($senha, PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
-    q('DELETE FROM sessoes WHERE usuario_id=?', [$u['id']]);
+    senha_gravar($u, senha_ok($d));
     sessao_criar($u['id'], true);
     $cod = codigo_novo($u['id']);
     return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$u['id']])) + ['codigo' => $cod];
@@ -167,24 +195,82 @@ function r_eu_salvar(array $d, array $u): array
     if (isset($d['cor'])) $novo['cor'] = cor_ok($d['cor'], $u['cor']);
     if (isset($d['tema']) && in_array($d['tema'], ['auto', 'claro', 'escuro'], true)) $novo['tema'] = $d['tema'];
     if (isset($d['email']) && mb_strtolower(trim((string)$d['email'])) !== $u['email']) {
+        if (!isset($d['senha'])) throw new Aviso('Confirme com a senha.', tipo: 'senha');
+        senha_repetir($d, $u);
         $novo['email'] = email_ok($d);
         if (um('SELECT id FROM usuarios WHERE email=? AND id<>?', [$novo['email'], $u['id']])) throw new Aviso('Este e-mail já tem conta.', 'email');
     }
     alterar('usuarios', $novo, 'id=?', [$u['id']]);
+    if ($u['admin'] && isset($novo['email'])) {
+        q('DELETE FROM painel_sessoes WHERE usuario_id=?', [$u['id']]);
+        registrar('E-mail da conta trocado', $novo['email'], (int)$u['id']);
+    }
     return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$u['id']]));
 }
 function r_senha_trocar(array $d, array $u): array
 {
-    freio('senha|' . $u['id'], 6, 15);
-    if (!password_verify((string)($d['atual'] ?? ''), $u['senha'])) {
-        freio_marcar('senha|' . $u['id']);
-        throw new Aviso('Senha atual incorreta.', 'atual');
-    }
-    alterar('usuarios', ['senha' => password_hash(senha_ok($d), PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
-    q('DELETE FROM sessoes WHERE usuario_id=? AND id<>?', [$u['id'], sessao_id()]);
+    senha_repetir($d, $u, 'atual', 'Senha atual incorreta.');
+    senha_gravar($u, senha_ok($d), 'senha', sessao_id());
     return [];
 }
-function r_codigo_novo(array $d, array $u): array { return ['codigo' => codigo_novo($u['id'])]; }
+
+/* ---------- conta nova sem ser pelo vínculo ---------- */
+function acesso_ler(array $d): ?array
+{
+    if (($d['acesso'] ?? '') === '') return null;
+    freio('convite|' . ip(), 20, 15);
+    $a = linha('SELECT * FROM acessos WHERE codigo=? AND expira_em > ?', [txt($d, 'acesso', 64), agora()]);
+    if (!$a) {
+        freio_marcar('convite|' . ip());
+        throw new Aviso('Este convite não vale mais. Peça outro.', tipo: 'convite');
+    }
+    return $a;
+}
+function r_acesso_ver(array $d): array { return ['vale' => acesso_ler($d) !== null]; }
+function r_criar_conta(array $d): array
+{
+    $a = acesso_ler($d);
+    $modo = regras()['cadastro'];
+    if (!$a && !in_array($modo, ['aberto', 'aprovacao'], true)) throw new Aviso('O cadastro está fechado.');
+    freio('criar|' . ip(), 5, 1440);
+    if (!$a) freio('criar', 60, 60);
+    // Campo que só robô preenche.
+    if (($d['site'] ?? '') !== '') throw new Aviso('Não foi possível criar a conta.');
+    $espera = !$a && $modo === 'aprovacao';
+    [$id, $cod] = transacao(function () use ($d, $a, $espera) {
+        if ($a && q('DELETE FROM acessos WHERE id=?', [$a['id']])->rowCount() !== 1) throw new Aviso('Este convite já foi usado.', tipo: 'convite');
+        $r = usuario_criar($d, false);
+        if ($espera) alterar('usuarios', ['situacao' => 'espera'], 'id=?', [$r[0]]);
+        if ($a && $a['cortesia']) inserir('assinaturas', ['usuario_id' => $r[0], 'cortesia' => 1, 'alterado_em' => agora()]);
+        return $r;
+    });
+    freio_marcar('criar|' . ip());
+    freio_marcar('criar');
+    if ($espera) return ['espera' => true, 'codigo' => $cod];
+    sessao_criar($id, true);
+    return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$id])) + ['codigo' => $cod];
+}
+function r_eu_apagar(array $d, array $u): array
+{
+    if ($u['admin']) throw new Aviso('Quem administra não pode apagar a própria conta.');
+    senha_repetir($d, $u);
+    usuario_apagar((int)$u['id']);
+    cookie_gravar('', time() - 86400);
+    return [];
+}
+/** Repete a senha antes do que daria a conta para outra pessoa. */
+function senha_repetir(array $d, array $u, string $k = 'senha', string $erro = 'Senha incorreta.'): void
+{
+    freio('senha|' . $u['id'], 6, 15);
+    if (password_verify((string)($d[$k] ?? ''), $u['senha'])) return;
+    freio_marcar('senha|' . $u['id']);
+    throw new Aviso($erro, $k);
+}
+function r_codigo_novo(array $d, array $u): array
+{
+    senha_repetir($d, $u);
+    return ['codigo' => codigo_novo($u['id'])];
+}
 
 function r_seguranca(array $d, array $u): array
 {
@@ -248,12 +334,7 @@ function r_pin_remover(array $d, array $u): array
 /** Esqueceu o PIN: a senha da conta abre e desativa. */
 function r_pin_esqueci(array $d, array $u): array
 {
-    $chave = 'senha|' . $u['id'];
-    freio($chave, 6, 15);
-    if (!password_verify((string)($d['senha'] ?? ''), $u['senha'])) {
-        freio_marcar($chave);
-        throw new Aviso('Senha incorreta.', 'senha');
-    }
+    senha_repetir($d, $u);
     alterar('usuarios', ['pin' => $u['pin'] = ''], 'id=?', [$u['id']]);
     return inicio($u);
 }
@@ -291,14 +372,6 @@ function r_foto_apagar(array $d, array $u): array
     q('DELETE FROM fotos WHERE usuario_id=?', [$u['id']]);
     alterar('usuarios', ['foto' => $u['foto'] = ''], 'id=?', [$u['id']]);
     return inicio($u);
-}
-
-/** O link do backup é aberto fora do aplicativo: vale uma vez, por um minuto. */
-function r_backup_bilhete(array $d, array $u): array
-{
-    $b = desafio_criar('backup', $u['id']);
-    alterar('desafios', ['expira_em' => date('Y-m-d H:i:s', time() + 60)], 'id=?', [$b['id']]);
-    return ['bilhete' => $b['id']];
 }
 
 /* ---------- digital (WebAuthn) ---------- */

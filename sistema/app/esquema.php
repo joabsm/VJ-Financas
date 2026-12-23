@@ -103,6 +103,38 @@ function esquema_passos(): array
                 if (!$pdo->query("SHOW INDEX FROM lancamentos WHERE Key_name='objetivo'")->fetch()) $pdo->exec('ALTER TABLE lancamentos ADD KEY objetivo (objetivo_id)');
             },
         ],
+        // 1.3.0: área administrativa, suporte e assinaturas
+        5 => [
+            esquema_coluna('usuarios', 'situacao', "VARCHAR(12) NOT NULL DEFAULT 'ativo'"),
+            esquema_coluna('usuarios', 'visto_em', 'DATETIME NULL'),
+            "CREATE TABLE IF NOT EXISTS painel_acesso (
+                usuario_id INT UNSIGNED PRIMARY KEY, segredo VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, ultimo_passo BIGINT NOT NULL DEFAULT 0, ativado_em DATETIME NOT NULL) $fim",
+            "CREATE TABLE IF NOT EXISTS painel_reservas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, codigo CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, usado_em DATETIME NULL, KEY usuario (usuario_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS painel_sessoes (
+                id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, segredo CHAR(64) NOT NULL, navegador CHAR(64) NOT NULL,
+                criado_em DATETIME NOT NULL, visto_em DATETIME NOT NULL, confirmado_em DATETIME NOT NULL, KEY usuario (usuario_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS painel_registro (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, quando DATETIME NOT NULL, usuario_id INT UNSIGNED NOT NULL DEFAULT 0, acao VARCHAR(80) NOT NULL, alvo VARCHAR(160) NOT NULL DEFAULT '',
+                ip VARCHAR(45) NOT NULL DEFAULT '', aparelho VARCHAR(80) NOT NULL DEFAULT '', elo CHAR(64) NOT NULL) $fim",
+            "CREATE TABLE IF NOT EXISTS acessos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, codigo VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, nota VARCHAR(80) NOT NULL DEFAULT '', cortesia TINYINT NOT NULL DEFAULT 0,
+                criado_em DATETIME NOT NULL, expira_em DATETIME NOT NULL, UNIQUE KEY codigo (codigo)) $fim",
+            "CREATE TABLE IF NOT EXISTS planos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(40) NOT NULL, valor BIGINT NOT NULL, meses INT NOT NULL DEFAULT 1, arquivado TINYINT NOT NULL DEFAULT 0, criado_em DATETIME NOT NULL) $fim",
+            "CREATE TABLE IF NOT EXISTS assinaturas (
+                usuario_id INT UNSIGNED PRIMARY KEY, plano_id INT UNSIGNED NULL, cortesia TINYINT NOT NULL DEFAULT 0, ate DATE NULL, alterado_em DATETIME NOT NULL) $fim",
+            "CREATE TABLE IF NOT EXISTS pagamentos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, nome VARCHAR(80) NOT NULL, plano_id INT UNSIGNED NULL, plano VARCHAR(40) NOT NULL, meses INT NOT NULL, valor BIGINT NOT NULL,
+                forma VARCHAR(16) NOT NULL DEFAULT 'pix', codigo VARCHAR(25) NOT NULL DEFAULT '', situacao VARCHAR(12) NOT NULL, data DATE NOT NULL, de DATE NULL, ate DATE NULL,
+                criado_em DATETIME NOT NULL, resolvido_em DATETIME NULL, KEY usuario (usuario_id), KEY situacao (situacao, data)) $fim",
+            "CREATE TABLE IF NOT EXISTS chamados (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, assunto VARCHAR(80) NOT NULL, versao VARCHAR(16) NOT NULL DEFAULT '', aparelho VARCHAR(80) NOT NULL DEFAULT '',
+                resolvido TINYINT NOT NULL DEFAULT 0, novo_pessoa TINYINT NOT NULL DEFAULT 0, novo_painel TINYINT NOT NULL DEFAULT 1, criado_em DATETIME NOT NULL, mexido_em DATETIME NOT NULL,
+                KEY usuario (usuario_id), KEY fila (resolvido, mexido_em)) $fim",
+            "CREATE TABLE IF NOT EXISTS mensagens (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, chamado_id INT UNSIGNED NOT NULL, suporte TINYINT NOT NULL DEFAULT 0, texto TEXT NOT NULL, criado_em DATETIME NOT NULL, KEY chamado (chamado_id)) $fim",
+        ],
     ];
 }
 

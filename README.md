@@ -20,7 +20,31 @@ Instale logo depois de enviar o arquivo: a primeira pessoa que abrir a tela cria
 
 ## Atualizar
 
-No sistema: **Ajustes, Atualização, Buscar atualização**. Antes de instalar, ele confere cada arquivo e guarda uma cópia dos arquivos e do banco. Se a versão nova falhar, a anterior volta sozinha. As cinco últimas cópias ficam em **Versões anteriores**.
+No sistema: **Ajustes, Atualização, Buscar atualização**. Antes de instalar, ele confere cada arquivo e guarda uma cópia dos arquivos e do banco. Se a versão nova falhar, a anterior volta sozinha. As cinco últimas cópias ficam em **Administração, Sistema, Versões anteriores**.
+
+## Administração
+
+Em **Mais, Administração** ou `https://seu-endereco/painel/`. Entrar no aplicativo não abre essa área: ela pede e-mail, senha e o código de 6 números do celular.
+
+Para ativar, na primeira vez:
+
+1. Abra a Administração. O sistema grava um código em `dados/codigo-do-painel.php`.
+2. No **File Manager** da hospedagem, abra esse arquivo e copie o código. Ele vale 30 minutos.
+3. Informe o código, seu e-mail e sua senha, e leia o QR com o Google Authenticator ou outro autenticador.
+4. Guarde os dez códigos reserva fora do celular.
+
+Trocou de celular ou perdeu os códigos: toque em **Troquei de celular** e repita os mesmos passos.
+
+O que protege essa área:
+
+- Sessão própria, um aparelho por vez, encerrada após 15 minutos parada ou 4 horas no total
+- Código do celular pedido de novo para trocar a chave Pix, baixar backup, apagar contas e outras ações delicadas
+- Limite de tentativas, com a mesma resposta para qualquer erro
+- Registro de tudo que foi feito, que acusa linha mudada ou apagada
+- Segredos cifrados com uma chave que fica só em `dados/chave.php`, fora do banco e do GitHub
+- Nenhuma tela ou rota mostra lançamentos, contas ou saldos dos usuários
+
+Proteja também com verificação em duas etapas a conta do GitHub e a da hospedagem: quem entra nelas consegue trocar os arquivos do sistema.
 
 ## Publicar uma versão
 

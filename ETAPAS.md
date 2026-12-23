@@ -24,11 +24,23 @@
 - Objetivos com prazo, quanto guardar por mês e previsão de chegada
 - Guardar e retirar entre contas, uma vez ou todo mês, com histórico
 
-## 4. Relatórios (1.3)
+## 4. Administração (1.3): pronta
+- Área separada, com senha, código do celular, códigos reserva e registro
+- Usuários: convidar, liberar, suspender, nova senha, desconectar e apagar
+- Cadastro só para convidados, com liberação ou aberto
+- Suporte com conversa dentro do aplicativo
+- Planos, teste, cortesia, Pix com valor pronto, conferência de pagamento e estorno
+- Assinatura vencida deixa a conta só para leitura, sem apagar nada
+- Cada pessoa pode apagar a própria conta
+
+## 5. Relatórios (1.4)
 Gráficos por período, comparação entre meses, PDF e Excel.
 
-## 5. A dois (1.4)
+## 6. A dois (1.5)
 Quem pagou o quê, divisão das despesas e acerto entre os dois.
 
-## 6. Automação (1.5)
+## 7. Automação (1.6)
 Importar extrato OFX e CSV, comprovantes e lembrete de vencimento.
+
+## 8. Cobrança automática (1.7)
+Pix confirmado sozinho por um provedor de pagamento, e-mail de aviso e de nova senha, termos de uso e privacidade.

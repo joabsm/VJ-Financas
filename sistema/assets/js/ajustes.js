@@ -1,23 +1,23 @@
 'use strict';
 /* Ajustes: conta, vínculo, segurança, aparência e atualização do sistema. */
 const linhaAj = (icone, nome, at, fim, cor = '#3B6FE0', cl = '') => html`<button type="button" class="item ${cl}" data-aj="${at}">${disco(icone, cor, 'p')}<span class="meio"><b>${nome}</b></span>${fim}${ic('caret-right')}</button>`;
-const quando = (s) => { const d = s.slice(0, 10), h = s.slice(11, 16); return `${d === hoje() ? 'Hoje' : d === somaDia(hoje(), -1) ? 'Ontem' : curta(d)}, ${h}`; };
 
 TELAS.ajustes = (el) => {
   const eu = VJ.e.eu, par = VJ.e.perfis.find((p) => p.tipo === 'conjunto' && p.membros.length > 1)?.membros.find((m) => m.id !== eu.id);
   por(el, html`<div class="pagina estreita" style="padding-top:calc(18px + env(safe-area-inset-top))"><header><h2 style="font-size:26px">Ajustes</h2></header>
     <button type="button" class="papel cartao-eu" data-aj="eu">${pessoa(eu, 'g')}<span><b>${eu.nome}</b><small>${eu.email}</small></span>${ic('pencil-simple')}</button>
+    ${VJ.e.assinatura && html`<div class="papel">${linhaAj('crown-simple', 'Assinatura', 'assinatura', seloAssinatura(VJ.e.assinatura), '#D9A21B')}</div>`}
     <div class="papel">${linhaAj('link', par ? 'Vínculo' : 'Vincular pessoa', 'vinculo', par && html`<span style="display:flex;align-items:center;gap:8px;font-weight:500">${pessoa(par)}${par.nome.split(' ')[0]}</span>`, '#00A96B')}</div>
     <div class="papel">${linhaAj('lock-key', 'Segurança', 'seguranca', '', '#6B4BD8')}
       <div class="item">${disco('circle-half', '#64748B', 'p')}<span class="meio"><b>Tema</b></span>${seg('tema', [['auto', 'Auto'], ['claro', 'Claro'], ['escuro', 'Escuro']], eu.tema, 'mini')}</div></div>
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
-      ${linhaAj('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}</div>`}
+      ${linhaAj('shield-check', 'Administração', 'painel', VJ.e.fila > 0 && html`<span class="selo cheio">${VJ.e.fila}</span>`, '#6B4BD8')}</div>`}
     <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button></div>`);
   ligarSeg($('.seg', el), (t) => { aplicarTema(t); eu.tema = t; pedir('eu_salvar', { tema: t }).catch(falhou); });
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
-    const f = { eu: abrirEu, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, backup: async () => { try { const { bilhete } = await pedir('backup_bilhete'); jaVolto(); location.href = 'backup.php?b=' + bilhete; } catch (x) { falhou(x); } }, categorias: () => { location.hash = '#/categorias'; },
+    const f = { eu: abrirEu, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: () => { location.href = 'painel/'; },
       sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await pedir('sair'); location.href = './'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
@@ -28,7 +28,8 @@ function abrirEu() {
   let cor = eu.cor;
   const f = folha('Seus dados', html`<div class="minha-foto"></div><form class="forma">${campo('nome', 'Nome', { valor: eu.nome, required: true, maxlength: 80, autocomplete: 'name' })}${campo('email', 'E-mail', { tipo: 'email', valor: eu.email, required: true, autocomplete: 'email' })}
     <div><span class="rotulo">Cor</span><div class="cores">${CORES.map((x) => html`<button type="button" style="--c:${x}" data-cor="${x}" aria-pressed="${x === cor}" aria-label="Cor ${x}">${ic('check')}</button>`)}</div></div>
-    <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`);
+    <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>${!eu.admin && html`<button type="button" class="bt texto perigo" data-apagar-conta style="margin:14px auto 0;display:flex">Apagar minha conta</button>`}`);
+  $('[data-apagar-conta]', f.el)?.addEventListener('click', apagarMinhaConta);
   const forma = $('form', f.el), mf = $('.minha-foto', f.el);
   const verFoto = () => por(mf, html`<button type="button" class="troca-foto" data-foto aria-label="Trocar foto">${pessoa({ ...VJ.e.eu, cor }, 'gg')}<span>${ic('camera')}</span></button>${VJ.e.eu.foto && html`<button type="button" class="bt texto perigo" data-sem-foto>Remover foto</button>`}`);
   verFoto();
@@ -41,7 +42,11 @@ function abrirEu() {
     } catch (x) { falhou(x); }
   });
   forma.addEventListener('click', (e) => { const b = e.target.closest('[data-cor]'); if (b) { cor = b.dataset.cor; if (!VJ.e.eu.foto) verFoto(); $$('[data-cor]', forma).forEach((x) => x.setAttribute('aria-pressed', x === b)); } });
-  ligarForma(forma, async (d) => { entrarPerfil(await pedir('eu_salvar', { ...d, cor })); await f.fechar(); avisar('Salvo'); });
+  ligarForma(forma, async (d) => {
+    const n = await (d.email.trim().toLowerCase() === eu.email ? pedir('eu_salvar', { ...d, cor }) : comSenha('Trocar e-mail', (senha) => pedir('eu_salvar', { ...d, cor, senha })));
+    if (!n) return;
+    entrarPerfil(n); await f.fechar(); avisar('Salvo');
+  });
 }
 
 /* ---------- vínculo ---------- */
@@ -105,7 +110,7 @@ async function abrirSeguranca() {
     try {
       if (aj === 'pin') { const n = await trocarPin(); if (n) { receberInicio(n); avisar('PIN trocado'); } }
       if (aj === 'senha') trocarSenha();
-      if (aj === 'codigo') mostrarCodigo((await pedir('codigo_novo')).codigo);
+      if (aj === 'codigo') { const n = await comSenha('Novo código', (senha) => pedir('codigo_novo', { senha })); if (n) mostrarCodigo(n.codigo); }
       if (dg) await comBotao(dg, async () => { r = await Digital.cadastrar(); ver(); avisar('Digital cadastrada'); });
       if (xd) { r = await pedir('digital_apagar', { id: Number(xd.dataset.xd) }); ver(); }
       if (xa) { r = await pedir('aparelho_sair', { id: xa.dataset.xa }); ver(); }
@@ -120,6 +125,14 @@ async function ligarPin(c, ver) {
   } catch (x) { falhou(x); }
   ver();
 }
+/** Pede a senha da conta, só fecha quando ela estiver certa e devolve a resposta. Desistir devolve null. */
+function comSenha(titulo, fazer) {
+  return new Promise((ok) => {
+    let r = null;
+    const f = folha(titulo, html`<form class="forma"><input type="email" autocomplete="username" value="${VJ.e.eu.email}" hidden>${senhaCampo('senha', 'Senha', 'current-password')}<button class="bt cheio" type="submit">Continuar</button></form>`, { classe: 'pequena', aoFechar: () => ok(r) });
+    ligarForma($('form', f.el), async (d) => { r = await fazer(d.senha); await f.fechar(); });
+  });
+}
 function trocarSenha() {
   const f = folha('Trocar senha', html`<form class="forma"><input type="email" autocomplete="username" value="${VJ.e.eu.email}" hidden>${senhaCampo('atual', 'Senha atual', 'current-password')}${senhaCampo('senha', 'Nova senha', 'new-password')}<button class="bt cheio" type="submit">Salvar</button></form>`, { classe: 'pequena' });
   ligarForma($('form', f.el), async (d) => { await pedir('senha_trocar', d); await f.fechar(); avisar('Senha trocada'); });
@@ -133,13 +146,13 @@ async function buscarEmSilencio() {
 }
 function marcarNovidade(v) {
   VJ.novidade = v || '';
-  $$('[data-ir=ajustes],[data-mais-menu]').forEach((a) => a.classList.toggle('aviso-novo', !!v));
+  marcarPontos();
   if (VJ.tela === 'ajustes' && !pilha.length) TELAS.ajustes($('#tela'));
 }
 async function abrirSistema() {
   let s;
   try { s = await pedir('sistema'); } catch (e) { return falhou(e); }
-  const f = folha('Atualização', html`<div class="forma" style="gap:20px"><div class="versao">${marca()}<span class="n livre">${s.versao}</span><small></small></div><div class="acao forma"></div><div class="lista"></div></div>`);
+  const f = folha('Atualização', html`<div class="forma" style="gap:20px"><div class="versao">${marca()}<span class="n livre">${s.versao}</span><small></small></div><div class="acao forma"></div></div>`);
   const cx = $('.versao', f.el), sub = $('small', cx), acao = $('.acao', f.el);
   const ver = () => {
     if (s.nova) {
@@ -151,25 +164,22 @@ async function abrirSistema() {
       sub.textContent = s.buscado_em ? `Última busca: ${quando(s.buscado_em).toLowerCase()}` : '';
       por(acao, html`<button type="button" class="bt cheio" data-buscar>${ic('magnifying-glass')}Buscar atualização</button>`);
     }
-    por($('.lista', f.el), s.copias.length ? html`<section class="bloco"><header><h2>Versões anteriores</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${s.copias.map((c) => html`<div class="item">${disco('clock', '#64748B', 'p')}<span class="meio"><b>${c.versao}</b><span class="sub">${quando(c.quando)}</span></span><button type="button" class="bt texto" data-volta="${c.arquivo}" data-v="${c.versao}">Restaurar</button></div>`)}</div></section>` : '');
   };
   ver();
   f.el.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-buscar]'), a = e.target.closest('[data-atualizar]'), v = e.target.closest('[data-volta]');
+    const b = e.target.closest('[data-buscar]'), a = e.target.closest('[data-atualizar]');
     if (b) {
       cx.classList.add('busca');
       await comBotao(b, async () => { const [r] = await Promise.all([pedir('sistema_buscar'), new Promise((ok) => setTimeout(ok, 1000))]); s = r; marcarNovidade(s.nova?.versao); ver(); if (!s.nova) sub.textContent = 'Você está na versão mais nova'; });
       cx.classList.remove('busca');
     }
     if (a) atualizarSistema(f, s, cx, acao, ver);
-    if (v && await perguntar(`Voltar para a ${v.dataset.v}?`, [{ nome: 'Restaurar', valor: 1, cl: 'cheio' }])) comBotao(v, async () => { await pedir('sistema_voltar', { copia: v.dataset.volta }); recarregar(); });
   });
 }
 function recarregar() { jaVolto(); location.replace('./?r=' + Date.now() + location.hash); }
 
 async function atualizarSistema(f, s, cx, acao, ver) {
   const passos = [['Baixar', 'sistema_baixar'], ['Guardar cópia', 'sistema_copiar'], ['Instalar', 'sistema_instalar'], ['Ajustar banco', 'sistema_concluir']];
-  $('.lista', f.el).replaceChildren();
   por(acao, html`<ol class="etapas">${passos.map(([n]) => html`<li>${n}</li>`)}</ol>`);
   cx.classList.add('busca');
   const li = $$('.etapas li', acao);

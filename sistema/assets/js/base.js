@@ -8,6 +8,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const raiz = document.documentElement;
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const largo = () => innerWidth >= 960;
+/** A administração fica uma pasta para dentro. */
+const BASE = VJ.e.base || '';
 
 /* ---------- html seguro: tudo que entra é escapado, menos outro html`` ---------- */
 class Trecho { constructor(s) { this.s = s; } toString() { return this.s; } }
@@ -15,7 +17,7 @@ const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 const juntar = (v) => v == null || v === false || v === true ? '' : v instanceof Trecho ? v.s : Array.isArray(v) ? v.map(juntar).join('') : escapar(v);
 const html = (p, ...v) => new Trecho(p.reduce((a, t, i) => a + t + (i < v.length ? (t.endsWith('aria-pressed="') ? String(!!v[i]) : juntar(v[i])) : ''), ''));
 const por = (el, t) => { el.innerHTML = juntar(t); return el; };
-const ic = (n, c = '') => html`<svg class="ic ${c}" aria-hidden="true"><use href="assets/img/icones.svg?v=${VJ.e.v}#${n}"/></svg>`;
+const ic = (n, c = '') => html`<svg class="ic ${c}" aria-hidden="true"><use href="${BASE}assets/img/icones.svg?v=${VJ.e.v}#${n}"/></svg>`;
 const marca = () => new Trecho('<svg class="marca" viewBox="190 140 644 574" aria-hidden="true"><path fill="var(--marca)" d="M200 234h76c25 0 44 10 56 32l101 209-52 98-9 2z"/><path fill="url(#gm)" d="M663 234.500h-71c-21 0-34 4.500-42 14.500L381 572l-8.500 3L413 659c49-57 94-122 145.500-222.500L511 465c-22 14-37 32-67 50 34-23 54-53 75-71l53-55c4-2 8-1 12 .5z"/><path fill="var(--marca)" d="M761 310v220c0 110-81 172.500-190 172.500-41 0-77-8.500-107-25l49-74.500c17 9 37 14 62 14 55 0 86.500-32 86.500-87V415z"/><g class="seta"><path fill="#00B377" d="M628 355 745 214l-40-22 117-39.500-9 121-31-30-141 155.500-51-8 23-41z"/><path fill="#00806A" d="m586 409 37 6-80 83z"/></g></svg>');
 
 /* ---------- dinheiro e datas ---------- */
@@ -33,6 +35,7 @@ const nomeMes = (m) => { const [a, b] = m.split('-'); return maiusc(MESES[b - 1]
 const dataLocal = (d) => { const [a, m, x] = d.split('-').map(Number); return new Date(a, m - 1, x); };
 const somaDia = (d, n) => { const x = dataLocal(d); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const curta = (d) => `${d.slice(8)}/${d.slice(5, 7)}` + (d.slice(0, 4) === hoje().slice(0, 4) ? '' : `/${d.slice(2, 4)}`);
+const quando = (s) => { const d = s.slice(0, 10), h = s.slice(11, 16); return `${d === hoje() ? 'Hoje' : d === somaDia(hoje(), -1) ? 'Ontem' : curta(d)}, ${h}`; };
 const nomeDia = (d) => d === hoje() ? 'Hoje' : d === somaDia(hoje(), -1) ? 'Ontem' : d === somaDia(hoje(), 1) ? 'Amanhã' : `${SEMANA[dataLocal(d).getDay()]}, ${Number(d.slice(8))}`;
 
 /* ---------- cadastros do perfil aberto ---------- */
@@ -66,6 +69,8 @@ async function pedir(rota, dados = {}) {
     if (j.tipo === 'pin') { const r = await destrancar(); if (r) receberInicio(r); return pedir(rota, dados); }
     if (j.tipo === 'entrar' && VJ.e.dentro) { try { sessionStorage.vjAviso = j.erro; } catch { /* segue */ } location.reload(); await new Promise(() => {}); }
     if (j.tipo === 'perfil') { location.reload(); await new Promise(() => {}); }
+    if (j.tipo === 'confirmar') { if (await confirmarCodigo()) return pedir(rota, dados); throw new Recusa('Não confirmado.', '', 'desistiu'); }
+    if (j.tipo === 'assinatura') setTimeout(abrirAssinatura, 350);
     throw new Recusa(j.erro || 'Algo deu errado.', j.campo, j.tipo);
   }
   delete j.ok;
@@ -103,7 +108,7 @@ function avisar(msg, { ruim = false, acao, aoTocar, tempo } = {}) {
   gsap.from(b, { y: 40, opacity: 0, duration: calmo ? 0 : .45, ease: 'back.out(1.6)' });
   balaoT = setTimeout(sair, tempo || (acao ? 6500 : 3200));
 }
-const falhou = (e) => { if (!(e instanceof Recusa)) console.error(e); avisar(e instanceof Recusa ? e.message : 'Algo deu errado. Tente de novo.', { ruim: true }); };
+const falhou = (e) => { if (e.tipo === 'desistiu') return; if (!(e instanceof Recusa)) console.error(e); avisar(e instanceof Recusa ? e.message : 'Algo deu errado. Tente de novo.', { ruim: true }); };
 
 /* ---------- folhas: sobem no celular, entram pela lateral no computador; o botão voltar fecha ---------- */
 const pilha = [];

@@ -5,22 +5,25 @@ ob_start();
 
 // Quem pode usar cada rota: 0 = qualquer um, 1 = quem entrou, 2 = dentro de um perfil, 3 = administrador
 const ROTAS = [
-    'entrar' => 0, 'recuperar' => 0, 'digital_pedir' => 0, 'digital_entrar' => 0, 'convite_ver' => 0, 'convite_criar_conta' => 0,
+    'entrar' => 0, 'recuperar' => 0, 'digital_pedir' => 0, 'digital_entrar' => 0, 'convite_ver' => 0, 'convite_criar_conta' => 0, 'acesso_ver' => 0, 'criar_conta' => 0,
     'sair' => 1, 'pin_abrir' => 1, 'pin_esqueci' => 1, 'trancar' => 1, 'inicio' => 1, 'pin_salvar' => 1, 'pin_remover' => 1, 'foto_salvar' => 1, 'foto_apagar' => 1, 'eu_salvar' => 1, 'senha_trocar' => 1, 'codigo_novo' => 1, 'seguranca' => 1, 'aparelho_sair' => 1,
     'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'perfil_trocar' => 1,
     'vinculo' => 1, 'vinculo_convidar' => 1, 'vinculo_cancelar' => 1, 'vinculo_desfazer' => 1, 'convite_aceitar' => 1,
+    'eu_apagar' => 1, 'suporte' => 1, 'suporte_ver' => 1, 'suporte_enviar' => 1, 'assinatura' => 1, 'assinatura_avisar' => 1,
     'resumo' => 2, 'lancamentos' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
     'orcamentos' => 2, 'orcamento_salvar' => 2, 'orcamento_apagar' => 2,
     'objetivo' => 2, 'objetivo_salvar' => 2, 'objetivo_mover' => 2, 'objetivo_mov_apagar' => 2, 'objetivo_parar' => 2, 'objetivo_arquivar' => 2, 'objetivo_apagar' => 2,
     'cartao_salvar' => 2, 'cartao_apagar' => 2, 'cartao_reativar' => 2, 'fatura' => 2, 'fatura_pagar' => 2, 'fatura_reabrir' => 2,
     'conta_salvar' => 2, 'conta_apagar' => 2, 'conta_reativar' => 2, 'categoria_salvar' => 2, 'categoria_apagar' => 2, 'categoria_reativar' => 2,
-    'backup_bilhete' => 3, 'sistema' => 3, 'sistema_buscar' => 3, 'sistema_baixar' => 3, 'sistema_copiar' => 3, 'sistema_instalar' => 3, 'sistema_concluir' => 3, 'sistema_voltar' => 3,
+    'sistema' => 3, 'sistema_buscar' => 3, 'sistema_baixar' => 3, 'sistema_copiar' => 3, 'sistema_instalar' => 3, 'sistema_concluir' => 3,
 ];
 // As únicas que respondem com o aplicativo trancado pelo PIN
 const TRANCADO_PODE = ['sair', 'pin_abrir', 'pin_esqueci', 'trancar'];
+// Com a assinatura vencida a pessoa continua vendo tudo, só não muda
+const SO_LEITURA = ['resumo', 'lancamentos', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura'];
 
 try {
-    foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'planos', 'atualizador'] as $m) require_once __DIR__ . "/app/$m.php";
+    require __DIR__ . '/app/tudo.php';
     $rota = (string)($_GET['r'] ?? '');
     $origem = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
     if (!isset(ROTAS[$rota]) || $_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_VJ'] ?? '') !== '1'
@@ -34,7 +37,10 @@ try {
         if (!in_array($rota, TRANCADO_PODE, true) && !passe_ok($u)) throw new Aviso('Informe o PIN.', tipo: 'pin');
         if ($nivel === 3 && !$u['admin']) throw new Aviso('Só quem instalou o sistema pode fazer isso.');
         $args[] = $u;
-        if ($nivel === 2) $args[] = perfil_exigir($u, $d['perfil'] ?? 0);
+        if ($nivel === 2) {
+            $args[] = perfil_exigir($u, $d['perfil'] ?? 0);
+            if (!in_array($rota, SO_LEITURA, true) && assinatura_de($u)['situacao'] === 'vencida') throw new Aviso('Sua assinatura venceu.', tipo: 'assinatura');
+        }
     }
     $r = $rota === 'inicio' ? inicio($u) : ('r_' . $rota)(...$args);
     ob_end_clean();

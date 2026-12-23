@@ -1,0 +1,49 @@
+/* Administração: o topo roxo avisa que aqui não é o aplicativo. */
+[data-perfil=painel]{--hero:#1C1440;--hero2:#33246E;--hero-linha:#B9A5FF}
+[data-modo=escuro][data-perfil=painel]{--hero:#241A52;--hero2:#3A2A7A}
+.porta,.porta .lado{background:#1C1440}
+.porta .lado p{font-weight:500;opacity:.8;margin-top:8px;position:relative}
+.codigo-campo{font:600 21px Outfit!important;letter-spacing:.12em}
+.entrada .rodape{justify-content:space-between}
+.reservas{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;background:var(--papel2);border-radius:18px;padding:16px 12px;font:600 17px/1.9 Outfit;letter-spacing:.05em;text-align:center;user-select:all}
+.barra.cinco{grid-template-columns:repeat(5,1fr)}
+.topo-painel{padding-bottom:20px}
+.topo-painel h1{font-size:25px;font-weight:600;letter-spacing:-.01em;padding:6px 4px}
+.topo-painel .trio{padding-top:10px}
+.acoes-topo{display:flex}
+.pessoa.m{width:42px;height:42px;font-size:17px}
+.bt.curto{min-height:44px;padding:0 15px;border-radius:12px;font-size:15px}
+.item.conferir .sub{flex-wrap:wrap;gap:0 10px}
+.dois-bt{display:flex;gap:8px;position:relative;z-index:1}
+.dois-bt .sim{background:var(--acao);color:var(--acao-tinta)}.dois-bt .nao{color:var(--despesa);box-shadow:inset 0 0 0 1.5px var(--traco)}
+.dois-bt .gira{color:transparent}
+.item>.pessoa{margin:0 6px}.item>.pessoa.m{margin:0}
+.item:has(>.pessoa:not(.m))::before{left:68px}
+.tudo-certo{width:44px;height:44px;color:var(--verde)}
+.colunas{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;height:176px;padding:16px 14px 12px}
+.colunas>div{display:grid;grid-template-rows:20px 1fr 22px;justify-items:center;align-items:end;min-width:0;height:100%}
+.colunas .n{font-size:13px;font-weight:600;align-self:start}
+.colunas i{width:min(34px,72%);border-radius:5px 5px 0 0;background:color-mix(in srgb,#6B4BD8 38%,var(--papel));align-self:end}
+.colunas .agora i{background:#6B4BD8}
+[data-modo=escuro] .colunas i{background:color-mix(in srgb,#9A80FF 42%,var(--papel))}[data-modo=escuro] .colunas .agora i{background:#9A80FF}
+.colunas small{font-size:13px;font-weight:500;color:var(--tinta2)}.colunas .agora small{color:var(--tinta);font-weight:700}
+.linha-busca{display:flex;gap:10px;align-items:center}
+.pagina.estreita{gap:18px}
+.ficha{display:grid;justify-items:center;text-align:center;gap:2px}
+.ficha h2{font-size:24px;margin-top:10px}
+.ficha .bt{font-weight:500;overflow-wrap:anywhere}
+.chips-ficha{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.sobre-chamado{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sobre-chamado .bt{margin-left:auto}
+.item.nova b{font-weight:700}
+.riscado .n{text-decoration:line-through;opacity:.6}
+.reg .meio b{white-space:normal}
+.reg .alvo{font-size:14px;overflow-wrap:anywhere}
+.reg .sub{flex-wrap:wrap;gap:0 10px;font-size:13px}
+.trilho .onde{font-weight:600;font-size:14px;color:var(--tinta2);padding:0 14px;margin:-14px 0 14px}
+@media(min-width:960px){
+  .trilho button.nav{display:flex;align-items:center;gap:13px;min-height:48px;padding:0 14px;border-radius:14px;font-weight:600;color:var(--tinta2);text-align:left}
+  .trilho button.nav:hover{color:var(--tinta);background:var(--papel2)}
+  .topo-painel .linha1{padding:0 24px}
+  .topo-painel .trio{grid-template-columns:repeat(3,auto);justify-content:start;gap:52px;text-align:left;padding:8px 28px 8px}
+  .topo-painel .trio .g{order:-1}
+}

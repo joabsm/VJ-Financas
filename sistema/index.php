@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ini_set('display_errors', '0');
-foreach (['nucleo', 'esquema', 'acesso', 'perfis', 'financas', 'cartoes', 'planos'] as $m) require_once __DIR__ . "/app/$m.php";
+require __DIR__ . '/app/tudo.php';
 if (!config()) { header('Location: instalar.php'); exit; }
 
 $dados = ['ok' => true, 'dentro' => false];
@@ -11,6 +11,7 @@ try {
     if ($u = sessao_usuario()) $dados = ['dentro' => true] + ($u['pin'] === '' ? inicio($u)
         // Com PIN, nenhum dado sai do servidor antes de ele ser digitado.
         : ['trancado' => true, 'hoje' => hoje(), 'perfis' => [], 'contas' => [], 'categorias' => [], 'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'pin' => true]]);
+    else $dados += ['aberto' => in_array(regras()['cadastro'], ['aberto', 'aprovacao'], true), 'contato' => regras()['contato']];
 } catch (Throwable $e) {
     if (!$e instanceof Aviso) registrar_falha($e);
     $dados['erro'] = $e instanceof Aviso ? $e->getMessage() : 'Algo deu errado. Tente de novo.';
@@ -56,7 +57,7 @@ $tema = $dados['eu']['tema'] ?? 'auto';
 </div>
 <noscript>Ative o JavaScript para usar o VJ Finanças.</noscript>
 <script type="application/json" id="inicio"><?= json_encode($dados + ['v' => $v], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/lancar', 'js/telas', 'js/cartoes', 'js/planos', 'js/ajustes', 'js/entrada'] as $s): ?>
+<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/lancar', 'js/telas', 'js/cartoes', 'js/planos', 'js/conversa', 'js/conta', 'js/ajustes', 'js/entrada'] as $s): ?>
 <script src="assets/<?= $s ?>.js?v=<?= $v ?>" defer></script>
 <?php endforeach ?>
 </body>

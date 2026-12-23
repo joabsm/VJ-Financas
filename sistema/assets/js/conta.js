@@ -1,0 +1,97 @@
+'use strict';
+/* Da conta de quem usa: suporte, assinatura e avisos no menu. */
+
+/** Bolinhas do menu: novidade do sistema, resposta do suporte e fila da administração. */
+function marcarPontos() {
+  const liga = (s, v) => $$(s).forEach((a) => a.classList.toggle('aviso-novo', !!v));
+  liga('[data-ir=ajustes]', VJ.novidade);
+  liga('[data-ir=suporte]', VJ.e.suporte);
+  liga('[data-adm]', VJ.e.fila);
+  liga('[data-mais-menu]', VJ.novidade || VJ.e.suporte || VJ.e.fila);
+}
+
+/* ---------- suporte ---------- */
+const COR_ASSUNTO = { Dúvida: ['question', '#2B59C3'], Problema: ['wrench', '#D6456B'], Assinatura: ['crown-simple', '#D9A21B'], Sugestão: ['lightbulb', '#00A96B'] };
+TELAS.suporte = async (el, _, mudou) => {
+  if (VJ.e.eu.admin) { location.hash = '#/'; return; }
+  const ver = (r) => {
+    VJ.e.contato = r.contato;
+    VJ.e.suporte = r.chamados.filter((c) => c.novo).length;
+    marcarPontos();
+    por(el, html`<div class="pagina estreita" style="padding-top:calc(18px + env(safe-area-inset-top))"><section class="bloco"><header><h2 style="font-size:26px">Suporte</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova conversa</button></header>
+      ${r.chamados.length ? html`<div class="papel">${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco(...(COR_ASSUNTO[c.assunto] || COR_ASSUNTO.Dúvida))}<span class="meio"><b>${c.assunto}</b><span class="sub"><span>${c.ultima}</span></span></span><span class="fim"><small>${quando(c.mexido_em).split(',')[0]}</small>${c.novo ? html`<span class="selo cheio">Nova</span>` : c.resolvido ? html`<span class="selo">${ic('check')}Resolvida</span>` : ''}</span></button>`)}</div>`
+    : html`<div class="papel vazio">${marca()}<button type="button" class="bt cheio" data-nova>${ic('chat-circle-dots')}Falar com o suporte</button></div>`}</section>
+      ${r.contato && html`<a class="bt texto" style="justify-self:center" href="https://wa.me/${r.contato}" target="_blank" rel="noopener">${ic('whatsapp-logo')}WhatsApp</a>`}</div>`);
+    $('.pagina', el).onclick = (e) => {
+      const c = e.target.closest('[data-c]');
+      if (e.target.closest('[data-nova]')) novaConversa();
+      if (c) abrirChamado(Number(c.dataset.c));
+    };
+  };
+  if (mudou) el.replaceChildren();
+  try { const r = await pedir('suporte'); if (VJ.tela === 'suporte') ver(r); } catch (e) { falhou(e); }
+};
+async function abrirChamado(id, r) {
+  try { r ||= await pedir('suporte_ver', { id }); } catch (e) { return falhou(e); }
+  abrirConversa({ titulo: r.assunto, r, meu: false, enviar: (texto) => pedir('suporte_enviar', { id: r.id, texto }), ler: () => pedir('suporte_ver', { id: r.id }), aoFechar: () => { if (VJ.tela === 'suporte') VJ.atualizar(); } });
+}
+function novaConversa(assunto = 'Dúvida') {
+  const f = folha('Nova conversa', html`<form class="forma"><div class="assuntos">${Object.entries(COR_ASSUNTO).map(([n, [i, c]]) => html`<button type="button" data-a="${n}" aria-pressed="${n === assunto}">${disco(i, c)}${n}</button>`)}</div>
+    <label class="campo"><span>Mensagem</span><textarea name="texto" rows="5" maxlength="2000" required></textarea></label><button class="bt cheio" type="submit">Enviar</button></form>`, { classe: 'pequena' });
+  $('.assuntos', f.el).addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { assunto = b.dataset.a; $$('[data-a]', f.el).forEach((x) => x.setAttribute('aria-pressed', x === b)); } });
+  ligarForma($('form', f.el), async (d) => { const r = await pedir('suporte_enviar', { ...d, assunto }); await f.fechar(); VJ.atualizar(); abrirChamado(r.id, r); });
+}
+
+/* ---------- assinatura ---------- */
+const NOME_SIT = { cortesia: ['Cortesia', 'paga'], ativa: ['Ativa', 'paga'], teste: ['Teste', 'aberta'], tolerancia: ['Vencida', 'fechada'], vencida: ['Vencida', 'atrasada'] };
+const seloAssinatura = (a) => { const [n, c] = NOME_SIT[a.situacao] || ['Livre', '']; return html`<span class="selo estado ${c}">${n}</span>`; };
+const diasAte = (d) => Math.round((dataLocal(d) - dataLocal(hoje())) / 86400000);
+/** Só aparece quando falta pouco ou já venceu. */
+function faixaAssinatura() {
+  const a = VJ.e.assinatura;
+  if (!a || a.por || a.situacao === 'cortesia') return '';
+  const n = diasAte(a.ate), fora = a.situacao === 'vencida' || a.situacao === 'tolerancia';
+  if (a.conferindo) return fora ? html`<button type="button" class="faixa-ass" data-assinatura>${ic('hourglass-medium')}<span>Pagamento em conferência</span></button>` : '';
+  if (!fora && n > (a.situacao === 'teste' ? 7 : 5)) return '';
+  const em = n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`;
+  return html`<button type="button" class="faixa-ass ${fora && 'fora'}" data-assinatura>${ic(fora ? 'warning-circle' : 'hourglass-medium')}<span>${a.situacao === 'vencida' ? 'Assinatura vencida: só leitura' : fora ? `Assinatura venceu em ${curta(a.ate)}` : a.situacao === 'teste' ? `O teste termina ${em}` : `A assinatura vence ${em}`}</span><b>${fora || a.situacao === 'teste' ? 'Assinar' : 'Renovar'}</b></button>`;
+}
+const PERIODO = { 1: 'por mês', 3: 'por trimestre', 6: 'por semestre', 12: 'por ano' };
+let assinando = false;
+async function abrirAssinatura() {
+  if (assinando) return;
+  assinando = true;
+  let r;
+  try { r = await pedir('assinatura'); } catch (e) { assinando = false; return falhou(e); }
+  const f = folha('Assinatura', '', { aoFechar: () => { assinando = false; } });
+  let esc = r.planos.find((p) => p.id === r.atual)?.id || r.planos[0]?.id;
+  const ver = () => {
+    const a = r.assinatura, p = r.planos.find((x) => x.id === esc), livre = !a || a.situacao === 'cortesia' || a.por;
+    if (VJ.e.assinatura !== undefined) VJ.e.assinatura = a;
+    let qr = '';
+    if (p?.pix && !livre) { const q = qrcode(0, 'M'); q.addData(p.pix); q.make(); qr = new Trecho(q.createSvgTag({ scalable: true, margin: 0 })); }
+    por($('.rolagem', f.el), html`<div class="forma" style="gap:20px">
+      ${a && html`<div class="estado-ass">${seloAssinatura(a)}<b>${a.ate ? html`${a.situacao === 'vencida' || a.situacao === 'tolerancia' ? 'Venceu em' : 'Vale até'} ${curta(a.ate)}` : 'Sem vencimento'}</b>${a.por && html`<small>Pela assinatura de ${a.por.split(' ')[0]}</small>`}</div>`}
+      ${r.conferir ? html`<div class="recado">${ic('hourglass-medium')}<span><b>Pagamento em conferência</b>${r.conferir.plano}, ${din(r.conferir.valor, 'livre')}</span></div>` : !livre && r.planos.length > 0 && html`
+      <div class="escolher-plano">${r.planos.map((x) => html`<button type="button" data-p="${x.id}" aria-pressed="${x.id === esc}"><span><b>${x.nome}</b><small>${PERIODO[x.meses]}</small></span>${din(x.valor, 'livre')}</button>`)}</div>
+      ${p.pix && html`<div class="pagar-pix"><div class="qr">${qr}</div><p>${din(p.valor, 'livre')}<small>${r.recebedor}</small></p>
+        <button type="button" class="bt leve largo" data-copia>${ic('pix-logo')}Copiar código Pix</button><button type="button" class="bt cheio largo" data-paguei>Já paguei</button></div>`}`}
+      ${r.pagos.length > 0 && html`<section class="bloco"><header><h2>Pagamentos</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${r.pagos.map((x) => html`<div class="item">${disco('receipt', '#00A96B', 'p')}<span class="meio"><b>${x.plano}</b><span class="sub">${curta(x.data)}</span></span><span class="fim">${din(x.valor, 'livre')}<small>até ${curta(x.ate)}</small></span></div>`)}</div></section>`}
+      <button type="button" class="bt texto" data-ajuda style="justify-self:center">${ic('chat-circle-dots')}Falar com o suporte</button></div>`);
+  };
+  ver();
+  f.el.addEventListener('click', async (e) => {
+    const p = e.target.closest('[data-p]'), g = e.target.closest('[data-paguei]');
+    if (p) { esc = Number(p.dataset.p); ver(); }
+    if (e.target.closest('[data-copia]')) copiar(r.planos.find((x) => x.id === esc).pix);
+    if (e.target.closest('[data-ajuda]')) { await f.fechar(); novaConversa('Assinatura'); }
+    if (g) comBotao(g, async () => { r = await pedir('assinatura_avisar', { plano_id: esc }); ver(); avisar('Aviso enviado'); VJ.atualizar?.(); });
+  });
+}
+
+/* ---------- apagar a própria conta ---------- */
+function apagarMinhaConta() {
+  const par = VJ.e.perfis.find((p) => p.tipo === 'conjunto' && p.membros.length > 1)?.membros.find((m) => m.id !== VJ.e.eu.id);
+  const f = folha('Apagar conta', html`<form class="forma"><p style="font-weight:500">Seus dados somem agora e não voltam.${par && ` O perfil Conjunto fica com ${par.nome.split(' ')[0]}.`}</p><input type="email" autocomplete="username" value="${VJ.e.eu.email}" hidden>${senhaCampo('senha', 'Senha', 'current-password')}<button class="bt cheio" style="background:var(--g-despesa);color:#fff" type="submit">Apagar para sempre</button></form>`, { classe: 'pequena' });
+  ligarForma($('form', f.el), async (d) => { await pedir('eu_apagar', d); try { localStorage.removeItem('vjEmail'); localStorage.removeItem('vjDigital'); } catch { /* segue */ } VJ.e.dentro = false; location.href = './'; });
+}

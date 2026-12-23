@@ -2,6 +2,7 @@
 /* Abertura animada, entrada, convite e recuperação de senha. */
 const url = new URL(location.href);
 const convite = url.searchParams.get('convite');
+const acesso = url.searchParams.get('acesso');
 
 /** V cai, o verde sobe, o J fecha a curva e a seta dispara. */
 function abertura(alvo, ritmo = 1) {
@@ -43,7 +44,14 @@ function telaEntrada(miolo, topo) {
 }
 const trocarPainel = (m) => { const p = $('.painel>div'); por(p, m); if (!calmo) gsap.from(p.children, { y: 16, opacity: 0, duration: .4, stagger: .05, ease: 'power3.out', clearProps: 'all' }); };
 
+const falarCom = () => VJ.e.contato && html`<a class="bt texto" href="https://wa.me/${VJ.e.contato}" target="_blank" rel="noopener">${ic('whatsapp-logo')}Suporte</a>`;
+
 async function depoisDeEntrar(r) {
+  if (r.espera) {
+    await mostrarCodigo(r.codigo);
+    history.replaceState(null, '', location.pathname);
+    return trocarPainel(html`<h1>Conta criada</h1><div class="forma"><p style="font-weight:500">Falta a liberação do acesso.</p><button type="button" class="bt cheio" data-ir-para="entrar">Entrar</button></div><div class="rodape">${falarCom()}</div>`);
+  }
   const { codigo, ...d } = r;
   history.replaceState(null, '', location.pathname);
   if (convite && !d.perfis.some((p) => p.membros.length > 1) && !codigo) { Object.assign(VJ.e, d, { dentro: true }); return aceitarConvite(); }
@@ -63,11 +71,13 @@ function miEntrar() {
   return html`<h1>Entrar</h1><form class="forma" data-f="entrar">${campo('email', 'E-mail', { tipo: 'email', valor: salvo, autocomplete: 'username', required: true, inputmode: 'email' })}${senhaCampo('senha', 'Senha', 'current-password')}
     <label class="marcar"><input type="checkbox" class="chave" name="lembrar" checked><span>Lembrar</span></label>
     <div class="entrar-linha"><button class="bt cheio" type="submit">Entrar</button><button type="button" class="digital" data-digital aria-label="Entrar com digital" hidden>${ic('fingerprint')}</button></div></form>
-    <div class="rodape"><button type="button" class="bt texto" data-ir-para="recuperar">Esqueci a senha</button></div>`;
+    <div class="rodape"><button type="button" class="bt texto" data-ir-para="recuperar">Esqueci a senha</button>${VJ.e.aberto && html`<button type="button" class="bt texto" data-ir-para="criar">Criar conta</button>`}</div>`;
 }
 const miRecuperar = () => html`<h1>Nova senha</h1><form class="forma" data-f="recuperar">${campo('email', 'E-mail', { tipo: 'email', autocomplete: 'username', required: true })}
   ${campo('codigo', 'Código de recuperação', { required: true, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'XXXX-XXXX-XXXX-XXXX' })}${senhaCampo('senha', 'Nova senha', 'new-password')}<button class="bt cheio" type="submit">Salvar e entrar</button></form>
-  <div class="rodape"><button type="button" class="bt texto" data-ir-para="entrar">Voltar</button></div>`;
+  <div class="rodape"><button type="button" class="bt texto" data-ir-para="entrar">Voltar</button>${falarCom()}</div>`;
+const miCriar = () => html`<h1>Criar conta</h1><form class="forma" data-f="criar">${campo('nome', 'Seu nome', { required: true, maxlength: 80, autocomplete: 'name' })}${campo('email', 'E-mail', { tipo: 'email', autocomplete: 'username', required: true })}${senhaCampo('senha', 'Senha', 'new-password')}
+  <input name="site" tabindex="-1" autocomplete="off" aria-hidden="true" class="so-leitor"><button class="bt cheio" type="submit">Criar conta</button></form><div class="rodape"><button type="button" class="bt texto" data-ir-para="entrar">Já tenho conta</button></div>`;
 const miConvite = (c) => html`<h1>${c.nome.split(' ')[0]} convidou você</h1><form class="forma" data-f="convite">${campo('nome', 'Seu nome', { required: true, maxlength: 80, autocomplete: 'name' })}${campo('email', 'E-mail', { tipo: 'email', autocomplete: 'username', required: true })}${senhaCampo('senha', 'Senha', 'new-password')}
   <button class="bt cheio" type="submit">Criar conta</button></form><div class="rodape"><button type="button" class="bt texto" data-ir-para="entrar">Já tenho conta</button></div>`;
 
@@ -82,7 +92,7 @@ function ligarEntrada() {
         try { d.lembrar ? localStorage.vjEmail = d.email : localStorage.removeItem('vjEmail'); } catch { /* segue */ }
         return depoisDeEntrar(r);
       }
-      return depoisDeEntrar(await pedir(f.dataset.f === 'recuperar' ? 'recuperar' : 'convite_criar_conta', { ...d, convite }));
+      return depoisDeEntrar(await pedir({ recuperar: 'recuperar', criar: 'criar_conta' }[f.dataset.f] || 'convite_criar_conta', { ...d, convite, acesso: acesso || '' }));
     });
     let usa = false;
     try { usa = localStorage.vjDigital === '1'; } catch { /* segue */ }
@@ -91,7 +101,7 @@ function ligarEntrada() {
   };
   p.addEventListener('click', (e) => {
     const v = e.target.closest('[data-ir-para]'), d = e.target.closest('[data-digital]');
-    if (v) { trocarPainel(v.dataset.irPara === 'recuperar' ? miRecuperar() : miEntrar()); ligar(); }
+    if (v) { trocarPainel({ recuperar: miRecuperar, criar: miCriar }[v.dataset.irPara]?.() || miEntrar()); ligar(); }
     if (d) comBotao(d, async () => depoisDeEntrar(await Digital.entrar()));
   });
   ligar();
@@ -124,7 +134,7 @@ function aoAbrir() {
 (async () => {
   document.body.classList.toggle('privado', VJ.oculto);
   corBarra();
-  if (url.search) history.replaceState(null, '', convite && !VJ.e.dentro ? location.pathname + '?convite=' + encodeURIComponent(convite) : location.pathname + location.hash);
+  if (url.search) history.replaceState(null, '', convite && !VJ.e.dentro ? location.pathname + '?convite=' + encodeURIComponent(convite) : acesso && !VJ.e.dentro ? location.pathname + '?acesso=' + encodeURIComponent(acesso) : location.pathname + location.hash);
   if (VJ.e.erro) { telaEntrada(html`<h1>Fora do ar</h1><p style="margin-bottom:20px;font-weight:500">${VJ.e.erro}</p><button type="button" class="bt cheio largo" id="denovo">Tentar de novo</button>`); $('#denovo').onclick = () => location.reload(); abertura(() => $('.lado')); return; }
   if (VJ.e.trancado) {
     const abriu = abertura(() => null, 1.45);
@@ -142,8 +152,10 @@ function aoAbrir() {
   else if (VJ.e.dentro) { abertura(() => null); aceitarConvite(); }
   else {
     let c;
+    let vale = false;
     if (convite) try { c = await pedir('convite_ver', { convite }); } catch (e) { setTimeout(() => falhou(e), 2600); }
-    telaEntrada(c ? miConvite(c) : miEntrar(), c && html`<div class="par" style="margin:0;--papel:#021346">${pessoa(c, 'g')}<span class="pessoa g vaga">${ic('plus')}</span></div><div class="nome"><b>VJ</b> Finanças</div>`);
+    else if (acesso) try { vale = (await pedir('acesso_ver', { acesso })).vale; } catch (e) { setTimeout(() => falhou(e), 2600); }
+    telaEntrada(c ? miConvite(c) : vale ? miCriar() : miEntrar(), c && html`<div class="par" style="margin:0;--papel:#021346">${pessoa(c, 'g')}<span class="pessoa g vaga">${ic('plus')}</span></div><div class="nome"><b>VJ</b> Finanças</div>`);
     ligarEntrada();
     abertura(() => $('.lado'));
     let recado;

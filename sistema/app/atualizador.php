@@ -66,7 +66,7 @@ function r_sistema(array $d, array $u): array
 {
     $v = versao_info();
     $n = json_decode((string)ajuste('novidade'), true) ?: null;
-    return ['versao' => $v['versao'], 'data' => $v['data'] ?? '', 'buscado_em' => ajuste('buscado_em'), 'copias' => at_copias(),
+    return ['versao' => $v['versao'], 'data' => $v['data'] ?? '', 'buscado_em' => ajuste('buscado_em'),
         'nova' => $n && version_compare($n['versao'], $v['versao'], '>') ? $n : null];
 }
 function r_sistema_buscar(array $d, array $u): array
@@ -169,7 +169,7 @@ function at_exportar(string $arq): void
 function at_tabelas_extras(): array
 {
     $fixas = ['sistema', 'usuarios', 'digitais', 'perfis', 'perfil_membros', 'contas', 'categorias', 'series', 'lancamentos'];
-    return array_values(array_diff(db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), $fixas, ['sessoes', 'desafios', 'tentativas', 'convites', 'desfazer']));
+    return array_values(array_diff(db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), $fixas, ['sessoes', 'desafios', 'tentativas', 'convites', 'desfazer', 'painel_sessoes', 'acessos']));
 }
 
 function at_por(string $de, string $para): void
