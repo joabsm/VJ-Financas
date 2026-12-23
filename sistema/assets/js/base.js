@@ -180,7 +180,7 @@ const lerForma = (f) => { const d = Object.fromEntries(new FormData(f)); $$('inp
 function erroNoCampo(f, nome, msg) {
   const i = f.elements[nome] || $(`[data-campo="${nome}"]`, f);
   if (!i) return false;
-  const c = i.closest('.campo') || i.closest('.valorzao');
+  const c = i.closest('.campo, .valorzao, .aceite');
   c.classList.add('ruim');
   const p = document.createElement('p');
   p.className = 'erro';
@@ -201,13 +201,13 @@ function ligarForma(f, enviar) {
     $$('.erro', f).forEach((x) => x.remove());
     $$('.ruim', f).forEach((x) => x.classList.remove('ruim'));
     const ruim = [...f.elements].find((i) => i.willValidate && !i.validity.valid && i.offsetParent && getComputedStyle(i).visibility !== 'hidden');
-    if (ruim) return void erroNoCampo(f, ruim.name, ruim.validity.valueMissing ? 'Preencha este campo.' : ruim.validity.tooShort ? 'Use pelo menos 8 caracteres.' : ruim.type === 'email' ? 'E-mail inválido.' : 'Valor inválido.');
+    if (ruim) return void erroNoCampo(f, ruim.name, ruim.type === 'checkbox' ? 'Aceite para continuar.' : ruim.validity.valueMissing ? 'Preencha este campo.' : ruim.validity.tooShort ? 'Use pelo menos 8 caracteres.' : ruim.type === 'email' ? 'E-mail inválido.' : 'Valor inválido.');
     const b = e.submitter || $('[type=submit]', f);
     f.dataset.indo = 1;
     b?.classList.add('gira');
     try { await enviar(lerForma(f), b); } catch (x) { if (!(x instanceof Recusa && x.campo && erroNoCampo(f, x.campo, x.message))) falhou(x); } finally { delete f.dataset.indo; b?.classList.remove('gira'); }
   });
-  f.addEventListener('input', (e) => { const c = e.target.closest('.campo.ruim'); if (c) { c.classList.remove('ruim'); $('.erro', c)?.remove(); } });
+  f.addEventListener('input', (e) => { const c = e.target.closest('.campo.ruim, .aceite.ruim'); if (c) { c.classList.remove('ruim'); $('.erro', c)?.remove(); } });
 }
 async function comBotao(b, f) { if (b.classList.contains('gira')) return; b.classList.add('gira'); try { return await f(); } catch (x) { falhou(x); } finally { b.classList.remove('gira'); } }
 

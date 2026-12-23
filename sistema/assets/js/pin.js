@@ -108,6 +108,8 @@ function abrirComSenha() {
     Vale só se ele sair nos próximos segundos, e por até 3 minutos fora. */
 const jaVolto = () => { VJ.voltaAte = Date.now() + 5000; };
 const naoSaiu = () => { VJ.voltaAte = 0; };
+// Ler os termos também não conta como fechar.
+document.addEventListener('click', (e) => { if (e.target.closest('a[href="termos.php"],a[href="privacidade.php"]')) jaVolto(); });
 let saiuEm = 0;
 const celular = matchMedia('(pointer: coarse)').matches;
 function trancar() {

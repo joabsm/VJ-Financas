@@ -5,7 +5,8 @@ declare(strict_types=1);
  * Um plano vale para a pessoa e para quem está vinculado a ela. Quem administra e quem está vinculado a ele não paga.
  * Vencida, a conta fica só para leitura: nada é apagado e nada fica escondido.
  */
-const REGRAS = ['cadastro' => 'convite', 'cobranca' => false, 'cobranca_desde' => '', 'teste' => 30, 'tolerancia' => 5, 'contato' => '', 'pix' => ['tipo' => '', 'chave' => '', 'nome' => '', 'cidade' => '']];
+const REGRAS = ['cadastro' => 'convite', 'cobranca' => false, 'cobranca_desde' => '', 'teste' => 30, 'tolerancia' => 5, 'contato' => '', 'pix' => ['tipo' => '', 'chave' => '', 'nome' => '', 'cidade' => ''],
+    'pix_modo' => 'mp', 'pix_validade' => 60, 'responsavel' => '', 'documento' => '', 'endereco' => '', 'email_contato' => ''];
 function regras(?array $novas = null): array
 {
     static $r = null;
@@ -57,7 +58,20 @@ function assinatura_resumo(array $u): ?array
 {
     if (!regras()['cobranca'] || $u['admin']) return null;
     $a = assinatura_de($u);
-    return $a['situacao'] === 'livre' ? null : $a + ['conferindo' => (bool)um("SELECT 1 FROM pagamentos WHERE usuario_id=? AND situacao='conferir' LIMIT 1", [$u['id']])];
+    if ($a['situacao'] === 'livre') return null;
+    // Um Pix gerado e ainda sem resposta: o aplicativo confere sozinho ao abrir.
+    $pix = um("SELECT id FROM cobrancas WHERE usuario_id=? AND situacao='aguardando' AND expira_em > ? ORDER BY id DESC LIMIT 1", [$u['id'], date('Y-m-d H:i:s', time() - 7200)]);
+    return $a + ['conferindo' => (bool)um("SELECT 1 FROM pagamentos WHERE usuario_id=? AND situacao='conferir' LIMIT 1", [$u['id']]), 'pix' => $pix];
+}
+/** O vencimento da assinatura entra na agenda de lembretes de quem paga. */
+function assinatura_lembrete(array $u): ?array
+{
+    if (!regras()['cobranca'] || $u['admin']) return null;
+    $a = assinatura_de($u);
+    if ($a['por'] !== null || $a['ate'] === null || !in_array($a['situacao'], ['teste', 'ativa', 'tolerancia'], true)) return null;
+    $teste = $a['situacao'] === 'teste' || !um('SELECT ate FROM assinaturas WHERE usuario_id=?', [$u['id']]);
+    $v = um('SELECT p.valor FROM assinaturas a JOIN planos p ON p.id=a.plano_id AND p.arquivado=0 WHERE a.usuario_id=?', [$u['id']]);
+    return ['id' => 'a', 'p' => 0, 'n' => $teste ? 'Teste do VJ Finanças' : 'Assinatura do VJ Finanças', 'v' => $teste ? 0 : (int)$v, 'd' => $a['ate'], 't' => $teste ? 'teste' : 'assinatura', 'c' => ''];
 }
 
 /* ---------- Pix copia e cola ---------- */
@@ -128,21 +142,33 @@ function assinatura_estender(int $usuario, int $plano, int $meses, string $data)
     return ['de' => $de, 'ate' => $ate];
 }
 
+/** Devolve o período: a assinatura volta a valer até onde valia antes deste pagamento. */
+function pagamento_desfazer(int $id): ?array
+{
+    $p = linha("SELECT * FROM pagamentos WHERE id=? AND situacao='pago' FOR UPDATE", [$id]);
+    if (!$p) return null;
+    $ate = um('SELECT ate FROM assinaturas WHERE usuario_id=? FOR UPDATE', [$p['usuario_id']]);
+    if ($ate !== null) alterar('assinaturas', ['ate' => $ate === $p['ate'] ? somar_dias($p['de'], -1) : somar_dias(somar_meses(somar_dias($ate, 1), -$p['meses']), -1), 'alterado_em' => agora()], 'usuario_id=?', [$p['usuario_id']]);
+    alterar('pagamentos', ['situacao' => 'estornado', 'resolvido_em' => agora()], 'id=?', [$p['id']]);
+    return $p;
+}
+
 function r_assinatura(array $d, array $u): array
 {
     $r = regras();
     $codigo = 'VJ' . $u['id'] . 'M' . date('ym');
     $confere = linha("SELECT plano, valor, data FROM pagamentos WHERE usuario_id=? AND situacao='conferir' ORDER BY id DESC LIMIT 1", [$u['id']]);
-    $a = assinatura_resumo($u);
-    return ['assinatura' => $a, 'contato' => $r['contato'], 'conferir' => $confere, 'atual' => (int)um('SELECT plano_id FROM assinaturas WHERE usuario_id=?', [$u['id']]),
+    $modo = pix_modo();
+    $aberta = $modo === 'mp' ? cobranca_aberta((int)$u['id']) : null;
+    return ['assinatura' => assinatura_resumo($u), 'modo' => $modo, 'pix' => $aberta ? cobranca_json($aberta) : null, 'contato' => $r['contato'], 'conferir' => $confere, 'atual' => (int)um('SELECT plano_id FROM assinaturas WHERE usuario_id=?', [$u['id']]),
         'recebedor' => $r['pix']['nome'], 'planos' => !$r['cobranca'] ? [] : array_map(fn($p) => ['id' => $p['id'], 'nome' => $p['nome'], 'valor' => $p['valor'], 'meses' => $p['meses'],
-            'pix' => $r['pix']['chave'] !== '' ? pix_codigo($r['pix'], (int)$p['valor'], $codigo) : ''], planos_lista()),
+            'pix' => $modo === 'chave' ? pix_codigo($r['pix'], (int)$p['valor'], $codigo) : ''], planos_lista()),
         'pagos' => linhas("SELECT plano, valor, data, ate FROM pagamentos WHERE usuario_id=? AND situacao='pago' ORDER BY id DESC LIMIT 12", [$u['id']])];
 }
 /** A pessoa avisa que pagou; quem administra confere no banco e confirma. */
 function r_assinatura_avisar(array $d, array $u): array
 {
-    if (!regras()['cobranca']) throw new Aviso('Não há cobrança ativa.');
+    if (!regras()['cobranca'] || pix_modo() !== 'chave') throw new Aviso('Não há cobrança ativa.');
     freio('avisar|' . $u['id'], 6, 1440);
     $p = plano_ler($d['plano_id'] ?? 0);
     freio_marcar('avisar|' . $u['id']);

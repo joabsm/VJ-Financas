@@ -12,13 +12,14 @@ TELAS.ajustes = (el) => {
       <div class="item">${disco('circle-half', '#64748B', 'p')}<span class="meio"><b>Tema</b></span>${seg('tema', [['auto', 'Auto'], ['claro', 'Claro'], ['escuro', 'Escuro']], eu.tema, 'mini')}</div></div>
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
       ${linhaAj('shield-check', 'Administração', 'painel', VJ.e.fila > 0 && html`<span class="selo cheio">${VJ.e.fila}</span>`, '#6B4BD8')}</div>`}
-    <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button></div>`);
+    <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button>
+    <div class="legais"><a href="termos.php">Termos de uso</a><a href="privacidade.php">Privacidade</a></div></div>`);
   ligarSeg($('.seg', el), (t) => { aplicarTema(t); eu.tema = t; pedir('eu_salvar', { tema: t }).catch(falhou); });
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
     const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: () => { location.href = 'painel/'; },
-      sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.desligar(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = './'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
+      sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.sair(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = './'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
 };

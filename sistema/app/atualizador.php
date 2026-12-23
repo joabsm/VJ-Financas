@@ -71,6 +71,8 @@ function r_sistema(array $d, array $u): array
 }
 function r_sistema_buscar(array $d, array $u): array
 {
+    // Cópia velha guarda dados de quem já saiu: some depois de 60 dias.
+    foreach (at_copias() as $c) if (strtotime($c['quando']) < time() - 60 * 86400) @unlink(COPIAS . '/' . $c['arquivo']);
     $ultima = ajuste('buscado_em');
     if (empty($d['automatico']) || !$ultima || strtotime($ultima) < time() - 12 * 3600) {
         // A API mostra a versão na hora, mas tem limite por hora; o endereço direto não tem limite, mas demora uns 5 minutos.

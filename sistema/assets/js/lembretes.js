@@ -4,7 +4,8 @@ const Lembretes = {
   pode: () => isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'showNotification' in ServiceWorkerRegistration.prototype,
   /** Ligado neste aparelho, para esta pessoa. */
   ligado: () => { try { return Notification.permission === 'granted' && localStorage.vjLembretes === String(VJ.e.eu.id); } catch { return false; } },
-  marcar(v) { try { v ? localStorage.vjLembretes = String(VJ.e.eu.id) : delete localStorage.vjLembretes; } catch { /* segue */ } },
+  /** '0' = desligou de propósito: não liga sozinho na próxima abertura. */
+  marcar(v) { try { localStorage.vjLembretes = v ? String(VJ.e.eu.id) : '0'; } catch { /* segue */ } },
   instalado: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   registro: () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Recusa('Feche e abra o aplicativo para ativar.')), 9000))]),
   async falar(m) { (await this.registro()).active?.postMessage(m); },
@@ -22,8 +23,11 @@ const Lembretes = {
       await reg.periodicSync?.unregister('lembretes');
       const s = await reg.pushManager?.getSubscription();
       if (s) { await s.unsubscribe(); await pedir('aviso_desligar'); }
+      delete localStorage.vjAviso;
     } catch { /* o que importa é a marca deste aparelho */ }
   },
+  /** Ao sair da conta: limpa tudo, e quem entrar depois escolhe de novo. */
+  async sair() { await this.desligar(); try { delete localStorage.vjLembretes; } catch { /* segue */ } },
   /** Busca o que vence nos próximos dias e deixa com o aparelho. */
   async guardar(r) {
     if (!this.pode() || !this.ligado()) return;
@@ -94,7 +98,7 @@ async function abrirLembretes() {
         ${on && html`<button type="button" class="item" data-teste>${disco('bell-ringing', '#64748B', 'p')}<span class="meio"><b>Testar</b></span>${ic('caret-right')}</button>`}</div>
       <label class="campo"><span>Avisar</span><select data-antes>${ANTES.map(([v, n]) => html`<option value="${v}" ${v === c.antes && new Trecho('selected')}>${n}</option>`)}</select></label>
       <div><label class="marcar"><span>Mostrar o valor</span><input type="checkbox" class="chave" data-op="valores" ${c.valores && new Trecho('checked')}></label><label class="marcar"><span>Receitas a receber</span><input type="checkbox" class="chave" data-op="receitas" ${c.receitas && new Trecho('checked')}></label></div>
-      ${prox.length > 0 && html`<section class="bloco"><header><h2>Próximos</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${prox.map((i) => html`<div class="item">${disco(i.t === 'fatura' ? 'credit-card' : i.t === 'receita' ? 'hand-coins' : 'calendar-blank', i.t === 'receita' ? '#00A96B' : i.t === 'fatura' ? '#1F3F8F' : '#E8743B', 'p')}<span class="meio"><b>${i.n}</b><span class="sub"><span class="fixo">${i.d <= somaDia(hoje(), 1) ? nomeDia(i.d) : curta(i.d)}</span>${i.c && html`<span>${i.c}</span>`}</span></span><span class="fim">${din(i.v)}</span></div>`)}</div></section>`}</div>`);
+      ${prox.length > 0 && html`<section class="bloco"><header><h2>Próximos</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${prox.map((i) => html`<div class="item">${disco(...({ fatura: ['credit-card', '#1F3F8F'], receita: ['hand-coins', '#00A96B'], assinatura: ['crown-simple', '#D9A21B'], teste: ['crown-simple', '#D9A21B'] }[i.t] || ['calendar-blank', '#E8743B']), 'p')}<span class="meio"><b>${i.n}</b><span class="sub"><span class="fixo">${i.d <= somaDia(hoje(), 1) ? nomeDia(i.d) : curta(i.d)}</span>${i.c && html`<span>${i.c}</span>`}</span></span><span class="fim">${i.v > 0 && din(i.v)}</span></div>`)}</div></section>`}</div>`);
   };
   ver();
   f.el.addEventListener('change', async (e) => {
@@ -109,7 +113,7 @@ async function abrirLembretes() {
     } catch (x) { falhou(x); ver(); }
   });
   f.el.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-teste]')) Lembretes.falar({ tipo: 'testar', itens: r.itens.filter((i) => i.d >= hoje()).slice(0, 1), config: r.config }).catch(falhou);
+    if (e.target.closest('[data-teste]')) Lembretes.falar({ tipo: 'testar', itens: r.itens.filter((i) => i.d >= hoje() && i.id !== 'a').slice(0, 1), config: r.config }).catch(falhou);
     if (e.target.closest('[data-instalar]') && VJ.instalar) { const p = VJ.instalar; VJ.instalar = null; await p.prompt(); ver(); }
   });
 }
@@ -123,6 +127,7 @@ async function abrirDoAviso({ id = '', p, pagar: quer }) {
   p = Number(p);
   try {
     if (p && p !== VJ.e.perfil && VJ.e.perfis.some((x) => x.id === p)) entrarPerfil(await pedir('perfil_trocar', { id: p }));
+    if (id === 'a') { if (VJ.e.assinatura) abrirAssinatura(); return; }
     if (id[0] === 'f') { location.hash = '#/cartoes/' + id.slice(1); return; }
     if (id[0] !== 'l') { location.hash = '#/'; return; }
     const n = Number(id.slice(1)), l = (await pedir('lancamento', { id: n })).lancamento;

@@ -172,6 +172,16 @@ function esquema_passos(): array
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, sessao_id VARCHAR(32) NOT NULL, ponta CHAR(64) NOT NULL, endereco VARCHAR(600) NOT NULL, p256dh VARCHAR(100) NOT NULL, auth VARCHAR(40) NOT NULL,
                 avisado_em DATE NULL, criado_em DATETIME NOT NULL, UNIQUE KEY ponta (ponta), KEY usuario (usuario_id), KEY sessao (sessao_id)) $fim",
         ],
+        // 1.7.0: Pix pelo Mercado Pago e termos de uso
+        8 => [
+            "CREATE TABLE IF NOT EXISTS cobrancas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NOT NULL, nome VARCHAR(80) NOT NULL, plano_id INT UNSIGNED NOT NULL, plano VARCHAR(40) NOT NULL, meses INT NOT NULL, valor BIGINT NOT NULL,
+                referencia VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, ordem VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, numero VARCHAR(24) NOT NULL DEFAULT '', codigo VARCHAR(1000) NOT NULL DEFAULT '',
+                situacao VARCHAR(12) NOT NULL, liquido BIGINT NULL, pagamento_id INT UNSIGNED NULL, expira_em DATETIME NOT NULL, criado_em DATETIME NOT NULL, conferido_em DATETIME NULL, pago_em DATETIME NULL, devolvido_em DATETIME NULL,
+                UNIQUE KEY referencia (referencia), KEY usuario (usuario_id, situacao), KEY situacao (situacao, expira_em), KEY pagamento (pagamento_id)) $fim",
+            esquema_coluna('usuarios', 'termos', "VARCHAR(10) NOT NULL DEFAULT ''"),
+            esquema_coluna('usuarios', 'termos_em', 'DATETIME NULL'),
+        ],
     ];
 }
 

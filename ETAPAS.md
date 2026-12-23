@@ -54,5 +54,10 @@
 - Comprovantes em cada lançamento: foto, imagem ou PDF, também pelo "Compartilhar" do celular
 - Lembretes de vencimento com notificação; a permissão é pedida na tela inicial
 
-## 8. Cobrança automática (1.7)
-Pix confirmado sozinho por um provedor de pagamento, e-mail de aviso e de nova senha, termos de uso e privacidade.
+## 8. Cobrança automática (1.7): pronta
+- Pix pelo Mercado Pago: um código para cada cobrança, confirmado sozinho, liberando a assinatura na hora
+- Painel com a página Pix: conectar a conta, cobranças, busca, gerar, enviar, conferir, cancelar e devolver
+- Renovação avisada por notificação, 3 dias antes, no dia e depois de vencer
+- Termos de uso e privacidade, com aceite ao criar a conta e para quem já usa
+- Apagar a própria conta por completo, com senha e código que chega por notificação
+- Fica para depois: e-mail (aviso e nova senha) e Pix Automático, que exige CNPJ

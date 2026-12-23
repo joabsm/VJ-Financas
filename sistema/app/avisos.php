@@ -31,6 +31,7 @@ function lembretes_itens(array $u, int $dias = 35): array
             if ($d >= $de && $d <= $ate) $r[] = ['id' => 'f' . $f['cartao_id'] . '/' . $f['fatura'], 'p' => $p['id'], 'n' => 'Fatura ' . $f['nome'], 'v' => (int)$f['v'], 'd' => $d, 't' => 'fatura', 'c' => $nome];
         }
     }
+    if (($a = assinatura_lembrete($u)) && $a['d'] >= $de && $a['d'] <= $ate) $r[] = $a;
     usort($r, fn($a, $b) => $a['d'] <=> $b['d']);
     return $r;
 }
@@ -69,11 +70,17 @@ function r_aviso_desligar(array $d, array $u): array
 function lembretes_de_hoje(array $itens, array $c): array
 {
     $ontem = date('Y-m-d', strtotime('-1 day'));
-    $ate = date('Y-m-d', strtotime("+{$c['antes']} days"));
-    return array_values(array_filter($itens, fn($i) => $i['d'] >= $ontem && $i['d'] <= $ate));
+    // A assinatura avisa 3 dias antes, seja qual for a antecedência das contas.
+    return array_values(array_filter($itens, fn($i) => $i['d'] >= $ontem && $i['d'] <= date('Y-m-d', strtotime('+' . ($i['id'] === 'a' ? 3 : $c['antes']) . ' days'))));
 }
-/** Chamado quando alguém abre o aplicativo. Cada aparelho recebe no máximo um por dia, entre 8h e 21h. */
+/** Chamado em segundo plano quando alguém abre o aplicativo: confere os Pix em aberto e manda os lembretes. */
 function r_avisos_enviar(array $d, array $u): array
+{
+    cobrancas_varrer();
+    return avisos_varrer();
+}
+/** Cada aparelho recebe no máximo um por dia, entre 8h e 21h. */
+function avisos_varrer(): array
 {
     $h = (int)date('G');
     if ($h < 8 || $h > 20 || !function_exists('curl_multi_init') || (string)ajuste('avisos_parado') > agora() || (string)ajuste('avisos_em') > date('Y-m-d H:i:s', time() - 900)) return [];
@@ -91,6 +98,23 @@ function r_avisos_enviar(array $d, array $u): array
     // A hospedagem pode bloquear a saída para estes serviços: se nenhum respondeu, tenta de novo só amanhã.
     if ($r && !array_filter($r)) ajuste('avisos_parado', date('Y-m-d H:i:s', time() + 86400));
     return ['enviados' => count(array_filter($r, fn($x) => $x >= 200 && $x < 300))];
+}
+
+/** Manda uma mensagem agora para todos os aparelhos da pessoa. Devolve as sessões que receberam. */
+function aviso_mandar(int $usuario, array $msg, int $vale): array
+{
+    if (!function_exists('curl_multi_init')) return [];
+    $fila = [];
+    foreach (linhas('SELECT a.* FROM avisos a JOIN sessoes s ON s.id=a.sessao_id AND s.expira_em > ? WHERE a.usuario_id=? ORDER BY a.id DESC LIMIT 12', [agora(), $usuario]) as $a) $fila[] = [$a, (string)json_encode(['msg' => $msg], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)];
+    if (!$fila) return [];
+    $r = aviso_entregar($fila, $vale, 'high');
+    $foi = [];
+    foreach ($fila as [$a]) {
+        $http = $r[$a['id']] ?? 0;
+        if ($http >= 200 && $http < 300) $foi[] = $a['sessao_id'];
+        if (in_array($http, [404, 410], true)) q('DELETE FROM avisos WHERE id=?', [$a['id']]);
+    }
+    return $foi;
 }
 
 /* ---------- Web Push: assinatura VAPID (RFC 8292) e conteúdo cifrado para o aparelho (RFC 8291) ---------- */
@@ -139,7 +163,7 @@ function aviso_assinar(string $endereco, string $site): string
     return 'vapid t=' . $t . '.' . b64u($lado($r) . $lado($s)) . ', k=' . $k['publica'];
 }
 /** Envia todos juntos. Devolve [id do aparelho => resposta HTTP, 0 se não conectou]. */
-function aviso_entregar(array $fila): array
+function aviso_entregar(array $fila, int $vale = 36000, string $pressa = 'normal'): array
 {
     if (!aviso_chaves()) return [];
     $m = curl_multi_init();
@@ -148,7 +172,7 @@ function aviso_entregar(array $fila): array
     foreach ($fila as [$a, $texto]) {
         $c = curl_init($a['endereco']);
         curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => aviso_cifrar($texto, b64u_ler($a['p256dh']), b64u_ler($a['auth'])), CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 9, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 36000', 'Urgency: normal', 'Authorization: ' . aviso_assinar($a['endereco'], $site)]]);
+            CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', "TTL: $vale", "Urgency: $pressa", 'Authorization: ' . aviso_assinar($a['endereco'], $site)]]);
         curl_multi_add_handle($m, $c);
         $cs[$a['id']] = $c;
     }

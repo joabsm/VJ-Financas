@@ -77,6 +77,10 @@ const diaMes = (d) => d.slice(8) + '/' + d.slice(5, 7);
 
 function frase(tipo, l, dia) {
   const i = l[0], n = l.length, rec = l.every((x) => x.t === 'receita');
+  if (i.id === 'a') {
+    const f = falta(dia, i.d), [q, foi] = i.t === 'teste' ? ['Seu teste termina', 'Seu teste terminou'] : ['Sua assinatura vence', 'Sua assinatura venceu'];
+    return f < 0 ? `${foi} ${f === -1 ? 'ontem' : 'em ' + diaMes(i.d)}` : `${q} ${f === 0 ? 'hoje' : f === 1 ? 'amanhã' : `em ${f} dias`}`;
+  }
   if (n > 1) return rec ? `${n} valores para receber${tipo === 'hoje' ? ' hoje' : ''}` : { hoje: `${n} contas vencem hoje`, antes: `${n} contas vencem em breve`, atraso: `${n} contas venceram` }[tipo];
   const f = falta(dia, i.d), q = tipo === 'hoje' ? 'hoje' : tipo === 'antes' ? (f === 1 ? 'amanhã' : `em ${f} dias`) : (f === -1 ? 'ontem' : `em ${diaMes(i.d)}`);
   return rec ? (tipo === 'atraso' ? `${i.n} era para ${q}` : `${i.n} para receber ${q}`) : `${i.n} ${tipo === 'atraso' ? 'venceu' : 'vence'} ${q}`;
@@ -84,12 +88,13 @@ function frase(tipo, l, dia) {
 /** Mostra uma notificação por grupo. Cada vencimento avisa uma vez em cada momento. */
 async function mostrar(itens, config, repetir = false) {
   const agora = new Date(), dia = diaDe(agora), vistos = (await ler('vistos')) || {}, noite = agora.getHours() < 7 || agora.getHours() >= 22;
-  const grupos = { atraso: [], hoje: [], antes: [] };
+  // A assinatura do VJ avisa separada das contas e sempre 3 dias antes.
+  const grupos = { atraso: [], hoje: [], antes: [], renovar: [] };
   for (const i of itens) {
-    const f = falta(dia, i.d), tipo = f === 0 ? 'hoje' : f > 0 && f <= config.antes ? 'antes' : f < 0 && f >= -2 ? 'atraso' : '';
+    const f = falta(dia, i.d), tipo = f === 0 ? 'hoje' : f > 0 && f <= (i.id === 'a' ? 3 : config.antes) ? 'antes' : f < 0 && f >= -2 ? 'atraso' : '';
     const chave = `${i.id}|${i.d}|${tipo}`;
     if (!tipo || (vistos[chave] && !repetir)) continue;
-    grupos[tipo].push(i);
+    grupos[i.id === 'a' ? 'renovar' : tipo].push(i);
     vistos[chave] = dia;
   }
   let n = 0;
@@ -97,17 +102,21 @@ async function mostrar(itens, config, repetir = false) {
   for (const [tipo, l] of Object.entries(grupos)) {
     if (!l.length) continue;
     n++;
-    const um = l.length === 1 ? l[0] : null, val = (i) => config.valores ? dinheiro(i.v) : '';
+    const um = l.length === 1 ? l[0] : null, val = (i) => config.valores && i.v ? dinheiro(i.v) : '';
     await self.registration.showNotification(frase(tipo, l, dia), {
       body: um ? [val(um), um.c].filter(Boolean).join(' - ') : l.slice(0, 5).map((i) => [i.n, val(i)].filter(Boolean).join(': ')).join('\n') + (l.length > 5 ? `\ne mais ${l.length - 5}` : ''),
       ...fig, lang: 'pt-BR', tag: `vj-${tipo}-${dia}`, silent: noite, data: um ? { id: um.id, p: um.p } : {},
-      actions: um && um.id[0] === 'l' ? [{ action: 'pagar', title: um.t === 'receita' ? 'Já recebi' : 'Já paguei' }, { action: 'abrir', title: 'Abrir' }] : [],
+      actions: um && um.id[0] === 'l' ? [{ action: 'pagar', title: um.t === 'receita' ? 'Já recebi' : 'Já paguei' }, { action: 'abrir', title: 'Abrir' }] : um?.id === 'a' ? [{ action: 'abrir', title: um.t === 'teste' ? 'Assinar' : 'Renovar' }] : [],
     });
   }
   const limite = diaDe(new Date(agora - 50 * 86400000));
   for (const k of Object.keys(vistos)) if (vistos[k] < limite) delete vistos[k];
   await guardar('vistos', vistos);
   return n;
+}
+/** Mensagem pronta: código para apagar a conta, Pix gerado. A mesma etiqueta não aparece duas vezes. */
+async function recado(m) {
+  await self.registration.showNotification(m.titulo, { body: m.texto, ...await figuras(), lang: 'pt-BR', tag: m.tag, renotify: true, requireInteraction: m.tag === 'vj-codigo', data: { id: m.id || '' } });
 }
 async function lembrar() {
   const a = await ler('agenda');
@@ -118,12 +127,14 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
   let d = null;
   try { d = e.data.json(); } catch { /* sem conteúdo: usa a agenda */ }
   if (!d) return lembrar();
+  if (d.msg) return recado(d.msg);
   // O navegador exige mostrar algo a cada aviso recebido: se já mostrou por aqui, repete no mesmo lugar.
   if (!await mostrar(d.itens, d.config)) await mostrar(d.itens, d.config, true);
 })()));
 self.addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.tipo === 'agenda') e.waitUntil(Promise.all([guardar('agenda', { itens: m.itens, config: m.config }), ler('figuras').then((f) => f || figuras(true))]));
+  if (m.tipo === 'recado') e.waitUntil(recado(m.msg));
   if (m.tipo === 'limpar') e.waitUntil(caches.delete(AGENDA));
   if (m.tipo === 'testar') {
     const i = m.itens[0] || { n: 'Aluguel', v: 120000, d: diaDe(new Date()), t: 'despesa', c: '' };

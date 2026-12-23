@@ -69,6 +69,7 @@ function inicio(array $u): array
     }
     return [
         'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'admin' => (bool)$u['admin'], 'pin' => $u['pin'] !== ''],
+        'aceitar' => !$u['admin'] && $u['termos'] !== TERMOS,
         'perfis' => $perfis, 'perfil' => (int)$u['perfil_id'], 'hoje' => hoje(), 'versao' => versao_info()['versao'],
         'assinatura' => assinatura_resumo($u), 'suporte' => (int)um('SELECT COUNT(*) FROM chamados WHERE usuario_id=? AND novo_pessoa=1', [$u['id']]), 'fila' => $u['admin'] ? fila_total() : 0,
     ] + (passe_novo() !== '' ? ['passe' => passe_novo()] : []) + cadastro((int)$u['perfil_id']);
@@ -134,6 +135,7 @@ function vincular(array $convite, int $usuario): int
 function r_convite_criar_conta(array $d): array
 {
     $c = convite_ler($d);
+    termos_exigir($d);
     [$id, $cod] = transacao(function () use ($d, $c) {
         $r = usuario_criar($d, false);
         alterar('usuarios', ['perfil_id' => vincular($c, $r[0])], 'id=?', [$r[0]]);
@@ -178,6 +180,8 @@ function usuario_apagar(int $id): void
         foreach (['perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas', 'avisos'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
         q("DELETE FROM pagamentos WHERE usuario_id=? AND situacao IN ('conferir', 'recusado')", [$id]);
         q("UPDATE pagamentos SET nome='Conta apagada' WHERE usuario_id=?", [$id]);
+        q("DELETE FROM cobrancas WHERE usuario_id=? AND situacao IN ('vencido', 'cancelado', 'recusado')", [$id]);
+        q("UPDATE cobrancas SET nome='Conta apagada', codigo='' WHERE usuario_id=?", [$id]);
         q('DELETE FROM usuarios WHERE id=?', [$id]);
     });
     // Os arquivos só saem depois que o banco confirmou.

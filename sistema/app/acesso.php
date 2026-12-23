@@ -142,7 +142,7 @@ function usuario_criar(array $d, bool $admin): array
     if ($admin && !senha_forte($senha, ['nome' => $nome, 'email' => $email])) throw new Aviso('Use 10 ou mais caracteres, com letras e números, sem o seu nome.', 'senha');
     if (um('SELECT id FROM usuarios WHERE email=?', [$email])) throw new Aviso('Este e-mail já tem conta.', 'email');
     $id = inserir('usuarios', ['nome' => $nome, 'email' => $email, 'senha' => password_hash($senha, PASSWORD_DEFAULT), 'admin' => (int)$admin,
-        'cor' => $admin ? '#00A96B' : '#3B6FE0', 'chave_digital' => sorteio(24), 'criado_em' => agora()]);
+        'cor' => $admin ? '#00A96B' : '#3B6FE0', 'chave_digital' => sorteio(24), 'criado_em' => agora()] + ($admin ? [] : ['termos' => TERMOS, 'termos_em' => agora()]));
     $perfil = perfil_criar('Pessoal', 'pessoal', $id, [$id]);
     alterar('usuarios', ['perfil_id' => $perfil], 'id=?', [$id]);
     return [$id, codigo_novo($id)];
@@ -236,6 +236,7 @@ function r_criar_conta(array $d): array
     if (!$a) freio('criar', 60, 60);
     // Campo que só robô preenche.
     if (($d['site'] ?? '') !== '') throw new Aviso('Não foi possível criar a conta.');
+    termos_exigir($d);
     $espera = !$a && $modo === 'aprovacao';
     [$id, $cod] = transacao(function () use ($d, $a, $espera) {
         if ($a && q('DELETE FROM acessos WHERE id=?', [$a['id']])->rowCount() !== 1) throw new Aviso('Este convite já foi usado.', tipo: 'convite');
@@ -250,10 +251,37 @@ function r_criar_conta(array $d): array
     sessao_criar($id, true);
     return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$id])) + ['codigo' => $cod];
 }
+/* ---------- apagar a própria conta: senha e código que chega por notificação ---------- */
+function apagar_marca(int $usuario, string $codigo): string { return hash_hmac('sha256', "$usuario|$codigo", cofre_chave('apagar')); }
+/** Manda o código para todos os aparelhos da pessoa: se não foi ela, ela fica sabendo. */
+function r_apagar_codigo(array $d, array $u): array
+{
+    if ($u['admin']) throw new Aviso('Quem administra não pode apagar a própria conta.');
+    senha_repetir($d, $u);
+    freio('apagar-codigo|' . $u['id'], 6, 60);
+    freio_marcar('apagar-codigo|' . $u['id']);
+    $c = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    q("DELETE FROM desafios WHERE usuario_id=? AND tipo='apagar'", [$u['id']]);
+    inserir('desafios', ['id' => sorteio(18), 'valor' => apagar_marca((int)$u['id'], $c), 'tipo' => 'apagar', 'usuario_id' => $u['id'], 'expira_em' => date('Y-m-d H:i:s', time() + 600)]);
+    $foi = aviso_mandar((int)$u['id'], ['titulo' => 'Código: ' . substr($c, 0, 3) . ' ' . substr($c, 3), 'texto' => 'Para apagar sua conta do VJ Finanças. Vale por 10 minutos. Se não foi você, troque a senha.', 'tag' => 'vj-codigo', 'id' => ''], 600);
+    // Se o serviço de avisos não alcançou este aparelho, ele mesmo mostra a notificação.
+    return ['chegou' => in_array(sessao_id(), $foi, true), 'outros' => count($foi) > 0, 'codigo' => !empty($d['mostra']) && !in_array(sessao_id(), $foi, true) ? $c : null];
+}
+/** Sem notificação no aparelho, vale o código de recuperação da conta. */
 function r_eu_apagar(array $d, array $u): array
 {
     if ($u['admin']) throw new Aviso('Quem administra não pode apagar a própria conta.');
     senha_repetir($d, $u);
+    freio('apagar|' . $u['id'], 6, 15);
+    $c = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', txt($d, 'codigo', 40)));
+    $certo = strlen($c) === 6
+        ? q("DELETE FROM desafios WHERE usuario_id=? AND tipo='apagar' AND valor=? AND expira_em > ?", [$u['id'], apagar_marca((int)$u['id'], $c), agora()])->rowCount() === 1
+        : $u['recuperacao'] !== '' && hash_equals($u['recuperacao'], hash('sha256', $c));
+    if (!$certo) {
+        freio_marcar('apagar|' . $u['id']);
+        throw new Aviso('Código incorreto.', 'codigo');
+    }
+    cobrancas_encerrar((int)$u['id']);
     usuario_apagar((int)$u['id']);
     cookie_gravar('', time() - 86400);
     return [];

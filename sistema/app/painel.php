@@ -217,6 +217,7 @@ function p_resumo(array $d, array $u): array
         'espera' => linhas("SELECT id, nome, email, cor, criado_em FROM usuarios WHERE situacao='espera' ORDER BY id LIMIT 8"),
         'conferir' => linhas("SELECT p.id, p.usuario_id, p.nome, u.cor, p.plano, p.valor, p.codigo, p.data FROM pagamentos p LEFT JOIN usuarios u ON u.id=p.usuario_id WHERE p.situacao='conferir' ORDER BY p.id LIMIT 8"),
         'chamados' => linhas('SELECT c.id, c.assunto, c.mexido_em, u.nome, u.cor FROM chamados c JOIN usuarios u ON u.id=c.usuario_id WHERE c.novo_painel=1 AND c.resolvido=0 ORDER BY c.mexido_em LIMIT 8'),
+        'mp_erro' => pix_modo() === 'mp' ? mp_problema() : null,
         'recusadas' => (int)um("SELECT COUNT(*) FROM painel_registro WHERE acao IN ('Entrada recusada', 'Ativação recusada') AND quando > ?", [date('Y-m-d H:i:s', time() - 7 * 86400)])];
 }
 
@@ -267,7 +268,8 @@ function p_usuario(array $d, array $u): array
     $a = linha('SELECT a.*, p.nome plano FROM assinaturas a LEFT JOIN planos p ON p.id=a.plano_id WHERE a.usuario_id=?', [$x['id']]);
     return ['usuario' => array_intersect_key($x, array_flip(['id', 'nome', 'email', 'cor', 'admin', 'situacao', 'criado_em', 'visto_em'])) + ['com' => $v ? $v['nome'] : null, 'aparelhos' => (int)um('SELECT COUNT(*) FROM sessoes WHERE usuario_id=? AND expira_em > ?', [$x['id'], agora()])],
         'cobranca' => regras()['cobranca'], 'assinatura' => assinatura_de($x), 'propria' => $a ? ['cortesia' => (bool)$a['cortesia'], 'ate' => $a['ate'], 'plano_id' => $a['plano_id'], 'plano' => $a['plano']] : null,
-        'planos' => planos_lista(), 'pagamentos' => linhas('SELECT id, plano, valor, forma, situacao, data, de, ate FROM pagamentos WHERE usuario_id=? ORDER BY id DESC LIMIT 24', [$x['id']]),
+        'planos' => planos_lista(), 'pix' => pix_modo(), 'aberta' => ($c = cobranca_aberta((int)$x['id'])) ? ['id' => $c['id'], 'valor' => $c['valor']] : null,
+        'pagamentos' => linhas('SELECT p.id, p.plano, p.valor, p.forma, p.situacao, p.data, p.de, p.ate, c.id cobranca FROM pagamentos p LEFT JOIN cobrancas c ON c.pagamento_id=p.id WHERE p.usuario_id=? ORDER BY p.id DESC LIMIT 24', [$x['id']]),
         'chamados' => linhas('SELECT id, assunto, resolvido, mexido_em FROM chamados WHERE usuario_id=? ORDER BY mexido_em DESC LIMIT 10', [$x['id']])];
 }
 function p_usuario_situacao(array $d, array $u): array
@@ -296,6 +298,7 @@ function p_usuario_codigo(array $d, array $u): array
 function p_usuario_apagar(array $d, array $u): array
 {
     $x = usuario_alvo($d);
+    cobrancas_encerrar((int)$x['id']);
     usuario_apagar((int)$x['id']);
     registrar('Apagou a conta de', $x['email'], (int)$u['id']);
     return [];
@@ -357,7 +360,7 @@ function p_suporte_resolver(array $d, array $u): array
 function p_assinaturas(array $d, array $u): array
 {
     $mes = substr(hoje(), 0, 7);
-    return ['fila' => painel_fila(), 'cobranca' => regras()['cobranca'], 'pix' => regras()['pix']['chave'] !== '', 'planos' => planos_lista(true),
+    return ['fila' => painel_fila(), 'cobranca' => regras()['cobranca'], 'pix' => pix_modo(), 'planos' => planos_lista(true),
         'ativas' => (int)um('SELECT COUNT(*) FROM assinaturas WHERE cortesia=0 AND ate>=?', [hoje()]), 'cortesias' => (int)um('SELECT COUNT(*) FROM assinaturas WHERE cortesia=1'),
         'mes' => (int)um("SELECT COALESCE(SUM(valor), 0) FROM pagamentos WHERE situacao='pago' AND data BETWEEN ? AND ?", ["$mes-01", "$mes-31"]),
         'conferir' => linhas("SELECT p.id, p.usuario_id, p.nome, u.cor, p.plano, p.valor, p.codigo, p.data FROM pagamentos p LEFT JOIN usuarios u ON u.id=p.usuario_id WHERE p.situacao='conferir' ORDER BY p.id"),
@@ -422,16 +425,10 @@ function p_pagamento_resolver(array $d, array $u): array
     registrar($ok ? 'Confirmou pagamento de' : 'Recusou pagamento de', $p['nome'] . ' R$ ' . number_format($p['valor'] / 100, 2, ',', '.'), (int)$u['id']);
     return ['fila' => painel_fila()];
 }
-/** Devolve o período: a assinatura volta a valer até onde valia antes deste pagamento. */
 function p_pagamento_estornar(array $d, array $u): array
 {
-    $p = transacao(function () use ($d) {
-        $p = pagamento_travar($d, 'pago');
-        $ate = um('SELECT ate FROM assinaturas WHERE usuario_id=? FOR UPDATE', [$p['usuario_id']]);
-        if ($ate !== null) alterar('assinaturas', ['ate' => $ate === $p['ate'] ? somar_dias($p['de'], -1) : somar_dias(somar_meses(somar_dias($ate, 1), -$p['meses']), -1), 'alterado_em' => agora()], 'usuario_id=?', [$p['usuario_id']]);
-        alterar('pagamentos', ['situacao' => 'estornado', 'resolvido_em' => agora()], 'id=?', [$p['id']]);
-        return $p;
-    });
+    if (um('SELECT 1 FROM cobrancas WHERE pagamento_id=?', [numero($d, 'pagamento')])) throw new Aviso('Este Pix veio pelo Mercado Pago. Use Devolver.');
+    $p = transacao(fn() => pagamento_desfazer((int)pagamento_travar($d, 'pago')['id']));
     registrar('Estornou pagamento de', $p['nome'] . ' R$ ' . number_format($p['valor'] / 100, 2, ',', '.'), (int)$u['id']);
     return [];
 }
@@ -450,6 +447,15 @@ function p_regras_salvar(array $d, array $u): array
         if ($c !== '' && !preg_match('/^(55)?[1-9]\d9?\d{8}$/', $c)) throw new Aviso('Número inválido. Use DDD e número.', 'contato');
         $n['contato'] = $c === '' ? '' : (strlen($c) <= 11 ? "55$c" : $c);
     }
+    // Quem responde pelo serviço: aparece nos termos e na privacidade.
+    if (isset($d['responsavel'])) {
+        $doc = (string)preg_replace('/\D/', '', txt($d, 'documento', 20));
+        if ($doc !== '' && !cpf_cnpj_ok($doc)) throw new Aviso('CPF ou CNPJ inválido.', 'documento');
+        $em = mb_strtolower(txt($d, 'email_contato', 160));
+        if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) throw new Aviso('E-mail inválido.', 'email_contato');
+        $n += ['responsavel' => txt($d, 'responsavel', 80), 'documento' => $doc, 'endereco' => txt($d, 'endereco', 160), 'email_contato' => $em];
+        if ($n['responsavel'] !== $r['responsavel'] || $doc !== $r['documento'] || $n['endereco'] !== $r['endereco'] || $em !== $r['email_contato']) registrar('Mudou: Responsável', $n['responsavel'], (int)$u['id']);
+    }
     regras($n);
     foreach (['cadastro' => 'Cadastro', 'teste' => 'Dias de teste', 'tolerancia' => 'Dias de tolerância', 'contato' => 'Contato'] as $k => $nome) if (isset($n[$k]) && $n[$k] !== $r[$k]) registrar("Mudou: $nome", ['convite' => 'Convidados', 'aprovacao' => 'Com liberação', 'aberto' => 'Todos'][$n[$k]] ?? (string)$n[$k], (int)$u['id']);
     return p_regras($d, $u);
@@ -457,7 +463,7 @@ function p_regras_salvar(array $d, array $u): array
 function p_cobranca(array $d, array $u): array
 {
     $liga = !empty($d['ligada']);
-    if ($liga && (!planos_lista() || regras()['pix']['chave'] === '')) throw new Aviso('Antes, crie um plano e informe a chave Pix.');
+    if ($liga && (!planos_lista() || pix_modo() === '')) throw new Aviso('Antes, crie um plano e configure o Pix.');
     regras(['cobranca' => $liga] + ($liga && !regras()['cobranca'] ? ['cobranca_desde' => hoje()] : []));
     registrar($liga ? 'Ligou a cobrança' : 'Desligou a cobrança', '', (int)$u['id']);
     return p_assinaturas($d, $u);
@@ -465,10 +471,10 @@ function p_cobranca(array $d, array $u): array
 function p_pix_salvar(array $d, array $u): array
 {
     $p = pix_ler($d);
-    if ($p['chave'] === '' && regras()['cobranca']) throw new Aviso('A cobrança está ligada. Desligue antes de tirar a chave.', 'pix_chave');
+    if ($p['chave'] === '' && regras()['cobranca'] && mp_token() === '') throw new Aviso('A cobrança está ligada. Desligue antes de tirar a chave.', 'pix_chave');
     regras(['pix' => $p]);
     registrar($p['chave'] === '' ? 'Tirou a chave Pix' : 'Trocou a chave Pix', $p['chave'], (int)$u['id']);
-    return p_regras($d, $u);
+    return p_pix($d, $u);
 }
 
 /* ---------- segurança ---------- */

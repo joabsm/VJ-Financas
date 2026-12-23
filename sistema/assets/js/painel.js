@@ -4,7 +4,8 @@ const passe = { ler: () => '', guardar() {} };
 const destrancar = async () => null;
 const jaVolto = () => {};
 const P = {};
-const ABAS = [['', 'Início', 'house'], ['usuarios', 'Usuários', 'users'], ['suporte', 'Suporte', 'chat-circle-dots'], ['assinaturas', 'Assinaturas', 'crown-simple'], ['sistema', 'Sistema', 'shield-check']];
+// O quarto item: só no menu do computador; no celular a página abre por dentro da aba indicada.
+const ABAS = [['', 'Início', 'house'], ['usuarios', 'Usuários', 'users'], ['suporte', 'Suporte', 'chat-circle-dots'], ['assinaturas', 'Assinaturas', 'crown-simple'], ['pix', 'Pix', 'pix-logo', 'assinaturas'], ['sistema', 'Sistema', 'shield-check']];
 const NOME_SIT = { livre: ['Livre', ''], cortesia: ['Cortesia', 'paga'], ativa: ['Ativa', 'paga'], teste: ['Teste', 'aberta'], tolerancia: ['Atrasada', 'fechada'], vencida: ['Vencida', 'atrasada'] };
 const SIT_USUARIO = { espera: ['Esperando', 'fechada'], bloqueado: ['Suspensa', 'atrasada'] };
 const selo = ([n, c]) => html`<span class="selo estado ${c}">${n}</span>`;
@@ -92,21 +93,23 @@ function montar() {
   const aba = ([r, n, i], cl) => html`<a class="${cl}" href="#/${r}" data-ir="${r}">${ic(i)}<span>${n}</span></a>`;
   por($('#app'), html`<div class="quadro"><nav class="trilho" aria-label="Menu"><a class="logo" href="#/">${marca()}<span><b>VJ</b> Finanças</span></a><span class="onde">Administração</span>${ABAS.map((a) => aba(a, 'nav'))}
       <a class="nav" href="../" style="margin-top:auto">${ic('arrow-u-up-left')}<span>Voltar ao app</span></a><button type="button" class="nav" data-sair>${ic('sign-out')}<span>Sair</span></button></nav>
-    <main class="miolo" id="tela"></main><nav class="barra cinco" aria-label="Menu">${ABAS.map((a) => aba(a))}</nav></div>`);
+    <main class="miolo" id="tela"></main><nav class="barra cinco" aria-label="Menu">${ABAS.filter((a) => !a[3]).map((a) => aba(a))}</nav></div>`);
   removeEventListener('hashchange', ir);
   addEventListener('hashchange', ir);
   corBarra();
   ir();
   vigiar();
+  // Em segundo plano: Pix que caíram enquanto ninguém olhava e lembretes que faltam enviar.
+  setTimeout(() => pedir('pix_varrer').then((r) => { if (r.mudou) VJ.atualizar(); }).catch(() => {}), 900);
 }
 function ir() {
   const k = location.hash.replace(/^#\/?/, '').split('/')[0], t = P[k] ? k : '';
   const mudou = VJ.tela !== t || !$('#tela').childElementCount;
   VJ.tela = t;
   $$('[data-ir]').forEach((a) => {
-    const aqui = a.dataset.ir === t;
+    const eu = ABAS.find((x) => x[0] === t), aqui = a.dataset.ir === t || (eu[3] === a.dataset.ir && !!a.closest('.barra'));
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-    $('use', a).setAttribute('href', `${BASE}assets/img/icones.svg?v=${VJ.e.v}#${ABAS.find((x) => x[0] === a.dataset.ir)[2]}${aqui ? '-cheio' : ''}`);
+    $('use', a).setAttribute('href', `${BASE}assets/img/icones.svg?v=${VJ.e.v}#${ABAS.find((x) => x[0] === a.dataset.ir)[2]}${aqui && a.dataset.ir !== 'pix' ? '-cheio' : ''}`);
   });
   if (mudou) { scrollTo(0, 0); $('#tela').replaceChildren(); }
   pontos();
@@ -135,10 +138,11 @@ const pessoaP = (x, cl = '') => pessoa({ id: 0, nome: x.nome, cor: x.cor || '#64
 
 /* ---------- início ---------- */
 P[''] = (el) => carregar(el, 'resumo', {}, (r) => {
-  const mes = r.meses.at(-1), fila = r.espera.length + r.conferir.length + r.chamados.length;
+  const mes = r.meses.at(-1), fila = r.espera.length + r.conferir.length + r.chamados.length + (r.mp_erro ? 1 : 0);
   por(el, html`${topoP('Administração', html`<div class="trio"><div><small>Usuários</small><span class="n">${r.usuarios}</span></div><div class="g"><small>Recebido em ${MESES[mes.mes.slice(5) - 1]}</small>${contador(mes.receita, 'livre')}</div><div><small>Na semana</small><span class="n">${r.usando}</span></div></div>`)}
     <div class="pagina duas"><div class="folga">
       <section class="bloco"><header><h2>Para resolver</h2></header>${fila ? html`<div class="papel">
+        ${r.mp_erro && html`<a class="item" href="#/pix">${disco('pix-logo', '#D6456B', 'p')}<span class="meio"><b>Problema no Pix</b><span class="sub"><span>${r.mp_erro.texto}</span></span></span>${ic('caret-right')}</a>`}
         ${r.espera.map((u) => html`<div class="item">${pessoaP(u)}<span class="meio"><b>${u.nome}</b><span class="sub"><span>Quer entrar</span></span></span><button type="button" class="abrir" data-u="${u.id}" aria-label="Abrir ${u.nome}"></button><button type="button" class="bt cheio curto" data-libera="${u.id}">Liberar</button></div>`)}
         ${r.conferir.map(linhaConferir)}
         ${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${pessoaP(c)}<span class="meio"><b>${c.nome}</b><span class="sub"><span>${c.assunto}, ${quando(c.mexido_em).toLowerCase()}</span></span></span><span class="bt leve curto">Responder</span></button>`)}</div>`
@@ -208,7 +212,7 @@ async function abrirUsuario(id) {
         <div class="chips-ficha">${selo(SIT_USUARIO[u.situacao] || (u.admin ? ['Administra', ''] : ['Ativa', 'paga']))}<span class="selo">Desde ${curta(u.criado_em.slice(0, 10))}</span><span class="selo">${u.visto_em ? 'Usou ' + quando(u.visto_em).split(',')[0].toLowerCase() : 'Nunca entrou'}</span>${u.com && html`<span class="selo">${ic('link')}${u.com}</span>`}</div></div>
       ${u.situacao === 'espera' && html`<button type="button" class="bt cheio" data-at="ativo">${ic('check')}Liberar acesso</button>`}
       ${!u.admin && html`<section class="bloco"><header><h2>Assinatura</h2><button type="button" class="bt texto" data-at="assinatura">Editar</button></header><div class="papel" style="${borda}"><div class="item">${disco('crown-simple', '#D9A21B', 'p')}<span class="meio"><b>${p?.cortesia ? 'Cortesia' : p?.plano || 'Sem plano'}</b><span class="sub">${a.por ? `Pela assinatura de ${a.por}` : p?.ate ? `Até ${curta(p.ate)}` : a.ate ? `Até ${curta(a.ate)}` : 'Sem vencimento'}</span></span>${r.cobranca && selo(NOME_SIT[a.situacao])}</div>
-        ${r.planos.length > 0 && linhaP('hand-coins', 'Registrar pagamento', 'pagamento', '', '#00A96B')}</div></section>`}
+        ${r.planos.length > 0 && html`${r.pix === 'mp' && linhaP('pix-logo', r.aberta ? 'Pix aberto' : 'Gerar Pix', 'pix', r.aberta && din(r.aberta.valor, 'livre'), '#12A594')}${linhaP('hand-coins', 'Registrar pagamento', 'pagamento', '', '#00A96B')}`}</div></section>`}
       ${r.pagamentos.length > 0 && html`<section class="bloco"><header><h2>Pagamentos</h2></header><div class="papel" style="${borda}">${r.pagamentos.map(linhaPago)}</div></section>`}
       ${r.chamados.length > 0 && html`<section class="bloco"><header><h2>Conversas</h2></header><div class="papel" style="${borda}">${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco('chat-circle-dots', '#2B59C3', 'p')}<span class="meio"><b>${c.assunto}</b><span class="sub">${quando(c.mexido_em)}</span></span>${c.resolvido ? html`<span class="selo">${ic('check')}</span>` : ''}${ic('caret-right')}</button>`)}</div></section>`}
       ${!u.admin && html`<section class="bloco"><header><h2>Conta</h2></header><div class="papel" style="${borda}">${linhaP('key', 'Código para nova senha', 'codigo', '', '#6B4BD8')}${u.aparelhos > 0 && linhaP('devices', 'Desconectar aparelhos', 'desconectar', html`<span class="n" style="color:var(--tinta2)">${u.aparelhos}</span>`, '#64748B')}
@@ -216,7 +220,8 @@ async function abrirUsuario(id) {
   };
   ver(r);
   f.el.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-at]'), c = e.target.closest('[data-c]'), x = e.target.closest('[data-estorno]'), u = r.usuario;
+    const b = e.target.closest('[data-at]'), c = e.target.closest('[data-c]'), x = e.target.closest('[data-estorno]'), k = e.target.closest('[data-cob]'), u = r.usuario, reler = async () => { if (!f.saindo) ver(await pedir('usuario', { id })); };
+    if (k) return abrirPix(Number(k.dataset.cob), reler, false);
     if (c) return abrirChamadoP(Number(c.dataset.c));
     try {
       if (x && await perguntar('Estornar este pagamento?', [{ nome: 'Estornar', valor: 1, cl: 'leve perigo' }])) { await pedir('pagamento_estornar', { pagamento: Number(x.dataset.estorno) }); ver(await pedir('usuario', { id })); avisar('Pagamento estornado'); }
@@ -228,12 +233,13 @@ async function abrirUsuario(id) {
         case 'codigo': if (await perguntar('Gerar código para nova senha?', [{ nome: 'Gerar', valor: 1, cl: 'cheio' }], 'O código de recuperação anterior deixa de valer.')) { const { codigo } = await pedir('usuario_codigo', { id }); mostrarParaEnviar('Código para nova senha', codigo, `Seu código para criar uma nova senha no VJ Finanças: ${codigo}\nAbra o app e toque em "Esqueci a senha".`); } break;
         case 'apagar': if (await perguntar(`Apagar a conta de ${u.nome.split(' ')[0]}?`, [{ nome: 'Apagar para sempre', valor: 1, cl: 'leve perigo' }], u.com ? `Os dados pessoais somem e não voltam. O perfil Conjunto fica com ${u.com.split(' ')[0]}.` : 'Os dados somem e não voltam.')) { await pedir('usuario_apagar', { id }); await f.fechar(); avisar('Conta apagada'); } break;
         case 'pagamento': registrarPagamento(r, ver); break;
+        case 'pix': r.aberta ? abrirPix(r.aberta.id, reler, false) : gerarPix(r, reler); break;
         case 'assinatura': editarAssinatura(r, ver); break;
       }
     } catch (y) { falhou(y); }
   });
 }
-const linhaPago = (p) => html`<div class="item">${disco(p.situacao === 'estornado' || p.situacao === 'recusado' ? 'arrow-counter-clockwise' : 'receipt', p.situacao === 'pago' ? '#00A96B' : p.situacao === 'conferir' ? '#D9A21B' : '#64748B', 'p')}<span class="meio"><b>${p.plano}</b><span class="sub"><span>${curta(p.data)}, ${FORMAS[p.forma]}</span></span></span><span class="fim">${din(p.valor, 'livre')}<small>${{ pago: p.ate && `até ${curta(p.ate)}`, estornado: 'Estornado', recusado: 'Recusado', conferir: 'Conferir' }[p.situacao]}</small></span>${p.situacao === 'pago' && html`<button type="button" class="redondo" data-estorno="${p.id}" aria-label="Estornar">${ic('arrow-counter-clockwise')}</button>`}</div>`;
+const linhaPago = (p) => html`<div class="item">${disco(p.situacao === 'estornado' || p.situacao === 'recusado' ? 'arrow-counter-clockwise' : 'receipt', p.situacao === 'pago' ? '#00A96B' : p.situacao === 'conferir' ? '#D9A21B' : '#64748B', 'p')}<span class="meio"><b>${p.plano}</b><span class="sub"><span>${curta(p.data)}, ${FORMAS[p.forma]}</span></span></span><span class="fim">${din(p.valor, 'livre')}<small>${{ pago: p.ate && `até ${curta(p.ate)}`, estornado: 'Estornado', recusado: 'Recusado', conferir: 'Conferir' }[p.situacao]}</small></span>${p.cobranca ? html`<button type="button" class="redondo" data-cob="${p.cobranca}" aria-label="Abrir Pix">${ic('caret-right')}</button>` : p.situacao === 'pago' && html`<button type="button" class="redondo" data-estorno="${p.id}" aria-label="Estornar">${ic('arrow-counter-clockwise')}</button>`}</div>`;
 function mostrarParaEnviar(titulo, codigo, texto) {
   const f = folha(titulo, html`<div class="forma"><div class="codigo">${codigo}</div><button type="button" class="bt cheio" data-e>${ic('share-network')}Enviar</button><button type="button" class="bt leve" data-c>${ic('copy')}Copiar</button></div>`, { classe: 'pequena' });
   $('[data-c]', f.el).onclick = () => copiar(codigo);
@@ -300,7 +306,7 @@ async function abrirChamadoP(id) {
 P.assinaturas = (el) => carregar(el, 'assinaturas', {}, (r) => {
   const ativos = r.planos.filter((p) => !p.arquivado), arq = r.planos.filter((p) => p.arquivado);
   por(el, html`${topoP('Assinaturas', html`<div class="trio"><div><small>Pagantes</small><span class="n">${r.ativas}</span></div><div class="g"><small>Recebido no mês</small>${contador(r.mes, 'livre')}</div><div><small>Cortesias</small><span class="n">${r.cortesias}</span></div></div>`)}
-    <div class="pagina duas"><div class="folga"><div class="papel"><label class="item" style="cursor:pointer">${disco('crown-simple', '#D9A21B', 'p')}<span class="meio"><b>Cobrar assinatura</b></span><input type="checkbox" class="chave" data-cobrar ${r.cobranca && new Trecho('checked')}></label>${linhaP('pix-logo', 'Chave Pix', 'pix', r.pix ? '' : html`<span class="selo atraso">Falta</span>`, '#12A594')}</div>
+    <div class="pagina duas"><div class="folga"><div class="papel"><label class="item" style="cursor:pointer">${disco('crown-simple', '#D9A21B', 'p')}<span class="meio"><b>Cobrar assinatura</b></span><input type="checkbox" class="chave" data-cobrar ${r.cobranca && new Trecho('checked')}></label>${linhaP('pix-logo', 'Pix', 'pix', r.pix ? html`<span style="color:var(--tinta2)">${r.pix === 'mp' ? 'Automático' : 'Chave'}</span>` : html`<span class="selo atraso">Falta</span>`, '#12A594')}</div>
       ${r.conferir.length > 0 && html`<section class="bloco"><header><h2>Conferir no banco</h2></header><div class="papel">${r.conferir.map(linhaConferir)}</div></section>`}
       <section class="bloco"><header><h2>Planos</h2><button type="button" class="bt texto" data-plano="0">${ic('plus')}Novo</button></header>${ativos.length ? html`<div class="papel">${ativos.map((p) => html`<button type="button" class="item" data-plano="${p.id}">${disco('crown-simple', '#6B4BD8', 'p')}<span class="meio"><b>${p.nome}</b><span class="sub">${PERIODO[p.meses]}</span></span><span class="fim">${din(p.valor, 'livre')}</span></button>`)}</div>` : html`<div class="papel vazio"><button type="button" class="bt cheio" data-plano="0">${ic('plus')}Criar plano</button></div>`}
         ${arq.length > 0 && html`<div class="papel" style="margin-top:12px;opacity:.75">${arq.map((p) => html`<div class="item">${disco('archive', '#64748B', 'p')}<span class="meio"><b>${p.nome}</b></span><button type="button" class="bt texto" data-reativar="${p.id}">Reativar</button></div>`)}</div>`}</section></div>
@@ -316,7 +322,7 @@ P.assinaturas = (el) => carregar(el, 'assinaturas', {}, (r) => {
     const p = e.target.closest('[data-plano]'), v = e.target.closest('[data-reativar]'), u = e.target.closest('[data-u]');
     if (p) editarPlano(r.planos.find((x) => x.id === Number(p.dataset.plano)));
     if (v) comBotao(v, async () => { await pedir('plano_arquivar', { id: Number(v.dataset.reativar), arquivado: false }); VJ.atualizar(); });
-    if (e.target.closest('[data-at=pix]')) editarPix();
+    if (e.target.closest('[data-at=pix]')) location.hash = '#/pix';
     if (u && !e.target.closest('[data-pix]')) abrirUsuario(Number(u.dataset.u));
     resolverPix(e);
   };
@@ -331,12 +337,107 @@ function editarPlano(p) {
   ligarForma(forma, async (d) => { await pedir('plano_salvar', { ...d, id: p?.id || 0, valor: lerDin(d.valor), meses }); await f.fechar(); avisar('Plano salvo'); VJ.atualizar(); });
   $('[data-arq]', f.el)?.addEventListener('click', (e) => comBotao(e.currentTarget, async () => { await pedir('plano_arquivar', { id: p.id, arquivado: true }); await f.fechar(); VJ.atualizar(); }));
 }
-async function editarPix() {
+async function editarPix(depois) {
   let r;
   try { r = (await pedir('regras')).regras.pix; } catch (e) { return falhou(e); }
   const f = folha('Chave Pix', html`<form class="forma"><label class="campo"><span>Tipo</span><select name="pix_tipo">${[['celular', 'Celular'], ['email', 'E-mail'], ['documento', 'CPF ou CNPJ'], ['aleatoria', 'Aleatória']].map(([k, n]) => html`<option value="${k}" ${k === (r.tipo || 'aleatoria') && new Trecho('selected')}>${n}</option>`)}</select></label>
     ${campo('pix_chave', 'Chave', { valor: r.chave, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: 77 })}${campo('pix_nome', 'Nome de quem recebe', { valor: r.nome, maxlength: 25, autocomplete: 'off' })}${campo('pix_cidade', 'Cidade', { valor: r.cidade, maxlength: 15, autocomplete: 'off' })}<button class="bt cheio" type="submit">Salvar</button></form>`, { classe: 'pequena' });
-  ligarForma($('form', f.el), async (d) => { await pedir('pix_salvar', d); await f.fechar(); avisar('Chave salva'); VJ.atualizar(); });
+  ligarForma($('form', f.el), async (d) => { await pedir('pix_salvar', d); await f.fechar(); avisar('Chave salva'); depois?.(); VJ.atualizar(); });
+}
+
+/* ---------- Pix ---------- */
+const SIT_PIX = { aguardando: ['Aguardando', 'aberta'], pago: ['Pago', 'paga'], vencido: ['Vencido', ''], cancelado: ['Cancelado', ''], recusado: ['Recusado', 'atrasada'], devolvido: ['Devolvido', 'fechada'] };
+const VALIDADES = { 30: '30 minutos', 60: '1 hora', 360: '6 horas', 1440: '24 horas' };
+const xFiltro = { filtro: 'todos', q: '', ate: 30 };
+P.pix = (el, mudou) => {
+  if (mudou) {
+    por(el, html`<div class="topo-pix"></div><div class="pagina duas pag-pix"><div class="aviso-pix"></div><div class="folga conf-pix"></div><div class="folga"><section class="bloco"><header><h2>Cobranças</h2><button type="button" class="bt texto" data-at="varrer">${ic('arrows-clockwise')}Conferir</button></header>
+      <div class="linha-busca"><label class="busca">${ic('magnifying-glass')}<input type="search" placeholder="Buscar" aria-label="Buscar cobrança" value="${xFiltro.q}"></label></div><div class="filtros"></div><div class="lista-pix"></div></section></div></div>`);
+    let t;
+    $('.busca input', el).addEventListener('input', (e) => { xFiltro.q = e.target.value; xFiltro.ate = 30; clearTimeout(t); t = setTimeout(() => P.pix(el, false), 260); });
+  }
+  return carregar(el, 'pix', xFiltro, (r) => verPix(el, r));
+};
+function verPix(el, r) {
+  if (!$('.lista-pix', el)) return;
+  const c = r.contagem;
+  por($('.topo-pix', el), topoP('Pix', html`<div class="trio"><div><small>Hoje</small>${din(r.hoje, 'livre')}</div><div class="g"><small>Recebido no mês</small>${din(r.mes, 'livre')}</div><div><small>Aguardando</small>${din(r.espera, 'livre')}</div></div>`));
+  por($('.aviso-pix', el), r.erro && html`<div class="recado mau">${ic('warning-circle')}<span><b>${r.erro.texto}</b><small>${quando(r.erro.quando)}</small></span></div>`);
+  $('.pag-pix', el).classList.toggle('ligada', !!r.conta);
+  por($('.conf-pix', el), html`<section class="bloco"><header><h2>Mercado Pago</h2>${r.conta && html`<span class="selo estado ${!r.conta.abre || r.erro ? 'atrasada' : r.conta.teste ? 'fechada' : 'paga'}">${!r.conta.abre ? 'Conectar de novo' : r.erro ? 'Com problema' : r.conta.teste ? 'Teste' : 'Conectado'}</span>`}</header>
+      ${r.conta ? html`<div class="papel"><div class="item">${disco('pix-logo', '#12A594', 'p')}<span class="meio"><b>${r.conta.nome}</b><span class="sub"><span>Conta ${r.conta.numero}</span></span></span></div>${linhaP('plugs-connected', 'Testar conexão', 'testar', '', '#00A96B')}${linhaP('key', 'Trocar chave de acesso', 'conectar', '', '#6B4BD8')}${linhaP('link-break', 'Desconectar', 'desconectar', '', '#C8323E')}</div>`
+    : html`<div class="papel vazio">${disco('pix-logo', '#12A594')}<button type="button" class="bt cheio" data-at="conectar">Conectar</button></div>`}</section>
+    <section class="bloco"><header><h2>Recebimento</h2></header><div class="papel pad forma">${r.conta && r.chave && seg('modo', [['mp', 'Automático'], ['chave', 'Chave Pix']], r.modo)}
+      ${r.conta && html`<label class="campo"><span>Validade do Pix</span><select data-validade>${Object.entries(VALIDADES).map(([k, n]) => html`<option value="${k}" ${Number(k) === r.validade && new Trecho('selected')}>${n}</option>`)}</select></label>`}
+      <button type="button" class="bt leve" data-at="chave">${ic('key')}${r.chave ? 'Trocar chave Pix' : 'Usar chave Pix'}</button></div></section>`);
+  if ($('.conf-pix .seg', el)) ligarSeg($('.conf-pix .seg', el), (v) => opcoesPix(el, { modo: v }));
+  $('[data-validade]', el)?.addEventListener('change', (e) => opcoesPix(el, { validade: Number(e.target.value) }));
+  por($('.filtros', el), [['todos', 'Todas'], ['aguardando', 'Aguardando'], ['pago', 'Pagas'], ['fora', 'Não pagas'], ['devolvido', 'Devolvidas']].filter(([k]) => k === 'todos' || c[k] || xFiltro.filtro === k).map(([k, n]) => html`<button type="button" class="chip" data-f="${k}" aria-pressed="${xFiltro.filtro === k}">${n} <span class="n">${c[k]}</span></button>`));
+  por($('.lista-pix', el), r.lista.length ? html`<div class="papel">${r.lista.map((p) => html`<button type="button" class="item" data-cob="${p.id}">${pessoaP(p)}<span class="meio"><b>${p.nome}</b><span class="sub"><span>${p.plano}, ${quando(p.quando).toLowerCase()}</span></span></span><span class="fim ${p.situacao === 'devolvido' && 'riscado'}">${din(p.valor, 'livre')}${selo(SIT_PIX[p.situacao])}</span></button>`)}</div>
+    ${r.total > r.lista.length && html`<button type="button" class="bt leve largo" data-mais-x style="margin-top:14px">Mostrar mais</button>`}` : html`<div class="papel vazio">Nenhuma cobrança</div>`);
+  el.onclick = async (e) => {
+    const b = e.target.closest('[data-at]'), f = e.target.closest('[data-f]'), k = e.target.closest('[data-cob]');
+    if (f) { xFiltro.filtro = f.dataset.f; xFiltro.ate = 30; P.pix(el, false); }
+    if (k) abrirPix(Number(k.dataset.cob), () => P.pix(el, false));
+    if (e.target.closest('[data-mais-x]')) { xFiltro.ate += 60; P.pix(el, false); }
+    switch (b?.dataset.at) {
+      case 'varrer': comBotao(b, async () => { const n = (await pedir('pix_varrer')).mudou; await P.pix(el, false); avisar(n ? `${n} ${n > 1 ? 'cobranças mudaram' : 'cobrança mudou'}` : 'Tudo conferido'); }); break;
+      case 'testar': comBotao(b, async () => { try { verPix(el, await pedir('pix_testar', xFiltro)); avisar('Conexão funcionando'); } catch (x) { P.pix(el, false); throw x; } }); break;
+      case 'conectar': conectarPix(el); break;
+      case 'chave': editarPix(); break;
+      case 'desconectar': if (await perguntar('Desconectar o Mercado Pago?', [{ nome: 'Desconectar', valor: 1, cl: 'leve perigo' }], 'Os Pix em aberto são cancelados.')) try { verPix(el, await pedir('pix_desconectar', xFiltro)); avisar('Desconectado'); } catch (x) { falhou(x); }
+    }
+  };
+}
+async function opcoesPix(el, d) { try { verPix(el, await pedir('pix_opcoes', { ...xFiltro, ...d })); avisar('Salvo'); } catch (e) { falhou(e); P.pix(el, false); } }
+function conectarPix(el) {
+  const f = folha('Mercado Pago', html`<form class="forma"><a class="bt leve" href="https://www.mercadopago.com.br/developers/panel/app" target="_blank" rel="noopener noreferrer">${ic('arrow-square-out')}Abrir Suas integrações</a>
+    ${campo('token', 'Access Token de produção', { tipo: 'password', olho: true, required: true, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: 300, placeholder: 'APP_USR-' })}<button class="bt cheio" type="submit">Conectar</button></form>`, { classe: 'pequena' });
+  ligarForma($('form', f.el), async (d) => { const r = await pedir('pix_conectar', { ...xFiltro, token: d.token }); await f.fechar(); verPix(el, r); avisar('Mercado Pago conectado'); });
+}
+/** Uma cobrança: situação, código para enviar, cancelar ou devolver. */
+async function abrirPix(cobranca, depois, usuario = true) {
+  let r;
+  try { r = (await pedir('pix_ver', { cobranca })).pix; } catch (e) { return falhou(e); }
+  let mexido = false;
+  const f = folha('Pix', '', { classe: 'pequena', aoFechar: () => { if (mexido) depois?.(); } });
+  const linha = (n, v) => v && html`<div><dt>${n}</dt><dd>${v}</dd></div>`;
+  const ver = () => {
+    const viva = r.situacao === 'aguardando';
+    por($('.rolagem', f.el), html`<div class="forma" style="gap:18px"><div class="ficha">${selo(SIT_PIX[r.situacao])}<h2 style="font-size:32px">${din(r.valor, 'livre')}</h2><b>${r.nome}</b></div>
+      ${viva && r.codigo && html`<div class="pagar-pix"><div class="qr">${qrDe(r.codigo)}</div><div class="dupla" style="width:100%"><button type="button" class="bt cheio" data-x="enviar">${ic('share-network')}Enviar</button><button type="button" class="bt leve" data-x="copiar">${ic('copy')}Copiar</button></div></div>`}
+      <dl class="dados-pix">${linha('Plano', r.plano)}${linha('Gerado', quando(r.criado_em))}${viva && linha('Vence', quando(r.expira_em))}${linha('Pago', r.pago_em && quando(r.pago_em))}${linha('Caiu na conta', r.liquido > 0 && din(r.liquido, 'livre'))}${linha('Período', r.ate && r.situacao === 'pago' && `${curta(r.de)} a ${curta(r.ate)}`)}${linha('Devolvido', r.devolvido_em && quando(r.devolvido_em))}${linha('Operação', r.numero && html`<button type="button" class="bt texto" data-x="numero">${r.numero}${ic('copy')}</button>`)}</dl>
+      ${(viva || r.situacao === 'pago') && html`<button type="button" class="bt leve" data-x="conferir">${ic('arrows-clockwise')}Conferir agora</button>`}
+      ${usuario && r.cor && html`<button type="button" class="bt leve" data-x="usuario">${ic('user')}Abrir usuário</button>`}
+      ${viva && html`<button type="button" class="bt texto perigo" data-x="cancelar" style="justify-self:center">Cancelar Pix</button>`}${r.situacao === 'pago' && html`<button type="button" class="bt texto perigo" data-x="devolver" style="justify-self:center">${ic('arrow-counter-clockwise')}Devolver dinheiro</button>`}</div>`);
+  };
+  ver();
+  f.el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-x]');
+    if (!b) return;
+    const fazer = (rota, frase) => comBotao(b, async () => { const antes = r.situacao; r = (await pedir(rota, { cobranca })).pix; mexido ||= r.situacao !== antes; ver(); avisar(typeof frase === 'function' ? frase(antes) : frase); });
+    switch (b.dataset.x) {
+      case 'copiar': copiar(r.codigo); break;
+      case 'numero': copiar(r.numero); break;
+      case 'enviar': enviarTexto(`VJ Finanças, ${r.plano}: R$ ${num(r.valor)}\nPix copia e cola:\n\n${r.codigo}`); break;
+      case 'conferir': fazer('pix_conferir', (antes) => r.situacao !== antes ? `Agora: ${SIT_PIX[r.situacao][0].toLowerCase()}` : r.situacao === 'pago' ? 'Pagamento certo' : 'Ainda não caiu'); break;
+      case 'cancelar': if (await perguntar('Cancelar este Pix?', [{ nome: 'Cancelar Pix', valor: 1, cl: 'leve perigo' }])) fazer('pix_cancelar', () => r.situacao === 'pago' ? 'Já estava pago' : 'Pix cancelado'); break;
+      case 'devolver': if (await perguntar(`Devolver R$ ${num(r.valor)}?`, [{ nome: 'Devolver', valor: 1, cl: 'leve perigo' }], `O dinheiro volta para quem pagou${r.ate ? ' e a assinatura perde este período' : ''}.`)) fazer('pix_devolver', 'Dinheiro devolvido'); break;
+      case 'usuario': await f.fechar(); if (!pilha.length) abrirUsuario(r.usuario_id); break;
+    }
+  });
+}
+const qrDe = (t) => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return new Trecho(q.createSvgTag({ scalable: true, margin: 0 })); };
+function gerarPix(r, depois) {
+  const p0 = r.planos.find((p) => p.id === r.propria?.plano_id) || r.planos[0];
+  const f = folha('Gerar Pix', html`<form class="forma">${opPlano(r.planos, p0.id)}<div class="valor-plano">${din(p0.valor, 'livre')}</div><button class="bt cheio" type="submit">Gerar</button></form>`, { classe: 'pequena' });
+  $('select', f.el).addEventListener('change', (e) => por($('.valor-plano', f.el), din(r.planos.find((x) => x.id === Number(e.target.value)).valor, 'livre')));
+  ligarForma($('form', f.el), async (d) => { const x = (await pedir('pix_gerar', { id: r.usuario.id, plano_id: Number(d.plano_id) })).pix; await f.fechar(); depois(); abrirPix(x.id, depois, false); });
+}
+function editarResponsavel(r) {
+  const f = folha('Responsável', html`<form class="forma">${campo('responsavel', 'Nome completo', { valor: r.responsavel, maxlength: 80, autocomplete: 'name' })}${campo('documento', 'CPF ou CNPJ', { valor: r.documento, inputmode: 'numeric', maxlength: 18, autocomplete: 'off' })}${campo('endereco', 'Endereço', { valor: r.endereco, maxlength: 160, autocomplete: 'street-address' })}${campo('email_contato', 'E-mail de contato', { tipo: 'email', valor: r.email_contato, maxlength: 160, autocomplete: 'email' })}
+    <p style="font-weight:500;color:var(--tinta2)">Aparece para todos nos termos.</p><button class="bt cheio" type="submit">Salvar</button></form>`, { classe: 'pequena' });
+  ligarForma($('form', f.el), async (d) => { await pedir('regras_salvar', d); await f.fechar(); avisar('Salvo'); VJ.atualizar(); });
 }
 
 /* ---------- sistema ---------- */
@@ -351,6 +452,7 @@ P.sistema = async (el, mudou) => {
     <section class="bloco"><header><h2>Quem pode criar conta</h2></header><div class="papel pad">${seg('cadastro', [['convite', 'Convidados'], ['aprovacao', 'Com liberação'], ['aberto', 'Todos']], r.cadastro)}</div></section>
     <section class="bloco"><header><h2>Regras</h2></header><form class="papel pad forma"><div class="dupla">${campo('teste', 'Dias de teste', { tipo: 'number', valor: r.teste, min: 0, max: 365, inputmode: 'numeric', required: true })}${campo('tolerancia', 'Dias de atraso', { tipo: 'number', valor: r.tolerancia, min: 0, max: 60, inputmode: 'numeric', required: true })}</div>${campo('contato', 'WhatsApp do suporte', { tipo: 'tel', valor: r.contato.replace(/^55/, ''), inputmode: 'tel', placeholder: '(99) 99999-9999', autocomplete: 'off' })}<button class="bt leve" type="submit">Salvar</button></form></section>
     <section class="bloco"><header><h2>Segurança</h2></header><div class="papel">${linhaP('device-mobile', 'Trocar celular da verificação', 'trocar', '', '#6B4BD8')}${linhaP('password', 'Códigos reserva', 'reservas', html`<span class="selo ${s.reservas < 3 && 'atraso'}">${s.reservas}</span>`, '#00A96B')}${linhaP('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}</div></section>
+    <section class="bloco"><header><h2>Termos e privacidade</h2></header><div class="papel">${linhaP('identification-card', 'Responsável', 'resp', r.responsavel ? html`<span style="color:var(--tinta2)">${r.responsavel.split(' ')[0]}</span>` : html`<span class="selo atraso">Falta</span>`, '#2B59C3')}<a class="item" href="../termos.php" target="_blank">${disco('file-text', '#64748B', 'p')}<span class="meio"><b>Termos de uso</b></span>${ic('arrow-square-out')}</a><a class="item" href="../privacidade.php" target="_blank">${disco('shield-check', '#64748B', 'p')}<span class="meio"><b>Privacidade</b></span>${ic('arrow-square-out')}</a></div></section>
     ${s.copias.length > 0 && html`<section class="bloco"><header><h2>Versões anteriores</h2></header><div class="papel">${s.copias.map((c) => html`<div class="item">${disco('clock', '#64748B', 'p')}<span class="meio"><b>${c.versao}</b><span class="sub">${quando(c.quando)}</span></span><button type="button" class="bt texto" data-volta="${c.arquivo}" data-v="${c.versao}">Restaurar</button></div>`)}</div></section>`}
   </div><div class="folga"><section class="bloco"><header><h2>Registro</h2><span class="selo estado ${s.integro ? 'paga' : 'atrasada'}">${ic(s.integro ? 'shield-check' : 'warning-circle')}${s.integro ? 'Íntegro' : 'Alterado'}</span></header><div class="papel registro">${l.map(linhaReg)}</div>${l.length === 15 && html`<button type="button" class="bt leve largo" data-antes style="margin-top:14px">Mostrar mais</button>`}</section></div></div>`);
   ligarSeg($('.seg', el), async (v) => { try { await pedir('regras_salvar', { cadastro: v }); avisar('Salvo'); } catch (e) { falhou(e); VJ.atualizar(); } });
@@ -358,6 +460,7 @@ P.sistema = async (el, mudou) => {
   el.onclick = async (e) => {
     const at = e.target.closest('[data-at]')?.dataset.at, v = e.target.closest('[data-volta]'), m = e.target.closest('[data-antes]');
     try {
+      if (at === 'resp') editarResponsavel(r);
       if (at === 'trocar') trocarCelular(await pedir('verificacao_trocar'));
       if (at === 'reservas' && await perguntar('Gerar novos códigos reserva?', [{ nome: 'Gerar', valor: 1, cl: 'cheio' }], 'Os anteriores deixam de valer.')) { await mostrarReservas((await pedir('reservas')).reservas); VJ.atualizar(); }
       if (at === 'backup') { const { bilhete } = await pedir('backup'); location.href = 'backup.php?b=' + encodeURIComponent(bilhete); }
