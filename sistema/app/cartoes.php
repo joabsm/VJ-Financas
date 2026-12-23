@@ -69,14 +69,14 @@ function cartoes_de(int $perfil): array
         $fat = $aberta = fatura_da_compra($c, hoje());
         foreach ($por[$c['id']] ?? [] as $f => [, $falta]) if ($f < $aberta && $falta > 0) { $fat = $f; break; }
         [$t, $p] = $por[$c['id']][$fat] ?? [0, 0];
-        return ['id' => $c['id'], 'nome' => $c['nome'], 'cor' => $c['cor'], 'limite' => $c['limite'], 'fechamento' => $c['fechamento'], 'vencimento' => $c['vencimento'], 'conta_id' => $c['conta_id'],
+        return ['id' => $c['id'], 'nome' => $c['nome'], 'cor' => $c['cor'], 'limite' => $c['limite'], 'fechamento' => $c['fechamento'], 'vencimento' => $c['vencimento'], 'conta_id' => $c['conta_id'], 'dono_id' => $c['dono_id'],
             'arquivado' => (bool)$c['arquivado'], 'usado' => (int)($usado[$c['id']] ?? 0), 'fatura' => fatura_dados($c, $fat, $t, $p)];
     }, $cs);
 }
 function r_cartao_salvar(array $d, array $u, int $perfil): array
 {
     $c = ['nome' => txt($d, 'nome', 40, true, 'Nome'), 'cor' => cor_ok($d['cor'] ?? null, '#1F3F8F'), 'limite' => max(0, min(99_999_999_999, numero($d, 'limite'))),
-        'fechamento' => numero($d, 'fechamento'), 'vencimento' => numero($d, 'vencimento'), 'conta_id' => conta_do_perfil($perfil, $d['conta_id'] ?? 0)['id']];
+        'fechamento' => numero($d, 'fechamento'), 'vencimento' => numero($d, 'vencimento'), 'conta_id' => conta_do_perfil($perfil, $d['conta_id'] ?? 0)['id']] + dono_ler($d, $perfil);
     foreach (['fechamento', 'vencimento'] as $k) if ($c[$k] < 1 || $c[$k] > 31) throw new Aviso('Use um dia de 1 a 31.', $k);
     transacao(function () use ($c, $d, $perfil) {
         if (empty($d['id'])) {
@@ -146,12 +146,12 @@ function r_fatura_pagar(array $d, array $u, int $perfil): array
         if ($valor <= 0) throw new Aviso('Informe o valor.', 'valor');
         if ($valor > $falta) throw new Aviso('Passa do que falta pagar.', 'valor');
         if ($valor === $falta) {
-            alterar('lancamentos', ['pago' => 1, 'pago_em' => $em, 'ref' => $em, 'conta_id' => $conta, 'alterado_em' => agora()], 'cartao_id=? AND fatura=? AND excluido=0 AND pago=0', [$c['id'], $fat]);
+            alterar('lancamentos', ['pago' => 1, 'pago_em' => $em, 'ref' => $em, 'conta_id' => $conta, 'pago_por' => $u['id'], 'alterado_em' => agora()], 'cartao_id=? AND fatura=? AND excluido=0 AND pago=0', [$c['id'], $fat]);
             return;
         }
         // Parte: sai da conta hoje e desconta do que vence depois. A soma da fatura não muda.
         $b = ['perfil_id' => $perfil, 'tipo' => 'despesa', 'descricao' => 'Pagamento de ' . $c['nome'], 'cartao_id' => $c['id'], 'fatura' => $fat, 'especie' => 'pagamento', 'criado_por' => $u['id'], 'criado_em' => agora(), 'alterado_em' => agora()];
-        inserir('lancamentos', $b + ['valor' => $valor, 'data' => $em, 'pago' => 1, 'pago_em' => $em, 'ref' => $em, 'conta_id' => $conta]);
+        inserir('lancamentos', $b + ['valor' => $valor, 'data' => $em, 'pago' => 1, 'pago_em' => $em, 'ref' => $em, 'conta_id' => $conta, 'pago_por' => $u['id']]);
         inserir('lancamentos', $b + ['valor' => -$valor, 'data' => $em, 'pago' => 0, 'pago_em' => null, 'ref' => fatura_vence($c, $fat), 'conta_id' => $c['conta_id']]);
     });
     return cadastro($perfil);
@@ -162,7 +162,7 @@ function r_fatura_reabrir(array $d, array $u, int $perfil): array
     $fat = fatura_ok($d['fatura'] ?? null) ?? throw new Aviso('Fatura inválida.');
     transacao(function () use ($c, $fat) {
         q("DELETE FROM lancamentos WHERE cartao_id=? AND fatura=? AND especie='pagamento'", [$c['id'], $fat]);
-        alterar('lancamentos', ['pago' => 0, 'pago_em' => null, 'ref' => fatura_vence($c, $fat), 'conta_id' => $c['conta_id'], 'alterado_em' => agora()], 'cartao_id=? AND fatura=? AND pago=1', [$c['id'], $fat]);
+        alterar('lancamentos', ['pago' => 0, 'pago_em' => null, 'pago_por' => null, 'ref' => fatura_vence($c, $fat), 'conta_id' => $c['conta_id'], 'alterado_em' => agora()], 'cartao_id=? AND fatura=? AND pago=1', [$c['id'], $fat]);
     });
     return cadastro($perfil);
 }

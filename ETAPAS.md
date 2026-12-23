@@ -40,8 +40,12 @@
 - Comparação entre dois meses, categoria por categoria
 - PDF pronto para imprimir e planilha do Excel com fórmulas
 
-## 6. A dois (1.5)
-Quem pagou o quê, divisão das despesas e acerto entre os dois.
+## 6. A dois (1.5): pronta
+- Divisão pela renda, meio a meio ou por porcentagem, valendo a partir do mês escolhido
+- Quem pagou em cada despesa: pela conta, pelo cartão ou escolhido na hora
+- Divisão própria em uma despesa: só de um, outra porcentagem ou fora da divisão
+- Quanto cada um pagou, a parte de cada um e quem paga a quem
+- Acerto total ou parcial, com ou sem transferência entre contas, e desfazer
 
 ## 7. Automação (1.6)
 Importar extrato OFX e CSV, comprovantes e lembrete de vencimento.

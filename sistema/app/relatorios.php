@@ -162,6 +162,11 @@ function r_relatorio_exportar(array $d, array $u, int $perfil): array
     if (count($lista) > $max) throw new Aviso($xlsx ? 'São lançamentos demais. Escolha um período menor.' : 'São lançamentos demais para o PDF. Use o Excel ou desligue a lista.');
     $p = linha('SELECT nome, tipo FROM perfis WHERE id=?', [$perfil]);
     $x = ['perfil' => $p['nome'], 'conjunto' => $p['tipo'] === 'conjunto', 'por' => explode(' ', $u['nome'])[0], 'nomes' => rel_nomes($perfil)];
+    $x['dois'] = null;
+    if ($xlsx && dois_resumo($perfil)) {
+        $x['dois'] = ['pessoas' => dois_pessoas($perfil), 'linhas' => []];
+        dois_percorrer($perfil, $r['de'], $r['ate'], function ($l, $pt, $q) use (&$x) { $x['dois']['linhas'][$l['id']] = [$q, $pt]; });
+    }
     @set_time_limit(60);
     $nome = 'vj-financas-' . (meses_cheios($r['de'], $r['ate']) ? implode('-a-', array_unique([substr($r['de'], 0, 7), substr($r['ate'], 0, 7)])) : "{$r['de']}-a-{$r['ate']}");
     return $xlsx

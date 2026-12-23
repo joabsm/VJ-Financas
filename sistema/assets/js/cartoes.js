@@ -120,7 +120,7 @@ function editarCartao(c = {}) {
     ${campo('nome', 'Nome', { valor: v.nome, required: true, maxlength: 40 })}
     <label class="campo"><span>Limite</span><input name="limite" inputmode="numeric" placeholder="0,00" value="${v.limite ? num(v.limite) : ''}"></label>
     <div class="dupla"><label class="campo"><span>Fecha no dia</span><select name="fechamento" required>${dias(v.fechamento)}</select></label><label class="campo"><span>Vence no dia</span><select name="vencimento" required>${dias(v.vencimento)}</select></label></div>
-    <label class="campo"><span>Conta que paga</span><select name="conta_id">${opcoesConta(v.conta_id)}</select></label>
+    <div class="${osDois() && 'dupla'}"><label class="campo"><span>Conta que paga</span><select name="conta_id">${opcoesConta(v.conta_id)}</select></label>${campoDono(v.dono_id)}</div>
     <div><span class="rotulo">Cor</span><div class="cores">${CORES.map((x) => html`<button type="button" style="--c:${x}" data-cor="${x}" aria-pressed="${x === v.cor}" aria-label="Cor ${x}">${ic('check')}</button>`)}</div></div>
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`,
   { botao: c.id && html`<button type="button" class="redondo despesa" data-apagar aria-label="Apagar">${ic('trash')}</button>` });

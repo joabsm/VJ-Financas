@@ -135,6 +135,26 @@ function esquema_passos(): array
             "CREATE TABLE IF NOT EXISTS mensagens (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, chamado_id INT UNSIGNED NOT NULL, suporte TINYINT NOT NULL DEFAULT 0, texto TEXT NOT NULL, criado_em DATETIME NOT NULL, KEY chamado (chamado_id)) $fim",
         ],
+        // 1.5.0: a dois
+        6 => [
+            esquema_coluna('contas', 'dono_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('cartoes', 'dono_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('perfis', 'acerto_desde', 'CHAR(7) NULL'),
+            esquema_coluna('lancamentos', 'pago_por', 'INT UNSIGNED NULL'),
+            esquema_coluna('lancamentos', 'pagou_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('lancamentos', 'divide', "VARCHAR(6) NOT NULL DEFAULT ''"),
+            esquema_coluna('lancamentos', 'parte_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('lancamentos', 'parte', 'INT NULL'),
+            esquema_coluna('series', 'pagou_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('series', 'divide', "VARCHAR(6) NOT NULL DEFAULT ''"),
+            esquema_coluna('series', 'parte_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('series', 'parte', 'INT NULL'),
+            "CREATE TABLE IF NOT EXISTS divisoes (
+                perfil_id INT UNSIGNED NOT NULL, mes CHAR(7) NOT NULL, modo VARCHAR(6) NOT NULL, dados VARCHAR(500) NOT NULL, PRIMARY KEY (perfil_id, mes)) $fim",
+            "CREATE TABLE IF NOT EXISTS acertos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, de_id INT UNSIGNED NOT NULL, para_id INT UNSIGNED NOT NULL, valor BIGINT NOT NULL, data DATE NOT NULL,
+                lancamento_id INT UNSIGNED NULL, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, KEY perfil (perfil_id, data)) $fim",
+        ],
     ];
 }
 

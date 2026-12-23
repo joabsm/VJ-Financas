@@ -41,6 +41,7 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     </div>
     <div class="abre pago-em"><div>${campo('pago_em', 'Pago em', { tipo: 'date', valor: v.pago_em || v.data, max: hoje() })}</div></div>
     <div class="abre estorno"><div><label class="marcar"><span>Estorno</span><input type="checkbox" class="chave" name="estorno" ${v.valor < 0 && new Trecho('checked')}></label></div></div></div>
+    ${osDois() && VJ.e.divisao && html`<div class="forma dividir"></div>`}
     ${!serie && html`<div>
       <span class="rotulo">Repetir</span>${seg('repeticao', [['unica', 'Única'], ['fixa', 'Fixa'], ['parcelada', 'Parcelada']], 'unica')}
       <div class="abre rep-freq"><div><label class="campo"><span>Frequência</span><select name="frequencia">${Object.entries(FREQ).map(([k, r]) => html`<option value="${k}" ${k === 'mensal' && new Trecho('selected')}>${r}</option>`)}</select></label></div></div>
@@ -61,6 +62,9 @@ function lancar(l = {}, tipoNovo = 'despesa') {
   };
   const noCartao = () => valorSeg('tipo') === 'despesa' && el.conta_id.value[0] === 'c' ? cartao(Number(el.conta_id.value.slice(1))) : null;
   let tocouFatura = false;
+  // Quem paga quando ninguém escolhe: o dono da conta, do cartão ou quem está lançando.
+  const autoPaga = () => { const c = noCartao(); return pagador({ conta_id: c ? c.conta_id : Number(el.conta_id.value), cartao_id: c?.id, pago_por: l.pago ? l.pago_por : null, criado_por: l.criado_por ?? VJ.e.eu.id }); };
+  const divide = $('.dividir', forma) && montarDividir($('.dividir', forma), l, { valor: () => Math.abs(lerDin(el.valor.value)), auto: autoPaga });
   /** No cartão entra a fatura no lugar do "pago". */
   const verOrigem = () => {
     const c = noCartao(), rep = valorSeg('repeticao') || '';
@@ -78,6 +82,7 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     abrir('.estorno', podeEstornar);
     abrir('.rep-freq', rep === 'fixa' || (rep === 'parcelada' && !c));
     if (c) forma.style.setProperty('--cor', `var(--${el.estorno.checked ? 'receita' : 'despesa'})`);
+    if (divide) { $('.dividir', forma).hidden = valorSeg('tipo') !== 'despesa'; divide.ver(); }
     verPago();
   };
   // Só vale (e só é conferida) quando aparece na tela.
@@ -108,7 +113,7 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     if (s.dataset.seg === 'repeticao') { abrir('.rep-parc', x === 'parcelada'); verOrigem(); }
     verParcelas();
   }));
-  ligarDinheiro(el.valor, { ao: verParcelas });
+  ligarDinheiro(el.valor, { ao: () => { verParcelas(); divide?.ver(); } });
   verCat(); verTipo(v.tipo); verOrigem(); verParcelas();
   el.conta_id.addEventListener('change', () => { tocouFatura = false; verOrigem(); });
   el.fatura.addEventListener('change', () => { tocouFatura = true; });
@@ -157,7 +162,7 @@ function lancar(l = {}, tipoNovo = 'despesa') {
     if (serie) { d.escopo = await perguntar('Aplicar em', ESCOPOS); if (!d.escopo) return; }
     const c = noCartao();
     ultimaConta[VJ.e.perfil] = d.conta_id;
-    const { alerta } = await mudar('lancamento_salvar', { ...d, conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
+    const { alerta } = await mudar('lancamento_salvar', { ...d, ...(divide && valorSeg('tipo') === 'despesa' ? divide.ler() : { divide: undefined }), conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
     await f.fechar();
     const msg = c ? `Salvo na fatura de ${nomeMes(d.fatura).toLowerCase()}` : mesDe(d.data) === VJ.mes ? 'Salvo' : `Salvo em ${nomeMes(mesDe(d.data)).toLowerCase()}`;
     alerta ? avisarOrcamento(alerta, msg) : avisar(msg);
@@ -247,7 +252,7 @@ function editarConta(c = {}) {
   const f = folha(c.id ? 'Conta' : 'Nova conta', html`<form class="forma" autocomplete="off">
     <div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="saldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo atual" data-solto="1" value="${v.saldo ? num(v.saldo) : ''}"><button type="button" class="redondo" data-sinal aria-label="Trocar sinal" style="font:500 22px Outfit">±</button></div>
     ${campo('nome', 'Nome', { valor: v.nome, required: true, maxlength: 60 })}
-    <label class="campo"><span>Tipo</span><select name="tipo">${Object.entries(TIPO_CONTA).map(([k, [n]]) => html`<option value="${k}" ${k === v.tipo && new Trecho('selected')}>${n}</option>`)}</select></label>
+    <div class="${osDois() && 'dupla'}"><label class="campo"><span>Tipo</span><select name="tipo">${Object.entries(TIPO_CONTA).map(([k, [n]]) => html`<option value="${k}" ${k === v.tipo && new Trecho('selected')}>${n}</option>`)}</select></label>${campoDono(v.dono_id)}</div>
     <div><span class="rotulo">Cor</span><div class="cores">${CORES.map((x) => html`<button type="button" style="--c:${x}" data-cor="${x}" aria-pressed="${x === v.cor}" aria-label="Cor ${x}">${ic('check')}</button>`)}</div></div>
     <label class="marcar"><span>Somar no saldo total</span><input type="checkbox" class="chave" name="no_total" ${v.no_total && new Trecho('checked')}></label>
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`,

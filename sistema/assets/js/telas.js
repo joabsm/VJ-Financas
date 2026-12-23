@@ -1,11 +1,11 @@
 'use strict';
 /* Telas: resumo, lançamentos, contas e categorias. */
-const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['relatorios', 'Relatórios', 'chart-bar'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['dois', 'A dois', 'handshake'], ['relatorios', 'Relatórios', 'chart-bar'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
 /** Quem administra responde o suporte no painel; os outros pedem por aqui. */
 const menuDe = () => MENU.filter(([k]) => k !== 'suporte' || !VJ.e.eu.admin);
 const itemMenu = (k) => MENU.find((m) => m[0] === k);
 /** No celular, o que não está na barra fica em "Mais"; os cartões acendem Contas. */
-const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', relatorios: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
+const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', dois: 'mais', relatorios: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
 const TELAS = {};
 
 function montarQuadro() {
@@ -27,6 +27,7 @@ function navegar() {
   const t = TELAS[tela] ? tela : '';
   const mudou = VJ.tela !== t || !$('#tela').childElementCount;
   VJ.tela = t;
+  $$('.trilho [data-ir=dois]').forEach((a) => { a.hidden = !dupla(); });
   $$('[data-ir]').forEach((a) => {
     const aqui = a.dataset.ir === t || (a.closest('.barra') && NA_BARRA[t] === a.dataset.ir);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
@@ -90,7 +91,13 @@ function escolherPerfil() {
     const b = e.target.closest('[data-p]');
     if (!b) return;
     const id = Number(b.dataset.p);
-    if (id !== VJ.e.perfil) { try { entrarPerfil(await pedir('perfil_trocar', { id })); } catch (x) { falhou(x); return; } }
+    if (id !== VJ.e.perfil) {
+      let r;
+      try { r = await pedir('perfil_trocar', { id }); } catch (x) { falhou(x); return; }
+      // "A dois" só existe no perfil dos dois: ao sair dele, volta para o Resumo.
+      if (VJ.tela === 'dois') { await f.fechar(); history.replaceState(history.state, '', '#/'); entrarPerfil(r); return; }
+      entrarPerfil(r);
+    }
     f.fechar();
   });
 }
@@ -110,8 +117,8 @@ function linhaLanc(l, { dia = false, compra = false } = {}) {
   if (l.cartao_id) return linhaCompra(l, compra);
   const c = categoria(l.categoria_id), t = l.tipo === 'transferencia', ct = conta(l.conta_id), para = conta(l.conta_destino_id), ob = l.objetivo_id && objetivo(l.objetivo_id);
   const umaConta = !t && contasAtivas().length < 2;
-  const atraso = !l.pago && l.ref < hoje(), quem = perfilAtual().membros.length > 1 && perfilAtual().membros.find((m) => m.id === l.criado_por);
-  return html`<div class="item" data-l="${l.id}"><span class="com-quem">${ob ? disco(ob.icone, ob.cor) : t ? disco('arrows-left-right', '#2B59C3') : disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quem && pessoa(quem)}</span>
+  const atraso = !l.pago && l.ref < hoje();
+  return html`<div class="item" data-l="${l.id}"><span class="com-quem">${ob ? disco(ob.icone, ob.cor) : t ? disco(l.especie === 'acerto' ? 'handshake' : 'arrows-left-right', '#2B59C3') : disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quemDe(l)}</span>
     <span class="meio"><b>${l.descricao}</b><span class="sub">${dia && !atraso && html`<span class="fixo">${l.ref === hoje() || l.ref === somaDia(hoje(), 1) ? nomeDia(l.ref) : curta(l.ref)}</span>`}${atraso && html`<span class="selo atraso">${ic('warning-circle')}${curta(l.data)}</span>`}
       ${!umaConta && html`<span class="cta" style="--c:${ct?.cor}"><span>${ct?.nome}${t && html` ${new Trecho('&rsaquo;')} ${para?.nome}`}</span></span>`}${umaConta && !dia && c && c.nome !== l.descricao && html`<span>${c.nome}</span>`}${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}</span></span>
     <span class="fim">${din(l.valor, l.tipo)}</span>
@@ -120,8 +127,8 @@ function linhaLanc(l, { dia = false, compra = false } = {}) {
 }
 /** Compra no cartão: quem marca como paga é a fatura. */
 function linhaCompra(l, compra) {
-  const c = categoria(l.categoria_id), k = cartao(l.cartao_id), quem = perfilAtual().membros.length > 1 && perfilAtual().membros.find((m) => m.id === l.criado_por);
-  return html`<div class="item" data-l="${l.id}"><span class="com-quem">${disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quem && pessoa(quem)}</span>
+  const c = categoria(l.categoria_id), k = cartao(l.cartao_id);
+  return html`<div class="item" data-l="${l.id}"><span class="com-quem">${disco(c?.icone || 'tag', c?.cor || '#7A8699')}${quemDe(l)}</span>
     <span class="meio"><b>${l.descricao}</b><span class="sub"><span class="fixo">${curta(l.data)}</span>${l.repeticao === 'parcelada' && html`<span class="selo">${l.numero}/${l.total}</span>`}${l.repeticao === 'fixa' && html`<span class="selo" title="Fixa">${ic('repeat')}</span>`}${compra ? c && c.nome !== l.descricao && html`<span>${c.nome}</span>` : html`<span class="cta" style="--c:${k?.cor}"><span>${k?.nome}</span></span>`}</span></span>
     <span class="fim">${l.valor < 0 ? html`<span class="n receita"><span class="rs">R$</span>+${num(-l.valor)}</span>` : din(l.valor, compra ? '' : 'despesa')}</span><button type="button" class="abrir" aria-label="Abrir ${l.descricao}"></button></div>`;
 }
@@ -137,6 +144,7 @@ function ligarLancs(el, lista) {
       else pagarFatura(c, { mes: l.fatura, falta: l.valor });
       return;
     }
+    if (l.especie === 'acerto') { if (e.target.closest('button')) location.hash = '#/dois'; return; }
     e.target.closest('.ck') ? pagar(l, e.target.closest('.ck')) : e.target.closest('.abrir') && lancar(l);
   });
 }
@@ -182,7 +190,7 @@ function corpoResumo(el, r) {
       <div class="papel rank">${cats.length ? cats.slice(0, 7).map((c) => { const k = categoria(c.id); return html`<button type="button" data-cat="${c.id || 0}">${disco(k?.icone || 'tag', k?.cor || '#7A8699', 'p')}<b>${k?.nome || 'Sem categoria'}</b>${din(c.v)}<span class="fio" style="--c:${k?.cor || '#7A8699'}"><i style="width:${c.v / cats[0].v * 100}%"></i></span></button>`; }) : html`<div class="vazio">Nada pago ainda</div>`}</div></section>`}
     <section class="bloco so-largo"><header><h2>Contas</h2></header><div class="papel"><table class="tabela"><thead><tr><th>Conta</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Previsto</th></tr></thead><tbody>${r.contas.map((c) => html`<tr data-conta="${c.id}"><td><span class="nomeconta">${disco(TIPO_CONTA[c.tipo][1], c.cor, 'p')}${c.nome}</span></td><td>${din(c.receitas)}</td><td>${din(c.despesas)}</td><td><b>${din(c.saldo, c.saldo < 0 && 'despesa')}</b></td><td>${din(c.previsto, c.previsto < 0 && 'despesa')}</td></tr>`)}</tbody>
       ${r.contas.length > 1 && html`<tfoot><tr><td>Total</td><td>${din(r.contas.reduce((s, c) => s + c.receitas, 0))}</td><td>${din(r.contas.reduce((s, c) => s + c.despesas, 0))}</td><td>${din(r.totais.saldo)}</td><td>${din(r.totais.previsto)}</td></tr></tfoot>`}</table></div></section>
-  </div><div class="folga">
+  </div><div class="folga">${resumoDois(r)}
     ${r.orcamento.itens.length > 0 && html`<section class="bloco"><header><h2>Orçamento</h2><button type="button" class="bt texto" data-ir-para="orcamentos">Ver todos</button></header><div class="papel orcs"><div class="orc-total"><span>${sobra({ valor: r.orcamento.totais.orcado, total: r.orcamento.totais.total })}</span><span class="det">${din(r.orcamento.totais.total)} de ${din(r.orcamento.totais.orcado)}</span>${barraOrc({ valor: r.orcamento.totais.orcado, ...r.orcamento.totais }, r.mes)}</div>${r.orcamento.itens.slice(0, 3).map((o) => linhaOrc(o, r.mes))}</div></section>`}
     ${r.faturas.length > 0 && html`<section class="bloco"><header><h2>Faturas</h2></header>${listaCartoes(r.faturas)}</section>`}
     <section class="bloco so-estreito"><header><h2>Contas</h2></header><div class="papel">${r.contas.map((c) => html`<button type="button" class="item" data-conta="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b></span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}${c.previsto !== c.saldo && html`<small>Previsto ${din(c.previsto)}</small>`}</span></button>`)}</div></section>
@@ -231,7 +239,7 @@ TELAS.lancamentos = async (el, _, mudou) => {
   }
   const passa = (l) => (filtro.tipo === 'todos' || (filtro.tipo === 'pendentes' ? !l.pago : l.tipo === filtro.tipo)) && (!filtro.conta || l.conta_id === filtro.conta || l.conta_destino_id === filtro.conta)
     && (filtro.cat === null || (l.tipo === 'despesa' && (filtro.cat ? l.categoria_id === filtro.cat || categoria(l.categoria_id)?.pai_id === filtro.cat : !l.categoria_id)));
-  const arrumar = (ls) => busca || filtro.cat !== null ? ls.filter((l) => passa(l) && !l.especie) : agruparFaturas(ls.filter(passa));
+  const arrumar = (ls) => busca || filtro.cat !== null ? ls.filter((l) => passa(l) && l.especie !== 'pagamento') : agruparFaturas(ls.filter(passa));
   const lista = arrumar(r.lista), atras = arrumar(r.atrasados || []), dias = Map.groupBy ? Map.groupBy(lista, (l) => busca ? l.data : l.ref) : lista.reduce((m, l) => m.set(busca ? l.data : l.ref, [...(m.get(busca ? l.data : l.ref) || []), l]), new Map());
   const soma = (ls) => ls.reduce((s, l) => s + (l.tipo === 'receita' ? l.valor : l.tipo === 'despesa' ? -l.valor : 0), 0);
   // No mês atual, o que já aconteceu vem primeiro; o que ainda vem fica no fim, em ordem de data.
@@ -253,7 +261,7 @@ TELAS.contas = (el) => {
   por(el, html`<section class="hero" style="padding-bottom:24px">${html`<div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${perfilAtual().membros.map((m) => pessoa(m))}</span>${perfilAtual().nome}${ic('caret-down')}</button><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div>`}
     <div class="trio" style="grid-template-columns:1fr"><div class="g"><small>Saldo nas contas</small>${contador(Number(antes || 0), 'v-tot')}</div></div></section>
     <div class="pagina estreita"><section class="bloco"><header><h2>Contas</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova</button></header>
-      <div class="papel">${ativas.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b><span class="sub"><span>${TIPO_CONTA[c.tipo][0]}</span>${!c.no_total && html`<span class="selo">Fora do total</span>`}</span>${reserva(c.id) > 0 && html`<span class="sub"><span class="selo ${reserva(c.id) > c.saldo && 'atraso'}" title="Em objetivos">${ic('target')}${din(reserva(c.id))}</span></span>`}</span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}</span></button>`)}</div></section>
+      <div class="papel">${ativas.map((c) => html`<button type="button" class="item" data-c="${c.id}"><span class="com-quem">${disco(TIPO_CONTA[c.tipo][1], c.cor)}${donoDe(c)}</span><span class="meio"><b>${c.nome}</b><span class="sub"><span>${TIPO_CONTA[c.tipo][0]}</span>${!c.no_total && html`<span class="selo">Fora do total</span>`}</span>${reserva(c.id) > 0 && html`<span class="sub"><span class="selo ${reserva(c.id) > c.saldo && 'atraso'}" title="Em objetivos">${ic('target')}${din(reserva(c.id))}</span></span>`}</span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}</span></button>`)}</div></section>
       <section class="bloco"><header><h2>Cartões</h2><button type="button" class="bt texto" data-novo-cartao>${ic('plus')}Novo</button></header>${cartoesAtivos().length > 0 && listaCartoes(cartoesAtivos().map((c) => ({ cartao_id: c.id, ...c.fatura })))}</section>
       ${ativas.length > 1 && html`<button type="button" class="bt leve largo" data-lancar="transferencia">${ic('arrows-left-right')}Transferir</button>`}
       ${velhas.length > 0 && html`<section class="bloco"><header><h2>Arquivadas</h2></header><div class="papel">${velhas.map((c) => html`<div class="item">${disco(TIPO_CONTA[c.tipo][1], '#7A8699')}<span class="meio"><b>${c.nome}</b></span><button type="button" class="bt texto" data-volta="${c.id}">Reativar</button></div>`)}</div></section>`}</div>`);
