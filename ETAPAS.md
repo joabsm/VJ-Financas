@@ -33,8 +33,12 @@
 - Assinatura vencida deixa a conta só para leitura, sem apagar nada
 - Cada pessoa pode apagar a própria conta
 
-## 5. Relatórios (1.4)
-Gráficos por período, comparação entre meses, PDF e Excel.
+## 5. Relatórios (1.4): pronta
+- Por mês, 3 meses, 6 meses, ano ou datas escolhidas, com pendentes ou só o que foi pago
+- Receitas, despesas, sobra e saldo, com a variação sobre o período anterior
+- Despesas e receitas por categoria, com os lançamentos de cada uma
+- Comparação entre dois meses, categoria por categoria
+- PDF pronto para imprimir e planilha do Excel com fórmulas
 
 ## 6. A dois (1.5)
 Quem pagou o quê, divisão das despesas e acerto entre os dois.

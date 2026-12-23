@@ -266,15 +266,4 @@ function editarConta(c = {}) {
 }
 
 /* ---------- mês ---------- */
-function escolherMes() {
-  let ano = Number(VJ.mes.slice(0, 4));
-  const f = folha('Mês', '', { classe: 'pequena' });
-  const ver = () => por($('.rolagem', f.el), html`<div class="mes" style="margin-bottom:10px"><button type="button" class="redondo" data-ano="-1" aria-label="Ano anterior">${ic('caret-left')}</button><b>${ano}</b><button type="button" class="redondo" data-ano="1" aria-label="Próximo ano">${ic('caret-right')}</button></div>
-    <div class="meses">${MESES.map((m, i) => { const k = `${ano}-${String(i + 1).padStart(2, '0')}`; return html`<button type="button" data-m="${k}" aria-pressed="${k === VJ.mes}" class="${k === mesDe(hoje()) && 'agora'}">${m.slice(0, 3)}</button>`; })}</div>`);
-  ver();
-  f.el.addEventListener('click', (e) => {
-    const a = e.target.closest('[data-ano]'), m = e.target.closest('[data-m]');
-    if (a) { ano = Math.max(2000, Math.min(2099, ano + Number(a.dataset.ano))); ver(); }
-    if (m) f.fechar().then(() => VJ.irMes(m.dataset.m));
-  });
-}
+const escolherMes = () => pegarMes(VJ.mes, VJ.irMes);

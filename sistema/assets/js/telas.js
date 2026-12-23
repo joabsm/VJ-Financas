@@ -1,11 +1,11 @@
 'use strict';
 /* Telas: resumo, lançamentos, contas e categorias. */
-const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['relatorios', 'Relatórios', 'chart-bar'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
 /** Quem administra responde o suporte no painel; os outros pedem por aqui. */
 const menuDe = () => MENU.filter(([k]) => k !== 'suporte' || !VJ.e.eu.admin);
 const itemMenu = (k) => MENU.find((m) => m[0] === k);
 /** No celular, o que não está na barra fica em "Mais"; os cartões acendem Contas. */
-const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
+const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', relatorios: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
 const TELAS = {};
 
 function montarQuadro() {
@@ -80,7 +80,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 /* Passar o dedo no topo troca o mês */
 let dedo = null;
 document.addEventListener('touchstart', (e) => { dedo = e.target.closest('.hero')?.querySelector('.mes') && !e.target.closest('.grafico-mes') && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-document.addEventListener('touchend', (e) => { if (!dedo) return; const dx = e.changedTouches[0].clientX - dedo[0], dy = e.changedTouches[0].clientY - dedo[1]; dedo = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) VJ.irMes(somaMes(VJ.mes, dx < 0 ? 1 : -1)); }, { passive: true });
+document.addEventListener('touchend', (e) => { if (!dedo) return; const dx = e.changedTouches[0].clientX - dedo[0], dy = e.changedTouches[0].clientY - dedo[1]; dedo = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) VJ.tela === 'relatorios' ? $(`.hero-rel [data-passo="${dx < 0 ? 1 : -1}"]:not(.some)`)?.click() : VJ.irMes(somaMes(VJ.mes, dx < 0 ? 1 : -1)); }, { passive: true });
 
 function escolherPerfil() {
   const f = folha('Perfil', html`<div>${VJ.e.perfis.map((p) => html`<button type="button" class="item" data-p="${p.id}"><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span><span class="meio"><b>${p.nome}</b></span>${p.id === VJ.e.perfil && ic('check', 'receita')}</button>`)}
@@ -188,7 +188,7 @@ function corpoResumo(el, r) {
     <section class="bloco so-estreito"><header><h2>Contas</h2></header><div class="papel">${r.contas.map((c) => html`<button type="button" class="item" data-conta="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b></span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}${c.previsto !== c.saldo && html`<small>Previsto ${din(c.previsto)}</small>`}</span></button>`)}</div></section>
     ${objetivosAtivos().length > 0 && html`<section class="bloco"><header><h2>Objetivos</h2><button type="button" class="bt texto" data-ir-para="objetivos">Ver todos</button></header><div class="papel">${objetivosAtivos().slice(0, 4).map((o) => html`<button type="button" class="item" data-obj="${o.id}">${disco(o.icone, o.cor)}<span class="meio"><b>${o.nome}</b><span class="fio" style="--c:${o.cor};margin-top:5px"><i style="width:${Math.max(0, Math.min(100, o.guardado / o.valor * 100))}%"></i></span></span><span class="fim">${din(o.guardado)}<small>de ${din(o.valor)}</small></span></button>`)}</div></section>`}
     ${m.des_prev > 0 && html`<section class="bloco"><header><h2>Despesas por recorrência</h2></header><div class="papel">${rosca(r.recorrencia, 'total')}</div></section>`}
-    ${ultimo && html`<section class="bloco"><header><h2>Fluxo de caixa</h2></header><div class="papel fluxo"></div></section>`}
+    ${ultimo && html`<section class="bloco"><header><h2>Fluxo de caixa</h2><button type="button" class="bt texto" data-ir-para="relatorios">Relatórios</button></header><div class="papel fluxo"></div></section>`}
   </div>`);
   $$('.seg', el).forEach((s) => ligarSeg(s, (v) => { verRank = v; corpoResumo(el, r); }));
   if (ultimo) fluxo($('.fluxo', el), r.fluxo, r.mes);

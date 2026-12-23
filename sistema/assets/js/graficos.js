@@ -124,3 +124,67 @@ function fluxo(el, meses, atual) {
     g.addEventListener('click', ir); g.addEventListener('keydown', (e) => { if (e.key === 'Enter') ir(); });
   });
 }
+
+/* ---------- relatórios: gráficos na medida da tela, com eixo e leitura ao tocar ---------- */
+/** Desenha de novo quando a largura muda. fazer(svg, L, A) devolve { n, x(i), dica(i), pontos(i) } para a leitura. */
+function quadroGrafico(el, alto, fazer) {
+  por(el, html`<svg role="img"></svg><div class="dica"></div>`);
+  const svg = $('svg', el), dica = $('.dica', el);
+  let q, sel = -1, largura = 0;
+  const desenhar = (entra) => { const L = el.clientWidth; if (!L) return; largura = L; svg.setAttribute('viewBox', `0 0 ${L} ${alto}`); svg.style.height = alto + 'px'; q = fazer(svg, L, alto, entra); };
+  const soltar = () => { sel = -1; dica.style.opacity = 0; $('.guia', svg)?.replaceChildren(); };
+  const ver = (e) => {
+    const r = svg.getBoundingClientRect(), x = e.clientX - r.left;
+    let i = 0;
+    for (let k = 1; k < q.n; k++) if (Math.abs(q.x(k) - x) < Math.abs(q.x(i) - x)) i = k;
+    if (i === sel) return;
+    sel = i;
+    por(dica, q.dica(i));
+    const c = $('.guia', svg), px = q.x(i);
+    if (c) c.innerHTML = juntar(html`<line x1="${px}" x2="${px}" y1="${q.topo}" y2="${q.pe}" stroke="var(--tinta2)" stroke-opacity=".5"/>${(q.pontos?.(i) || []).map(([y, cor]) => html`<circle cx="${px}" cy="${y}" r="5" fill="${cor}" stroke="var(--papel)" stroke-width="2"/>`)}`);
+    const w = dica.offsetWidth;
+    dica.style.transform = `translate(${Math.max(6, Math.min(el.clientWidth - w - 6, px + (px > el.clientWidth / 2 ? -w - 12 : 12)))}px,8px)`;
+    dica.style.opacity = 1;
+  };
+  desenhar(!calmo);
+  new ResizeObserver(() => { if (el.clientWidth !== largura) { soltar(); desenhar(false); } }).observe(el);
+  svg.addEventListener('pointermove', ver);
+  svg.addEventListener('pointerdown', ver);
+  el.addEventListener('pointerleave', soltar);
+}
+/** Marcas redondas do eixo, do menor ao maior valor. */
+function marcasEixo(min, max) {
+  let p = 10 ** Math.floor(Math.log10(Math.max(1, max - min)));
+  p = Math.max(1, p * ([.2, .25, .5, 1, 2, 5].find((k) => (max - min) / (p * k) <= 4) || 5));
+  const lo = Math.floor(min / p) * p, hi = Math.max(lo + p, Math.ceil(max / p) * p), l = [];
+  for (let v = lo; v <= hi + p / 2; v += p) l.push(v);
+  return l;
+}
+const eixoG = (m, Y, esq, L) => m.map((v) => html`<path d="M${esq} ${Y(v).toFixed(1)}H${L - 14}" stroke="${v === 0 ? 'var(--tinta2)' : 'var(--traco)'}" ${v === 0 && new Trecho('stroke-opacity=".6"')}/><text class="n" x="${esq - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${curtoN(v)}</text>`);
+const larguraEixo = (m) => { regua.font = '500 12.5px Figtree'; return Math.ceil(Math.max(...m.map((v) => regua.measureText(curtoN(v)).width))) + 22; };
+
+function graficoPares(el, meses) {
+  const max = Math.max(1, ...meses.flatMap((m) => [m.receitas, m.despesas])), marcas = marcasEixo(0, max), n = meses.length;
+  quadroGrafico(el, 236, (svg, L, A, entra) => {
+    const esq = larguraEixo(marcas), topo = 18, pe = A - 32, hi = marcas.at(-1), Y = (v) => pe - Math.max(0, v) / hi * (pe - topo), f = (L - 14 - esq) / n, b = Math.min(22, Math.max(3, (f - 6) / 2 - 1)), X = (i) => esq + f * (i + .5);
+    const barra = (x, v, cor) => { const h = v > 0 ? Math.max(2, pe - Y(v)) : 0, r = Math.min(4, h, b / 2); return h ? html`<path class="b" fill="${cor}" d="M${x.toFixed(1)} ${pe}v${-(h - r)}q0 ${-r} ${r} ${-r}h${b - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>` : ''; };
+    const pula = Math.ceil(32 / f);
+    svg.setAttribute('aria-label', 'Receitas e despesas por mês');
+    svg.innerHTML = juntar(html`${eixoG(marcas, Y, esq, L)}<g class="guia"></g>${meses.map((m, i) => html`${barra(X(i) - b - 1, m.receitas, 'var(--g-receita)')}${barra(X(i) + 1, m.despesas, 'var(--g-despesa)')}${i % pula === 0 && html`<text x="${X(i).toFixed(1)}" y="${A - 10}" text-anchor="middle">${mesCurto(m.mes)}</text>`}`)}`);
+    if (entra) gsap.from($$('.b', svg), { scaleY: 0, transformOrigin: '50% 100%', duration: .6, stagger: .015, ease: 'power3.out' });
+    return { n, x: X, topo, pe, dica: (i) => { const m = meses[i]; return html`<b>${nomeMes(m.mes)}</b><div style="--c:var(--g-receita)"><span>Receitas</span>${din(m.receitas)}</div><div style="--c:var(--g-despesa)"><span>Despesas</span>${din(m.despesas)}</div><div class="sem"><span>Sobra</span>${din(m.receitas - m.despesas)}</div>`; } };
+  });
+}
+/** Uma ou mais linhas na mesma escala. A linha forte fica por cima e termina em um ponto. */
+function graficoLinhas(el, series, { zero = false, marca: rotulo, titulo, rotulos } = {}) {
+  const todos = series.flatMap((s) => s.v), n = Math.max(2, ...series.map((s) => s.v.length)), marcas = marcasEixo(zero ? 0 : Math.min(...todos), Math.max(1, ...todos));
+  quadroGrafico(el, 212, (svg, L, A, entra) => {
+    const esq = larguraEixo(marcas), topo = 18, pe = A - 32, lo = marcas[0], hi = marcas.at(-1), Y = (v) => pe - (v - lo) / (hi - lo) * (pe - topo), X = (i) => esq + 8 + i / (n - 1) * (L - 14 - esq - 16);
+    const pts = (s) => s.v.map((v, i) => [X(i), Y(v)]), pula = Math.ceil(38 / (X(1) - X(0))), quais = rotulos || Array.from({ length: n }, (_, i) => i).filter((i) => (n - 1 - i) % pula === 0);
+    svg.setAttribute('aria-label', series.map((s) => s.nome).join(' e '));
+    svg.innerHTML = juntar(html`${eixoG(marcas, Y, esq, L)}${series.map((s) => { const p = pts(s); if (!p.length) return ''; const d = p.length > 1 ? curva(p) : '', u = p.at(-1); return html`${s.area && d && html`<path d="${d}L${u[0].toFixed(1)} ${pe}L${p[0][0].toFixed(1)} ${pe}Z" fill="${s.cor}" fill-opacity=".1"/>`}<path class="l" d="${d}" fill="none" stroke="${s.cor}" stroke-width="${s.forte ? 2.5 : 2}" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>${s.forte && html`<circle class="fim-l" cx="${u[0].toFixed(1)}" cy="${u[1].toFixed(1)}" r="5" fill="${s.cor}" stroke="var(--papel)" stroke-width="2"/>`}`; })}
+      <g class="guia"></g>${quais.map((i) => html`<text x="${X(i).toFixed(1)}" y="${A - 10}" text-anchor="middle">${rotulo(i)}</text>`)}`);
+    if (entra) { gsap.fromTo($$('.l', svg), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: .9, ease: 'power2.inOut', clearProps: 'all' }); gsap.from($$('.fim-l', svg), { scale: 0, transformOrigin: '50% 50%', delay: .75, duration: .3, ease: 'back.out(2)' }); }
+    return { n, x: X, topo, pe, pontos: (i) => series.filter((s) => s.v[i] !== undefined).map((s) => [Y(s.v[i]), s.cor]), dica: (i) => html`<b>${titulo(i)}</b>${[...series].reverse().filter((s) => s.v[i] !== undefined).map((s) => html`<div style="--c:${s.cor}"><span>${maiusc(s.nome)}</span>${din(s.v[i])}</div>`)}` };
+  });
+}
