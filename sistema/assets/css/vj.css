@@ -69,7 +69,9 @@ a{color:inherit}
 .campo input:focus,.campo select:focus,.campo textarea:focus,.escolha:focus-visible{border-color:var(--verde);box-shadow:0 0 0 4px color-mix(in srgb,var(--verde) 18%,transparent);outline:0}
 .campo.ruim input,.campo.ruim select,.campo.ruim .escolha{border-color:var(--despesa)}
 .campo .erro{display:flex;gap:6px;color:var(--despesa);font-size:14px;font-weight:500;margin-top:6px}
-.campo .olho{position:absolute;right:4px;bottom:4px;color:var(--tinta2)}
+.campo.com-olho{display:grid;grid-template-columns:minmax(0,1fr)}
+.com-olho input,.com-olho .olho{grid-area:2/1}
+.com-olho .olho{place-self:center end;margin-right:4px;color:var(--tinta2)}
 .campo.com-olho input{padding-right:52px}
 .escolha{display:flex;align-items:center;gap:10px;padding:0 13px 0 9px}
 .escolha>span:last-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

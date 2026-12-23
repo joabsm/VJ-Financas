@@ -31,11 +31,19 @@ function portaEntrar() {
   $('[data-perdi]', p).onclick = () => portaAtivar();
 }
 async function portaAtivar() {
+  let email = '';
+  try { email = localStorage.vjEmail || ''; } catch { /* segue */ }
   const p = telaPorta(html`<h1>Ativar neste celular</h1><form class="forma"><div class="recado">${ic('key')}<span>Abra este arquivo na hospedagem<b>dados/codigo-do-painel.php</b></span></div>
-    ${campo('servidor', 'Código do servidor', { required: true, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'XXXX-XXXX-XXXX', class: 'codigo-campo' })}${campo('email', 'E-mail', { tipo: 'email', autocomplete: 'username', required: true })}${senhaCampo('senha', 'Senha', 'current-password')}
+    ${campo('servidor', 'Código do servidor', { required: true, autocomplete: 'off', inputmode: 'numeric', placeholder: '0000-0000-0000', class: 'codigo-campo' })}${campo('email', 'E-mail', { tipo: 'email', valor: email, autocomplete: 'username', required: true })}<div class="senha-aqui">${senhaCampo('senha', 'Senha', 'current-password')}</div><button type="button" class="bt texto" data-nova-senha style="justify-self:end;margin-top:-10px">Criar nova senha</button>
     <button class="bt cheio" type="submit">Continuar</button></form><div class="rodape">${VJ.e.ativo ? html`<button type="button" class="bt texto" data-volta>Voltar</button>` : html`<a class="bt texto" href="../">Voltar ao app</a>`}</div>`);
-  const v = $('[data-volta]', p);
+  const v = $('[data-volta]', p), n = $('[data-nova-senha]', p);
   if (v) v.onclick = portaEntrar;
+  n.onclick = () => {
+    const criar = !!$('[name=senha]', p);
+    por($('.senha-aqui', p), criar ? senhaCampo('nova_senha', 'Nova senha', 'new-password') : senhaCampo('senha', 'Senha', 'current-password'));
+    n.textContent = criar ? 'Usar a senha atual' : 'Criar nova senha';
+    $('.senha-aqui input', p).focus();
+  };
   ligarForma($('form', p), async (d) => { const r = await pedir('ativar', d); portaCelular(r); });
   try { await pedir('ativar_codigo'); } catch (e) { falhou(e); }
 }

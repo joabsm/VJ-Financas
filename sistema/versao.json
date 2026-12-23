@@ -1,12 +1,11 @@
 {
-    "versao": "1.3.1",
+    "versao": "1.3.2",
     "data": "2026-12-23",
     "php": "8.0.0",
     "novidades": [
-        "Área administrativa com senha e código do celular",
-        "Usuários: convidar, liberar, suspender e apagar",
-        "Suporte com conversa dentro do aplicativo",
-        "Planos e assinaturas com Pix"
+        "Ativação da Administração mostra qual campo está errado",
+        "Código do servidor só com números, válido por 2 horas",
+        "Criar nova senha na ativação"
     ],
     "arquivos": {
         ".htaccess": "524207313c2334e2b4d3bbb0aae4a6970285095e9bad71da9db7a881a695325d",
@@ -20,13 +19,13 @@
         "app/esquema.php": "8aeaaf2638d83f06d968a3d44961eb4a247fe07a0d7a265510282857e1997a36",
         "app/financas.php": "97f103fe66aefe852bdee206cec52dafe1dfe6a024573fa33e91799f0cedccce",
         "app/nucleo.php": "f60e10bfa100109fc9be56bb81781e81a96c365445d81187b44348125bab8f39",
-        "app/painel.php": "8e128cea0b09cc86b33b49aae6633df3737e66fc2b8f580b0aac87d7cbf8560e",
+        "app/painel.php": "156eb591097198e326a7235c2357cd1c1fa2ae7421b19df24948e7906b0b15b1",
         "app/perfis.php": "4ae7ab4d73b24b7c80cf3bf72cc935e7da6b33696e1cab724e52818a1dc2ab81",
         "app/planos.php": "5f1175682d0fbb32bfba8ce3914d06005d241b52720928fb42820bdcd20f3b75",
         "app/suporte.php": "fc699038d010b3540a896bacbb9c8525cb29d7a45b7cefdf8c9e8535294d2a22",
         "app/tudo.php": "9fc1ec7bca8cc907fc6d056d175827253528fc9b5eba4c28cebf5563724f76db",
         "assets/css/painel.css": "6857b1b50fd7af49478ae2b75a1ccbbe86f02e8618aab568b8a76664ae8b70b1",
-        "assets/css/vj.css": "a2c5866a03bcfd35364aed40c703b879478a7092b57432945c7d8e15cf268bc3",
+        "assets/css/vj.css": "526b5ca47a0983f58fc17e5feafede5e6fe243675c33d140db095fe1562bc247",
         "assets/fontes/figtree.woff2": "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd",
         "assets/fontes/outfit.woff2": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887",
         "assets/img/apple-touch-icon.png": "f79b7c63e7d0d23f68b4f7f2b93b51fb9652d0c51f0f80fe561b62dcfff4f56d",
@@ -47,7 +46,7 @@
         "assets/js/graficos.js": "2616e39b4b756c2f45d8d74a90e3cf9d9714a8825424df5eafefc657f5189e3a",
         "assets/js/instalar.js": "6d48995f0b6526d1c46a33e89bea11801c41f24e9acefe533a2a6ea167f26db7",
         "assets/js/lancar.js": "aa8d37e66be9ad33c0cef279f0ad40e36ffa3cf203f8a1000c7f254a0972b1ca",
-        "assets/js/painel.js": "c442c03a6c4109ac0dd0e591b436a95a1f9554b6c51781bd782e88c046411206",
+        "assets/js/painel.js": "16592e5cd2e08df7f91e83a905dc488b8f1b4fea4773484eabcc05668a01871e",
         "assets/js/pin.js": "d0f04bc0e7cfde71059418de8bb146368f737b92d875b637f2e965cc18238ec9",
         "assets/js/planos.js": "367cee50a89416acc16a36e0b359d9ca098aa303c803b7eccedaaa049497eae9",
         "assets/js/telas.js": "aadfe099b27a2d778b4306d5b3bd3706d033180387bc1ba88384c5d4f2f4e156",

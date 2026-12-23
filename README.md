@@ -29,8 +29,8 @@ Em **Mais, Administração** ou `https://seu-endereco/painel/`. Entrar no aplica
 Para ativar, na primeira vez:
 
 1. Abra a Administração. O sistema grava um código em `dados/codigo-do-painel.php`.
-2. No **File Manager** da hospedagem, abra esse arquivo e copie o código. Ele vale 30 minutos.
-3. Informe o código, seu e-mail e sua senha, e leia o QR com o Google Authenticator ou outro autenticador.
+2. No **File Manager** da hospedagem, abra esse arquivo e copie os 12 números. Eles valem 2 horas.
+3. Informe o código, seu e-mail e sua senha (10 ou mais caracteres, com letras e números; se precisar, toque em **Criar nova senha**), e leia o QR com o Google Authenticator ou outro autenticador.
 4. Guarde os dez códigos reserva fora do celular.
 
 Trocou de celular ou perdeu os códigos: toque em **Troquei de celular** e repita os mesmos passos.

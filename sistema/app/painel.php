@@ -75,7 +75,7 @@ function p_entrar(array $d): array
     if (!$u || !$senha || !in_array($fator, ['celular', 'reserva'], true)) {
         foreach ($chaves as $k => $_) freio_marcar($k);
         registrar('Entrada recusada', $email, (int)($u['id'] ?? 0));
-        throw new Aviso($fator === 'repetido' ? 'Este código já foi usado. Espere o próximo.' : 'Dados incorretos.', 'codigo');
+        throw new Aviso($fator === 'repetido' ? 'Este código já foi usado. Espere o próximo.' : 'E-mail, senha ou código incorreto.', 'codigo');
     }
     foreach (array_slice(array_keys($chaves), 0, 2) as $k) q('DELETE FROM tentativas WHERE chave=?', [hash('sha256', $k)]);
     painel_sessao_criar((int)$u['id']);
@@ -104,21 +104,22 @@ function p_confirmar(array $d, array $u): array
 
 /* ---------- ativar: só quem abre os arquivos da hospedagem consegue ---------- */
 const ATIVAR_ARQUIVO = DADOS . '/codigo-do-painel.php';
-function ativar_codigo(): string
+/** Só números, para não confundir letra com número ao copiar. O prazo vai escrito no arquivo: o relógio dos arquivos da hospedagem pode ser outro. */
+function ativar_codigo(int $folga = 0): string
 {
-    if (!is_file(ATIVAR_ARQUIVO) || filemtime(ATIVAR_ARQUIVO) < time() - 1800) return '';
-    return preg_match('/CODIGO: ([A-Z0-9-]{14})/', (string)file_get_contents(ATIVAR_ARQUIVO), $m) ? $m[1] : '';
+    $t = is_file(ATIVAR_ARQUIVO) ? (string)file_get_contents(ATIVAR_ARQUIVO) : '';
+    return preg_match('/CODIGO: ([\d-]{14})\s.*?ate=(\d+)/s', $t, $m) && (int)$m[2] > time() + $folga ? str_replace('-', '', $m[1]) : '';
 }
 /** Grava o código em um arquivo que a web não entrega. A resposta não traz o código. */
 function p_ativar_codigo(array $d): array
 {
-    freio('ativar-codigo|' . ip(), 10, 60);
-    freio_marcar('ativar-codigo|' . ip());
-    if (ativar_codigo() === '') {
-        $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        $c = '';
-        for ($i = 0; $i < 12; $i++) $c .= ($i && $i % 4 === 0 ? '-' : '') . $abc[random_int(0, 31)];
-        if (@file_put_contents(ATIVAR_ARQUIVO, "<?php exit; /*\n\nCODIGO: $c\n\nVale por 30 minutos.\n\n*/\n", LOCK_EX) === false) throw new Aviso('Sem permissão para gravar na pasta dados.');
+    // Perto de vencer já troca, para ninguém copiar um código que morre no caminho.
+    if (ativar_codigo(900) === '') {
+        freio('ativar-codigo|' . ip(), 10, 60);
+        freio_marcar('ativar-codigo|' . ip());
+        $c = implode('-', str_split(str_pad((string)random_int(0, 999_999_999_999), 12, '0', STR_PAD_LEFT), 4));
+        $ate = time() + 7200;
+        if (@file_put_contents(ATIVAR_ARQUIVO, "<?php exit; /*\n\nCODIGO: $c\n\nVale ate " . date('H:i', $ate) . "\n\nate=$ate\n*/\n", LOCK_EX) === false) throw new Aviso('Sem permissão para gravar na pasta dados.');
         clearstatcache();
     }
     return ['arquivo' => 'dados/codigo-do-painel.php'];
@@ -132,20 +133,32 @@ function ativar_dados(array $u): array
 }
 function p_ativar(array $d): array
 {
-    freio('ativar|' . ip(), 5, 15);
-    freio('ativar', 30, 60);
+    freio('ativar|' . ip(), 10, 15);
+    freio('ativar', 40, 60);
+    $nova = isset($d['nova_senha']);
     $email = mb_strtolower(txt($d, 'email', 160));
     $u = linha("SELECT * FROM usuarios WHERE email=? AND admin=1 AND situacao='ativo'", [$email]);
     $senha = password_verify((string)($d['senha'] ?? ''), $u['senha'] ?? senha_falsa());
     $certo = ativar_codigo();
-    $veio = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', txt($d, 'servidor', 40)));
-    if (!$u || !$senha || $certo === '' || !hash_equals(str_replace('-', '', $certo), $veio)) {
+    $veio = (string)preg_replace('/\D/', '', txt($d, 'servidor', 60));
+    // Sem o código do servidor a resposta não fala do e-mail nem da senha. Com ele, a pessoa já provou que
+    // abre os arquivos da hospedagem, então dá para dizer onde está o erro e até criar outra senha.
+    [$erro, $campo] = match (true) {
+        $certo === '' => ['Este código venceu. Abra o arquivo de novo.', 'servidor'],
+        !hash_equals($certo, $veio) => ['Código diferente do que está no arquivo.', 'servidor'],
+        !$u => ['Este e-mail não é o da conta principal.', 'email'],
+        !$nova && !$senha => ['Senha incorreta.', 'senha'],
+        default => ['', ''],
+    };
+    if ($erro !== '') {
         freio_marcar('ativar|' . ip());
         freio_marcar('ativar');
         registrar('Ativação recusada', $email, (int)($u['id'] ?? 0));
-        throw new Aviso('Dados incorretos.', 'servidor');
+        if ($certo === '') p_ativar_codigo([]);
+        throw new Aviso($erro, $campo);
     }
-    if (!senha_forte((string)$d['senha'], $u)) throw new Aviso('Sua senha é fraca para administrar. Troque em Ajustes, Segurança: 10 ou mais caracteres, com letras e números.', 'senha');
+    if ($nova) senha_gravar($u, senha_ok($d, 'nova_senha'), 'nova_senha');
+    elseif (!senha_forte((string)$d['senha'], $u)) throw new Aviso('Senha fraca para administrar. Crie uma nova.', 'senha');
     return ativar_dados($u);
 }
 /** O celular mostrou o código certo: grava, entrega os reservas e entra. */
