@@ -30,6 +30,8 @@ try {
         || ($origem !== '' && parse_url($origem, PHP_URL_HOST) !== dominio())) throw new Aviso('Pedido inválido.');
     $d = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($d)) $d = [];
+    // Fim da atualização: o banco se ajusta antes de qualquer consulta, porque o código já é o novo.
+    if ($rota === 'sistema_concluir' && esquema_pendente(db())) esquema_migrar(db());
     $nivel = ROTAS[$rota];
     $args = [$d];
     if ($nivel > 0) {

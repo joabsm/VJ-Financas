@@ -1,5 +1,5 @@
 {
-    "versao": "1.3.0",
+    "versao": "1.3.1",
     "data": "2026-12-23",
     "php": "8.0.0",
     "novidades": [
@@ -10,7 +10,7 @@
     ],
     "arquivos": {
         ".htaccess": "524207313c2334e2b4d3bbb0aae4a6970285095e9bad71da9db7a881a695325d",
-        "api.php": "2873c22ae350ed6faa03ed3f5c8fe86ae52cb91c8310518284f1f0d90e81561e",
+        "api.php": "99ecb220ebcb299eab51504511f5a403bf9ea649e4dd082360a3e81e17851231",
         "app/.htaccess": "fa28d421a28ed9b6f4b997d5119c2b8adbacff6e2dd119a179b71230f9664934",
         "app/acesso.php": "724398001b940fd7721aaa5b909424fa3faafb97aaed759fa27cb00168e027d1",
         "app/assinaturas.php": "90e2781a24f82b7ea0f075e9d40c181298472c9b6a2101e0733e7bdb1bf40294",
@@ -61,7 +61,7 @@
         "painel/api.php": "0941ada1ac1381ed977ffc63af3ed6ca011991af3617c0f817ccf11ac4abe307",
         "painel/backup.php": "2f3d7781c42b15a2248e6d287c742f1b3376e3698deed4680a2d4e2c28ad4ace",
         "painel/index.php": "6a695628c3898dfc79ba94c0671a9b6a9ba65c919ae0bc3e9fe3eb602bba9c14",
-        "restaurar.php": "5dfd1c8f9638e940f596f7234f5c3c53416fcdee6997de9cc002b1ccacce4e62",
+        "restaurar.php": "74b520b046663566c5f23768e96ce54abf7cb7d16b82927c38a96e5f0ce193c3",
         "sw.js": "ac716abffbc16073701b522136d51919bbd1b0297b2746603547bf687c0873d2"
     }
 }
