@@ -116,7 +116,7 @@ async function mostrar(itens, config, repetir = false) {
 }
 /** Mensagem pronta: código para apagar a conta, Pix gerado. A mesma etiqueta não aparece duas vezes. */
 async function recado(m) {
-  await self.registration.showNotification(m.titulo, { body: m.texto, ...await figuras(), lang: 'pt-BR', tag: m.tag, renotify: true, requireInteraction: m.tag === 'vj-codigo', data: { id: m.id || '' } });
+  await self.registration.showNotification(m.titulo, { body: m.texto, ...await figuras(), lang: 'pt-BR', tag: m.tag, renotify: true, requireInteraction: m.tag === 'vj-codigo', data: { id: m.id || '', ir: m.ir || '' } });
 }
 async function lembrar() {
   const a = await ler('agenda');
@@ -144,8 +144,16 @@ self.addEventListener('message', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const { id = '', p = '' } = e.notification.data || {}, pagar = e.action === 'pagar';
+  const { id = '', p = '', ir = '' } = e.notification.data || {}, pagar = e.action === 'pagar';
   e.waitUntil((async () => {
+    // Suporte e falhas dizem para onde ir: aplicativo ou administração, sempre dentro desta pasta.
+    if (ir) {
+      const para = new URL(ir, location), pasta = (u) => u.pathname.replace(/index\.php$/, '');
+      if (para.origin !== location.origin || !para.pathname.startsWith(new URL('./', location).pathname)) return;
+      const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((x) => pasta(new URL(x.url)) === pasta(para));
+      if (c) { await c.focus(); c.postMessage({ tipo: 'ir', hash: para.hash }); } else await self.clients.openWindow(para.href);
+      return;
+    }
     const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((x) => [new URL('./', location).pathname, new URL('./index.php', location).pathname].includes(new URL(x.url).pathname));
     if (c) { await c.focus(); c.postMessage({ tipo: 'abrir', id, p, pagar }); return; }
     await self.clients.openWindow('./index.php?aviso=' + encodeURIComponent(id) + '&p=' + p + (pagar ? '&pagar=1' : ''));

@@ -75,3 +75,12 @@
 - Chave em cada lançamento para enviar ou não, e aviso do que já estava lançado nos dois
 - A cópia só muda no Pessoal de quem lançou; a divisão de A dois continua sendo do Conjunto
 - Administração como aplicativo separado, com ícone próprio
+
+## 11. Suporte com código e print (1.10): pronta
+- Cada falha ganha um código (VJ-1021), no servidor e no aparelho; a pessoa avisa o suporte com um toque, já com tela, hora, versão e aparelho
+- Página Falhas na administração: quantas vezes, com quantas pessoas, em que tela, desde quando; marcar em que versão foi corrigida avisa quem relatou
+- Print na conversa, com partes cobertas antes de sair do aparelho
+- Andamento da conversa: Aberta, Em análise e Resolvida; respostas prontas
+- Notificação de mensagem e de falha nova para quem administra, e de resposta para quem usa
+- Ficha do usuário com aparelhos, versão, instalação, notificações e últimas falhas
+- Mensagens de erro são guardadas sem valores, e-mails nem textos digitados

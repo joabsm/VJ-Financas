@@ -5,7 +5,7 @@ const destrancar = async () => null;
 const jaVolto = () => {};
 const P = {};
 // O quarto item: só no menu do computador; no celular a página abre por dentro da aba indicada.
-const ABAS = [['', 'Início', 'house'], ['usuarios', 'Usuários', 'users'], ['suporte', 'Suporte', 'chat-circle-dots'], ['assinaturas', 'Assinaturas', 'crown-simple'], ['pix', 'Pix', 'pix-logo', 'assinaturas'], ['sistema', 'Sistema', 'shield-check']];
+const ABAS = [['', 'Início', 'house'], ['usuarios', 'Usuários', 'users'], ['suporte', 'Suporte', 'chat-circle-dots'], ['falhas', 'Falhas', 'bug', 'suporte'], ['assinaturas', 'Assinaturas', 'crown-simple'], ['pix', 'Pix', 'pix-logo', 'assinaturas'], ['sistema', 'Sistema', 'shield-check']];
 const NOME_SIT = { livre: ['Livre', ''], cortesia: ['Cortesia', 'paga'], ativa: ['Ativa', 'paga'], teste: ['Teste', 'aberta'], tolerancia: ['Atrasada', 'fechada'], vencida: ['Vencida', 'atrasada'] };
 const SIT_USUARIO = { espera: ['Esperando', 'fechada'], bloqueado: ['Suspensa', 'atrasada'] };
 const selo = ([n, c]) => html`<span class="selo estado ${c}">${n}</span>`;
@@ -114,10 +114,11 @@ function montar() {
   ir();
   vigiar();
   // Em segundo plano: Pix que caíram enquanto ninguém olhava e lembretes que faltam enviar.
+  setTimeout(avisarOutroLado, 2500);
   setTimeout(() => pedir('pix_varrer').then((r) => { if (r.mudou) VJ.atualizar(); }).catch(() => {}), 900);
 }
 function ir() {
-  const k = location.hash.replace(/^#\/?/, '').split('/')[0], t = P[k] ? k : '';
+  const [k, id] = location.hash.replace(/^#\/?/, '').split('/'), t = P[k] ? k : '';
   const mudou = VJ.tela !== t || !$('#tela').childElementCount;
   VJ.tela = t;
   $$('[data-ir]').forEach((a) => {
@@ -128,11 +129,14 @@ function ir() {
   if (mudou) { scrollTo(0, 0); $('#tela').replaceChildren(); }
   pontos();
   P[t]($('#tela'), mudou);
+  // Veio da notificação ou de um código: abre direto e deixa o endereço limpo.
+  if (Number(id) && { suporte: 1, falhas: 1 }[t]) { history.replaceState(history.state, '', '#/' + t); t === 'suporte' ? abrirChamadoP(Number(id)) : abrirFalha(Number(id)); }
 }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.tipo === 'ir' && e.data.hash) location.hash = e.data.hash; });
 VJ.atualizar = () => P[VJ.tela]?.($('#tela'), false);
 function pontos(f) {
   if (f) VJ.e.fila = f;
-  for (const k of ['usuarios', 'suporte', 'assinaturas']) $$(`[data-ir=${k}]`).forEach((a) => a.classList.toggle('aviso-novo', VJ.e.fila[k] > 0));
+  for (const k of ['usuarios', 'suporte', 'falhas', 'assinaturas']) $$(`[data-ir=${k}]`).forEach((a) => a.classList.toggle('aviso-novo', VJ.e.fila[k] > 0 || (k === 'suporte' && VJ.e.fila.falhas > 0 && !!a.closest('.barra'))));
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-sair]')) pedir('sair').catch(() => {}).finally(() => location.replace('./')); });
 /** Parado por 15 minutos o servidor fecha a sessão; a tela fecha junto para não deixar nada à vista. */
@@ -152,11 +156,12 @@ const pessoaP = (x, cl = '') => pessoa({ id: 0, nome: x.nome, cor: x.cor || '#64
 
 /* ---------- início ---------- */
 P[''] = (el) => carregar(el, 'resumo', {}, (r) => {
-  const mes = r.meses.at(-1), fila = r.espera.length + r.conferir.length + r.chamados.length + (r.mp_erro ? 1 : 0);
+  const mes = r.meses.at(-1), nf = r.fila.falhas, fila = r.espera.length + r.conferir.length + r.chamados.length + (r.mp_erro ? 1 : 0) + nf;
   por(el, html`${topoP('Administração', html`<div class="trio"><div><small>Usuários</small><span class="n">${r.usuarios}</span></div><div class="g"><small>Recebido em ${MESES[mes.mes.slice(5) - 1]}</small>${contador(mes.receita, 'livre')}</div><div><small>Na semana</small><span class="n">${r.usando}</span></div></div>`)}
     <div class="pagina duas"><div class="folga">
       <section class="bloco"><header><h2>Para resolver</h2></header>${fila ? html`<div class="papel">
         ${r.mp_erro && html`<a class="item" href="#/pix">${disco('pix-logo', '#D6456B', 'p')}<span class="meio"><b>Problema no Pix</b><span class="sub"><span>${r.mp_erro.texto}</span></span></span>${ic('caret-right')}</a>`}
+        ${nf > 0 && html`<a class="item" href="#/falhas">${disco('bug', '#D6456B', 'p')}<span class="meio"><b>${nf} ${nf > 1 ? 'falhas novas' : 'falha nova'}</b></span>${ic('caret-right')}</a>`}
         ${r.espera.map((u) => html`<div class="item">${pessoaP(u)}<span class="meio"><b>${u.nome}</b><span class="sub"><span>Quer entrar</span></span></span><button type="button" class="abrir" data-u="${u.id}" aria-label="Abrir ${u.nome}"></button><button type="button" class="bt cheio curto" data-libera="${u.id}">Liberar</button></div>`)}
         ${r.conferir.map(linhaConferir)}
         ${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${pessoaP(c)}<span class="meio"><b>${c.nome}</b><span class="sub"><span>${c.assunto}, ${quando(c.mexido_em).toLowerCase()}</span></span></span><span class="bt leve curto">Responder</span></button>`)}</div>`
@@ -228,7 +233,9 @@ async function abrirUsuario(id) {
       ${!u.admin && html`<section class="bloco"><header><h2>Assinatura</h2><button type="button" class="bt texto" data-at="assinatura">Editar</button></header><div class="papel" style="${borda}"><div class="item">${disco('crown-simple', '#D9A21B', 'p')}<span class="meio"><b>${p?.cortesia ? 'Cortesia' : p?.plano || 'Sem plano'}</b><span class="sub">${a.por ? `Pela assinatura de ${a.por}` : p?.ate ? `Até ${curta(p.ate)}` : a.ate ? `Até ${curta(a.ate)}` : 'Sem vencimento'}</span></span>${r.cobranca && selo(NOME_SIT[a.situacao])}</div>
         ${r.planos.length > 0 && html`${r.pix === 'mp' && linhaP('pix-logo', r.aberta ? 'Pix aberto' : 'Gerar Pix', 'pix', r.aberta && din(r.aberta.valor, 'livre'), '#12A594')}${linhaP('hand-coins', 'Registrar pagamento', 'pagamento', '', '#00A96B')}`}</div></section>`}
       ${r.pagamentos.length > 0 && html`<section class="bloco"><header><h2>Pagamentos</h2></header><div class="papel" style="${borda}">${r.pagamentos.map(linhaPago)}</div></section>`}
-      ${r.chamados.length > 0 && html`<section class="bloco"><header><h2>Conversas</h2></header><div class="papel" style="${borda}">${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco('chat-circle-dots', '#2B59C3', 'p')}<span class="meio"><b>${c.assunto}</b><span class="sub">${quando(c.mexido_em)}</span></span>${c.resolvido ? html`<span class="selo">${ic('check')}</span>` : ''}${ic('caret-right')}</button>`)}</div></section>`}
+      ${r.chamados.length > 0 && html`<section class="bloco"><header><h2>Conversas</h2></header><div class="papel" style="${borda}">${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco('chat-circle-dots', '#2B59C3', 'p')}<span class="meio"><b>${c.assunto}</b><span class="sub">${quando(c.mexido_em)}</span></span>${seloAndamento(c.resolvido ? 2 : c.andamento)}${ic('caret-right')}</button>`)}</div></section>`}
+      ${r.sessoes.length > 0 && html`<section class="bloco"><header><h2>Aparelhos</h2></header><div class="papel" style="${borda}">${r.sessoes.map((s) => html`<div class="item aparelho">${disco(/Windows|Mac|Linux/.test(s.aparelho) ? 'monitor-play' : 'device-mobile', '#64748B', 'p')}<span class="meio"><b>${s.aparelho}</b><span class="sub"><span>${quando(s.visto_em)}</span></span><span class="marcas">${s.versao ? html`<span class="selo n ${s.versao !== r.versao && 'atraso'}">${s.versao}${s.versao !== r.versao && ', desatualizado'}</span>` : html`<span class="selo">Sem versão</span>`}<span class="selo">${s.modo === 'app' ? 'Instalado' : 'No navegador'}</span><span class="selo ${s.avisos ? 'certo' : ''}">${ic(s.avisos ? 'bell-ringing' : 'bell')}${s.avisos ? 'Notificações' : 'Sem notificações'}</span></span></span></div>`)}</div></section>`}
+      ${r.falhas.length > 0 && html`<section class="bloco"><header><h2>Falhas</h2></header><div class="papel" style="${borda}">${r.falhas.map((x) => html`<button type="button" class="item" data-falha="${x.id}">${disco('bug', x.corrigida ? '#64748B' : '#D6456B', 'p')}<span class="meio"><b class="n">${x.codigo}</b><span class="sub"><span>${[x.acao || x.tela, x.vezes > 1 && `${x.vezes} vezes`].filter(Boolean).join(', ')}</span></span></span><span class="fim"><small>${quando(x.quando).split(',')[0]}</small></span>${ic('caret-right')}</button>`)}</div></section>`}
       ${!u.admin && html`<section class="bloco"><header><h2>Conta</h2></header><div class="papel" style="${borda}">${linhaP('key', 'Código para nova senha', 'codigo', '', '#6B4BD8')}${u.aparelhos > 0 && linhaP('devices', 'Desconectar aparelhos', 'desconectar', html`<span class="n" style="color:var(--tinta2)">${u.aparelhos}</span>`, '#64748B')}
         ${u.situacao === 'bloqueado' ? linhaP('check-circle', 'Reativar', 'ativo', '', '#00A96B') : linhaP('prohibit', 'Suspender', 'bloqueado', '', '#E8743B')}${linhaP('trash', 'Apagar conta', 'apagar', '', '#C8323E')}</div></section>`}</div>`);
   };
@@ -236,7 +243,9 @@ async function abrirUsuario(id) {
   f.el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-at]'), c = e.target.closest('[data-c]'), x = e.target.closest('[data-estorno]'), k = e.target.closest('[data-cob]'), u = r.usuario, reler = async () => { if (!f.saindo) ver(await pedir('usuario', { id })); };
     if (k) return abrirPix(Number(k.dataset.cob), reler, false);
+    const fa = e.target.closest('[data-falha]');
     if (c) return abrirChamadoP(Number(c.dataset.c));
+    if (fa) return abrirFalha(Number(fa.dataset.falha));
     try {
       if (x && await perguntar('Estornar este pagamento?', [{ nome: 'Estornar', valor: 1, cl: 'leve perigo' }])) { await pedir('pagamento_estornar', { pagamento: Number(x.dataset.estorno) }); ver(await pedir('usuario', { id })); avisar('Pagamento estornado'); }
       switch (b?.dataset.at) {
@@ -299,20 +308,101 @@ async function abrirConvites() {
 let verResolvidas = false;
 P.suporte = (el) => carregar(el, 'suporte', { resolvidos: verResolvidas }, (r) => {
   por(el, html`${topoP('Suporte')}<div class="pagina estreita">${seg('res', [['', 'Abertas'], ['1', 'Resolvidas']], verResolvidas ? '1' : '')}
-    ${r.chamados.length ? html`<div class="papel">${r.chamados.map((c) => html`<button type="button" class="item ${c.novo && 'nova'}" data-c="${c.id}">${pessoaP(c, 'm')}<span class="meio"><b>${c.nome}</b><span class="sub"><span>${c.ultima}</span></span></span><span class="fim"><small>${quando(c.mexido_em).split(',')[0]}</small><span class="selo ${c.novo && 'cheio'}">${c.assunto}</span></span></button>`)}</div>` : html`<div class="papel vazio">${ic('check-circle-cheio', 'tudo-certo')}<span>Nenhuma conversa</span></div>`}</div>`);
+    ${r.falhas > 0 && !verResolvidas && html`<a class="papel item so-estreito" href="#/falhas">${disco('bug', '#D6456B', 'p')}<span class="meio"><b>Falhas</b></span><span class="selo ${r.fila.falhas > 0 && 'atraso'}">${r.falhas}</span>${ic('caret-right')}</a>`}
+    ${r.chamados.length ? html`<div class="papel">${r.chamados.map((c) => html`<button type="button" class="item ${c.novo && 'nova'}" data-c="${c.id}">${pessoaP(c, 'm')}<span class="meio"><b>${c.nome}</b><span class="sub"><span>${c.ultima}</span></span></span><span class="fim"><small>${quando(c.mexido_em).split(',')[0]}</small><span class="selo ${c.novo ? 'cheio' : c.andamento ? 'estado fechada' : ''}">${!c.novo && c.andamento ? 'Em análise' : c.assunto}</span></span></button>`)}</div>` : html`<div class="papel vazio">${ic('check-circle-cheio', 'tudo-certo')}<span>Nenhuma conversa</span></div>`}</div>`);
   ligarSeg($('.seg', el), (v) => { verResolvidas = v === '1'; P.suporte(el); });
   el.onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) abrirChamadoP(Number(c.dataset.c)); };
 });
 async function abrirChamadoP(id) {
-  let r;
+  let r, aberto = false;
   try { r = await pedir('suporte_ver', { id }); } catch (e) { return falhou(e); }
-  const c = r.chamado;
-  const f = abrirConversa({ titulo: c.nome, r, meu: true, enviar: (texto) => pedir('suporte_responder', { id, texto }), ler: () => pedir('suporte_ver', { id, quieto: 1 }), aoFechar: () => VJ.atualizar(),
-    topo: (x) => { pontos(x.fila); return html`<div class="sobre-chamado"><span class="selo">${x.chamado.assunto}</span><span class="selo">${x.chamado.aparelho}</span><span class="selo">Versão ${x.chamado.versao}</span><button type="button" class="bt texto" data-res="${x.chamado.resolvido ? '' : '1'}">${ic(x.chamado.resolvido ? 'arrow-counter-clockwise' : 'check')}${x.chamado.resolvido ? 'Reabrir' : 'Resolver'}</button></div>`; } });
-  $('.topo-conversa', f.el).addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-res]');
-    if (!b) return;
-    try { const x = await pedir('suporte_resolver', { id, resolvido: !!b.dataset.res }); if (b.dataset.res) { await f.fechar(); avisar('Conversa resolvida'); } else f.ver(x); } catch (y) { falhou(y); }
+  const c = r.chamado, dado = (n, v) => v && html`<div><dt>${n}</dt><dd>${v}</dd></div>`;
+  const f = abrirConversa({ titulo: c.nome, r, meu: true, enviar: (m) => pedir('suporte_responder', { id, ...m }), ler: () => pedir('suporte_ver', { id, quieto: 1 }), prontas: abrirRespostas, aoFechar: () => VJ.atualizar(),
+    topo: (x) => {
+      pontos(x.fila);
+      const k = x.chamado, s = k.situacao || { versao: k.versao, navegador: k.aparelho };
+      return html`${seg('andamento', [['0', 'Aberta'], ['1', 'Em análise'], ['2', 'Resolvida']], String(k.andamento))}
+        <div class="sobre-chamado">${k.codigo ? html`<button type="button" class="selo atraso toca" data-falha>${ic('bug')}${k.codigo}</button>` : html`<span class="selo">${k.assunto}</span>`}${k.corrigido && html`<span class="selo certo n">${ic('check')}${k.corrigido}</span>`}<button type="button" class="selo toca" data-ficha>${ic('user')}Ficha</button><button type="button" class="selo toca" data-situacao aria-expanded="${String(aberto)}">${ic('device-mobile')}Situação${ic('caret-down')}</button></div>
+        <dl class="dados-pix situacao" ${!aberto && new Trecho('hidden')}>${dado('Tela', s.tela)}${dado('Ação', s.acao)}${dado('Quando', s.quando && quando(s.quando))}${dado('Versão', s.versao)}${dado('Aparelho', s.navegador)}${dado('Aplicativo', s.instalado === undefined ? '' : s.instalado ? 'Instalado' : 'No navegador')}${dado('Notificações', s.avisos === undefined ? '' : s.avisos ? 'Ligadas' : 'Desligadas')}</dl>`;
+    },
+    aoTopo: (el, ver) => ligarSeg($('.seg', el), async (v) => { try { ver(await pedir('suporte_andamento', { id, andamento: Number(v) })); if (v === '2') avisarOutroLado(); } catch (y) { falhou(y); } }) });
+  $('.topo-conversa', f.el).addEventListener('click', (e) => {
+    if (e.target.closest('[data-falha]')) return abrirFalha(c.falha_id);
+    if (e.target.closest('[data-ficha]')) return abrirUsuario(c.usuario_id);
+    const s = e.target.closest('[data-situacao]');
+    if (s) { aberto = !aberto; s.setAttribute('aria-expanded', aberto); $('.situacao', f.el).hidden = !aberto; }
+  });
+}
+/** Respostas prontas: um toque põe no campo; a lista é de quem administra. */
+async function abrirRespostas(usar) {
+  let l, edita = false;
+  try { l = (await pedir('suporte_respostas')).lista; } catch (e) { return falhou(e); }
+  const f = folha('Respostas prontas', '', { classe: 'pequena' });
+  const ver = () => por($('.rolagem', f.el), html`<div class="forma">${l.length > 0 && html`<div class="papel" style="${borda}">${l.map((t, i) => html`<div class="item resposta"><button type="button" class="meio" data-usar="${i}">${t}</button>${edita && html`<button type="button" class="redondo" data-tira="${i}" aria-label="Apagar">${ic('trash')}</button>`}</div>`)}</div>`}
+    ${edita ? html`<form class="forma"><label class="campo"><span>Nova resposta</span><textarea name="texto" rows="3" maxlength="600" required></textarea></label><button class="bt cheio" type="submit">Adicionar</button></form>` : html`<button type="button" class="bt texto" data-edita style="justify-self:center">Editar</button>`}</div>`);
+  ver();
+  const gravar = async (n) => { l = (await pedir('suporte_respostas', { lista: n })).lista; ver(); };
+  f.el.addEventListener('click', async (e) => {
+    const u = e.target.closest('[data-usar]'), t = e.target.closest('[data-tira]');
+    if (e.target.closest('[data-edita]')) { edita = true; ver(); }
+    if (t) try { await gravar(l.filter((_, i) => i !== Number(t.dataset.tira))); } catch (y) { falhou(y); }
+    if (u && !edita) { const x = l[u.dataset.usar]; await f.fechar(); usar(x); }
+  });
+  f.el.addEventListener('submit', async (e) => { e.preventDefault(); const x = e.target.elements.texto.value.trim(); if (x) try { await gravar([...l, x]); } catch (y) { falhou(y); } });
+}
+
+/* ---------- falhas ---------- */
+let verCorrigidas = false;
+const ORIGEM = { servidor: 'Servidor', aparelho: 'Aparelho' };
+const vezes = (f) => `${f.vezes} ${f.vezes > 1 ? 'vezes' : 'vez'}`, gente = (f) => f.pessoas ? `${f.pessoas} ${f.pessoas > 1 ? 'pessoas' : 'pessoa'}` : 'Fora da conta';
+const seloFalha = (f) => f.corrigida ? html`<span class="selo certo n">${ic('check')}${f.corrigida}</span>` : f.voltou ? html`<span class="selo atraso">Voltou</span>` : !f.vista ? html`<span class="selo cheio">Nova</span>` : '';
+P.falhas = (el) => carregar(el, 'falhas', { corrigidas: verCorrigidas }, (r) => {
+  por(el, html`${topoP('Falhas')}<div class="pagina estreita larga">${seg('cor', [['', `Abertas (${r.abertas})`], ['1', `Corrigidas (${r.corrigidas})`]], verCorrigidas ? '1' : '')}
+    ${r.falhas.length ? html`<div class="papel lista-falhas">${r.falhas.map((f) => html`<button type="button" class="item" data-f="${f.id}">${disco('bug', f.corrigida ? '#64748B' : '#D6456B', 'p')}<span class="meio"><b>${f.acao || f.tela || ORIGEM[f.origem]}</b><span class="sub"><span><span class="n">${f.codigo}</span>, ${vezes(f)}, ${gente(f).toLowerCase()}</span></span></span><span class="so-largo tecnico">${f.texto}</span><span class="fim"><small>${quando(f.ultima)}</small>${seloFalha(f)}</span></button>`)}</div>`
+    : html`<div class="papel vazio">${ic('check-circle-cheio', 'tudo-certo')}<span>Nenhuma falha</span></div>`}
+    ${r.registro.length > 0 && !verCorrigidas && html`<div class="papel">${linhaP('file-text', 'Registro do servidor', 'registro', html`<span class="selo">${r.registro.length}</span>`, '#64748B')}</div>`}</div>`);
+  ligarSeg($('.seg', el), (v) => { verCorrigidas = v === '1'; P.falhas(el); });
+  el.onclick = (e) => { const f = e.target.closest('[data-f]'); if (f) abrirFalha(Number(f.dataset.f)); if (e.target.closest('[data-at=registro]')) abrirRegistro(r); };
+});
+async function abrirFalha(id) {
+  let r;
+  try { r = await pedir('falha', { id }); } catch (e) { return falhou(e); }
+  const f = folha('Falha', '', { aoFechar: () => VJ.atualizar() });
+  const dia = (s) => quando(s);
+  const ver = (n) => {
+    r = n;
+    const x = r.falha;
+    pontos(r.fila);
+    por($('.rolagem', f.el), html`<div class="forma" style="gap:20px"><div class="ficha-falha"><h2 class="n">${x.codigo}</h2>${seloFalha({ ...x, vista: 1 })}<span class="selo">${ORIGEM[x.origem]}</span></div>
+      <pre class="tecnico">${x.texto}${x.onde && `\n${x.onde}`}</pre>
+      <dl class="dados-pix"><div><dt>Aconteceu</dt><dd>${vezes(x)}, ${gente(x).toLowerCase()}</dd></div><div><dt>Primeira</dt><dd>${dia(x.primeira)}</dd></div><div><dt>Última</dt><dd>${dia(x.ultima)}</dd></div>${x.versao && html`<div><dt>Versão</dt><dd class="n">${x.versao}</dd></div>`}</dl>
+      <div class="dupla"><button type="button" class="bt leve" data-copiar>${ic('copy')}Copiar</button>${x.corrigida ? html`<button type="button" class="bt leve" data-reabrir>${ic('arrow-counter-clockwise')}Reabrir</button>` : html`<button type="button" class="bt cheio" data-corrigir>${ic('check')}Corrigida</button>`}</div>
+      ${r.chamados.length > 0 && html`<section class="bloco"><header><h2>Conversas</h2></header><div class="papel" style="${borda}">${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${pessoaP(c)}<span class="meio"><b>${c.nome}</b><span class="sub">${quando(c.mexido_em)}</span></span>${seloAndamento(c.resolvido ? 2 : c.andamento)}${ic('caret-right')}</button>`)}</div></section>`}
+      ${r.casos.length > 0 && html`<section class="bloco"><header><h2>Últimos casos</h2></header><div class="papel" style="${borda}">${r.casos.map((c) => { const m = html`${pessoaP({ nome: c.nome || '?', cor: c.cor })}<span class="meio"><b>${c.nome || 'Fora da conta'}</b><span class="sub"><span>${[c.tela, c.acao !== c.tela && c.acao].filter(Boolean).join(', ')}</span></span><span class="marcas"><span class="selo n">${c.versao || '?'}</span><span class="selo">${c.navegador}</span>${c.instalado && html`<span class="selo">Instalado</span>`}</span></span><span class="fim"><small>${quando(c.quando)}</small></span>`; return c.usuario_id ? html`<button type="button" class="item aparelho" data-u="${c.usuario_id}">${m}</button>` : html`<div class="item aparelho">${m}</div>`; })}</div></section>`}
+      <button type="button" class="bt texto" style="justify-self:center;color:var(--despesa)" data-apagar>Apagar</button></div>`);
+  };
+  ver(r);
+  f.el.addEventListener('click', async (e) => {
+    const x = r.falha, c = e.target.closest('[data-c]'), u = e.target.closest('[data-u]'), re = e.target.closest('[data-reabrir]');
+    if (c) return abrirChamadoP(Number(c.dataset.c));
+    if (u) return abrirUsuario(Number(u.dataset.u));
+    if (e.target.closest('[data-copiar]')) copiar(`${x.codigo} (${x.origem}), VJ Finanças ${r.versao}, PHP ${r.php}\n${x.texto}\n${x.onde}\n${vezes(x)}, ${gente(x).toLowerCase()}, última em ${x.ultima}\n` + r.casos.slice(0, 5).map((k) => [k.quando, k.tela, k.acao, k.versao, k.navegador, k.instalado ? 'instalado' : ''].filter(Boolean).join(', ')).join('\n'));
+    if (re) comBotao(re, async () => ver(await pedir('falha_corrigir', { id, reabrir: 1 })));
+    if (e.target.closest('[data-corrigir]')) {
+      const g = folha('Corrigida', html`<form class="forma">${campo('versao', 'Na versão', { valor: r.versao, required: true, inputmode: 'decimal', autocomplete: 'off', maxlength: 11 })}<button class="bt cheio" type="submit">Salvar</button></form>`, { classe: 'pequena' });
+      ligarForma($('form', g.el), async (d) => { const n = r.chamados.filter((k) => !k.resolvido).length; ver(await pedir('falha_corrigir', { id, ...d })); await g.fechar(); avisar(n ? `${n > 1 ? `${n} pessoas avisadas` : 'Pessoa avisada'}` : 'Salvo'); if (n) avisarOutroLado(); });
+    }
+    if (e.target.closest('[data-apagar]') && await perguntar(`Apagar ${x.codigo}?`, [{ nome: 'Apagar', valor: 1, cl: 'leve perigo' }])) try { await pedir('falha_apagar', { id }); await f.fechar(); } catch (y) { falhou(y); }
+  });
+}
+/** O que ficou só no arquivo, porque o banco não respondia na hora. */
+function abrirRegistro(r) {
+  const f = folha('Registro do servidor', html`<div class="forma"><div class="papel" style="${borda}">${r.registro.map((x) => html`<div class="item reg">${disco('warning-circle', '#D6456B', 'p')}<span class="meio"><span class="alvo">${x.texto}</span><span class="sub"><span>${quando(x.quando)}</span>${x.vezes > 1 && html`<span>${x.vezes} vezes</span>`}</span></span></div>`)}</div>
+    <div class="dupla"><button type="button" class="bt cheio" data-c>${ic('copy')}Copiar</button><button type="button" class="bt leve" data-l>${ic('trash')}Limpar</button></div></div>`, { aoFechar: () => VJ.atualizar() });
+  f.el.addEventListener('click', (e) => {
+    const l = e.target.closest('[data-l]');
+    if (e.target.closest('[data-c]')) copiar(`VJ Finanças ${r.versao}, PHP ${r.php}\n` + r.registro.map((x) => `${x.quando} ${x.texto}${x.vezes > 1 ? ` (${x.vezes} vezes)` : ''}`).join('\n'));
+    if (l) comBotao(l, async () => { await pedir('falhas', { limpar_registro: true }); await f.fechar(); });
   });
 }
 
@@ -456,8 +546,8 @@ function editarResponsavel(r) {
 
 /* ---------- sistema ---------- */
 P.sistema = async (el, mudou) => {
-  let g, s;
-  try { [g, s] = await Promise.all([pedir('regras'), pedir('seguranca')]); } catch (e) { return falhou(e); }
+  let g, s, av;
+  try { [g, s, av] = await Promise.all([pedir('regras'), pedir('seguranca'), pedir('avisos_opcoes')]); } catch (e) { return falhou(e); }
   if (VJ.tela !== 'sistema') return;
   const r = g.regras;
   let l = s.registro;
@@ -466,16 +556,20 @@ P.sistema = async (el, mudou) => {
     <section class="bloco"><header><h2>Quem pode criar conta</h2></header><div class="papel pad">${seg('cadastro', [['convite', 'Convidados'], ['aprovacao', 'Com liberação'], ['aberto', 'Todos']], r.cadastro)}</div></section>
     <section class="bloco"><header><h2>Regras</h2></header><form class="papel pad forma"><div class="dupla">${campo('teste', 'Dias de teste', { tipo: 'number', valor: r.teste, min: 0, max: 365, inputmode: 'numeric', required: true })}${campo('tolerancia', 'Dias de atraso', { tipo: 'number', valor: r.tolerancia, min: 0, max: 60, inputmode: 'numeric', required: true })}</div>${campo('contato', 'WhatsApp do suporte', { tipo: 'tel', valor: r.contato.replace(/^55/, ''), inputmode: 'tel', placeholder: '(99) 99999-9999', autocomplete: 'off' })}<button class="bt leve" type="submit">Salvar</button></form></section>
     ${!instalado() && html`<div class="papel so-estreito"><button type="button" class="item" data-instalar>${disco('download-simple', '#6B4BD8', 'p')}<span class="meio"><b>Instalar no aparelho</b></span>${ic('caret-right')}</button></div>`}
-    <section class="bloco"><header><h2>Segurança</h2></header><div class="papel">${linhaP('device-mobile', 'Trocar celular da verificação', 'trocar', '', '#6B4BD8')}${linhaP('password', 'Códigos reserva', 'reservas', html`<span class="selo ${s.reservas < 3 && 'atraso'}">${s.reservas}</span>`, '#00A96B')}${linhaP('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}${linhaP('warning-circle', 'Falhas', 'falhas', s.falhas > 0 ? html`<span class="selo atraso">${s.falhas}</span>` : html`<span style="color:var(--tinta2)">Nenhuma</span>`, '#D6456B')}</div></section>
+    <section class="bloco"><header><h2>Notificações</h2></header><div class="papel">${av.aparelhos ? html`<label class="item" style="cursor:pointer">${disco('chat-circle-dots', '#2B59C3', 'p')}<span class="meio"><b>Mensagens do suporte</b></span><input type="checkbox" class="chave" data-aviso="mensagens" ${av.mensagens && new Trecho('checked')}></label>
+      <label class="item" style="cursor:pointer">${disco('bug', '#D6456B', 'p')}<span class="meio"><b>Falhas novas</b></span><input type="checkbox" class="chave" data-aviso="falhas" ${av.falhas && new Trecho('checked')}></label>${linhaP('bell-ringing', 'Testar', 'testar', html`<span style="color:var(--tinta2)">${av.aparelhos} ${av.aparelhos > 1 ? 'aparelhos' : 'aparelho'}</span>`, '#6B4BD8')}`
+    : html`<a class="item" href="../index.php#/ajustes">${disco('bell', '#64748B', 'p')}<span class="meio"><b>Ligar no aplicativo</b></span><span class="selo atraso">Desligadas</span>${ic('caret-right')}</a>`}</div></section>
+    <section class="bloco"><header><h2>Segurança</h2></header><div class="papel">${linhaP('device-mobile', 'Trocar celular da verificação', 'trocar', '', '#6B4BD8')}${linhaP('password', 'Códigos reserva', 'reservas', html`<span class="selo ${s.reservas < 3 && 'atraso'}">${s.reservas}</span>`, '#00A96B')}${linhaP('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}</div></section>
     <section class="bloco"><header><h2>Termos e privacidade</h2></header><div class="papel">${linhaP('identification-card', 'Responsável', 'resp', r.responsavel ? html`<span style="color:var(--tinta2)">${r.responsavel.split(' ')[0]}</span>` : html`<span class="selo atraso">Falta</span>`, '#2B59C3')}<a class="item" href="../termos.php" target="_blank">${disco('file-text', '#64748B', 'p')}<span class="meio"><b>Termos de uso</b></span>${ic('arrow-square-out')}</a><a class="item" href="../privacidade.php" target="_blank">${disco('shield-check', '#64748B', 'p')}<span class="meio"><b>Privacidade</b></span>${ic('arrow-square-out')}</a></div></section>
     ${s.copias.length > 0 && html`<section class="bloco"><header><h2>Versões anteriores</h2></header><div class="papel">${s.copias.map((c) => html`<div class="item">${disco('clock', '#64748B', 'p')}<span class="meio"><b>${c.versao}</b><span class="sub">${quando(c.quando)}</span></span><button type="button" class="bt texto" data-volta="${c.arquivo}" data-v="${c.versao}">Restaurar</button></div>`)}</div></section>`}
   </div><div class="folga"><section class="bloco"><header><h2>Registro</h2><span class="selo estado ${s.integro ? 'paga' : 'atrasada'}">${ic(s.integro ? 'shield-check' : 'warning-circle')}${s.integro ? 'Íntegro' : 'Alterado'}</span></header><div class="papel registro">${l.map(linhaReg)}</div>${l.length === 15 && html`<button type="button" class="bt leve largo" data-antes style="margin-top:14px">Mostrar mais</button>`}</section></div></div>`);
   ligarSeg($('.seg', el), async (v) => { try { await pedir('regras_salvar', { cadastro: v }); avisar('Salvo'); } catch (e) { falhou(e); VJ.atualizar(); } });
   ligarForma($('form', el), async (d) => { await pedir('regras_salvar', d); avisar('Salvo'); });
+  $$('[data-aviso]', el).forEach((c) => c.addEventListener('change', async () => { try { await pedir('avisos_opcoes', Object.fromEntries($$('[data-aviso]', el).map((x) => [x.dataset.aviso, x.checked]))); avisar('Salvo'); } catch (e) { c.checked = !c.checked; falhou(e); } }));
   el.onclick = async (e) => {
     const at = e.target.closest('[data-at]')?.dataset.at, v = e.target.closest('[data-volta]'), m = e.target.closest('[data-antes]');
     try {
-      if (at === 'falhas') abrirFalhas();
+      if (at === 'testar') { const { enviados } = await pedir('avisos_testar'); avisar(enviados ? 'Notificação enviada' : 'Não chegou em nenhum aparelho', { ruim: !enviados }); }
       if (at === 'resp') editarResponsavel(r);
       if (at === 'trocar') trocarCelular(await pedir('verificacao_trocar'));
       if (at === 'reservas' && await perguntar('Gerar novos códigos reserva?', [{ nome: 'Gerar', valor: 1, cl: 'cheio' }], 'Os anteriores deixam de valer.')) { await mostrarReservas((await pedir('reservas')).reservas); VJ.atualizar(); }
@@ -485,20 +579,6 @@ P.sistema = async (el, mudou) => {
     } catch (x) { falhou(x); }
   };
 };
-/** O que deu errado no servidor, para copiar e mandar a quem cuida do sistema. */
-async function abrirFalhas() {
-  let r;
-  try { r = await pedir('falhas'); } catch (e) { return falhou(e); }
-  const f = folha('Falhas', '', { aoFechar: () => VJ.atualizar() });
-  const ver = () => por($('.rolagem', f.el), r.falhas.length ? html`<div class="forma"><div class="papel" style="${borda}">${r.falhas.map((x) => html`<div class="item reg">${disco('warning-circle', '#D6456B', 'p')}<span class="meio"><span class="alvo">${x.texto}</span><span class="sub"><span>${quando(x.quando)}</span>${x.vezes > 1 && html`<span>${x.vezes} vezes</span>`}</span></span></div>`)}</div>
-    <div class="dupla"><button type="button" class="bt cheio" data-c>${ic('copy')}Copiar</button><button type="button" class="bt leve" data-l>${ic('trash')}Limpar</button></div></div>` : html`<div class="papel vazio" style="box-shadow:none">${ic('check-circle-cheio', 'tudo-certo')}<span>Nenhuma falha</span></div>`);
-  ver();
-  f.el.addEventListener('click', (e) => {
-    const l = e.target.closest('[data-l]');
-    if (e.target.closest('[data-c]')) copiar(`VJ Finanças ${r.versao}, PHP ${r.php}\n` + r.falhas.map((x) => `${x.quando} ${x.texto}${x.vezes > 1 ? ` (${x.vezes} vezes)` : ''}`).join('\n'));
-    if (l) comBotao(l, async () => { r = await pedir('falhas', { limpar: true }); ver(); });
-  });
-}
 function trocarCelular(r) {
   const f = folha('Trocar celular', corpoCelular(r), { classe: 'pequena' });
   $('[data-chave]', f.el).onclick = () => copiar(r.chave);

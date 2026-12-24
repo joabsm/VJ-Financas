@@ -12,14 +12,17 @@ function marcarPontos() {
 
 /* ---------- suporte ---------- */
 const COR_ASSUNTO = { Dúvida: ['question', '#2B59C3'], Problema: ['wrench', '#D6456B'], Assinatura: ['crown-simple', '#D9A21B'], Sugestão: ['lightbulb', '#00A96B'] };
-TELAS.suporte = async (el, _, mudou) => {
+TELAS.suporte = async (el, resto, mudou) => {
   if (VJ.e.eu.admin) { location.hash = '#/'; return; }
+  // Veio da notificação: abre a conversa direto.
+  const id = Number(resto?.[0]);
+  if (id) { history.replaceState(history.state, '', '#/suporte'); abrirChamado(id); }
   const ver = (r) => {
     VJ.e.contato = r.contato;
-    VJ.e.suporte = r.chamados.filter((c) => c.novo).length;
+    VJ.e.suporte = r.chamados.filter((c) => c.novo && c.id !== id).length;
     marcarPontos();
     por(el, html`<div class="pagina estreita" style="padding-top:calc(18px + env(safe-area-inset-top))"><section class="bloco"><header><h2 style="font-size:26px">Suporte</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova conversa</button></header>
-      ${r.chamados.length ? html`<div class="papel">${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco(...(COR_ASSUNTO[c.assunto] || COR_ASSUNTO.Dúvida))}<span class="meio"><b>${c.assunto}</b><span class="sub"><span>${c.ultima}</span></span></span><span class="fim"><small>${quando(c.mexido_em).split(',')[0]}</small>${c.novo ? html`<span class="selo cheio">Nova</span>` : c.resolvido ? html`<span class="selo">${ic('check')}Resolvida</span>` : ''}</span></button>`)}</div>`
+      ${r.chamados.length ? html`<div class="papel">${r.chamados.map((c) => html`<button type="button" class="item" data-c="${c.id}">${disco(...(COR_ASSUNTO[c.assunto] || COR_ASSUNTO.Dúvida))}<span class="meio"><b>${c.assunto}</b><span class="sub"><span>${c.ultima}</span></span></span><span class="fim"><small>${quando(c.mexido_em).split(',')[0]}</small>${c.novo && c.id !== id ? html`<span class="selo cheio">Nova</span>` : c.resolvido || c.andamento ? seloAndamento(c.resolvido ? 2 : c.andamento) : ''}</span></button>`)}</div>`
     : html`<div class="papel vazio">${marca()}<button type="button" class="bt cheio" data-nova>${ic('chat-circle-dots')}Falar com o suporte</button></div>`}</section>
       ${r.contato && html`<a class="bt texto" style="justify-self:center" href="https://wa.me/${r.contato}" target="_blank" rel="noopener">${ic('whatsapp-logo')}WhatsApp</a>`}</div>`);
     $('.pagina', el).onclick = (e) => {
@@ -33,13 +36,25 @@ TELAS.suporte = async (el, _, mudou) => {
 };
 async function abrirChamado(id, r) {
   try { r ||= await pedir('suporte_ver', { id }); } catch (e) { return falhou(e); }
-  abrirConversa({ titulo: r.assunto, r, meu: false, enviar: (texto) => pedir('suporte_enviar', { id: r.id, texto }), ler: () => pedir('suporte_ver', { id: r.id }), aoFechar: () => { if (VJ.tela === 'suporte') VJ.atualizar(); } });
+  abrirConversa({ titulo: r.assunto, r, meu: false, enviar: (m) => pedir('suporte_enviar', { id: r.id, ...m }), ler: () => pedir('suporte_ver', { id: r.id }), topo: (x) => html`<div class="sobre-chamado">${seloAndamento(x.andamento)}</div>`, aoFechar: () => { if (VJ.tela === 'suporte') VJ.atualizar(); } });
 }
-function novaConversa(assunto = 'Dúvida') {
-  const f = folha('Nova conversa', html`<form class="forma"><div class="assuntos">${Object.entries(COR_ASSUNTO).map(([n, [i, c]]) => html`<button type="button" data-a="${n}" aria-pressed="${n === assunto}">${disco(i, c)}${n}</button>`)}</div>
-    <label class="campo"><span>Mensagem</span><textarea name="texto" rows="5" maxlength="2000" required></textarea></label><button class="bt cheio" type="submit">Enviar</button></form>`, { classe: 'pequena' });
-  $('.assuntos', f.el).addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { assunto = b.dataset.a; $$('[data-a]', f.el).forEach((x) => x.setAttribute('aria-pressed', x === b)); } });
-  ligarForma($('form', f.el), async (d) => { const r = await pedir('suporte_enviar', { ...d, assunto }); await f.fechar(); VJ.atualizar(); abrirChamado(r.id, r); });
+/** Com o código de uma falha, a mensagem é opcional: a tela, a hora e o aparelho já vão junto. */
+function novaConversa(assunto = 'Dúvida', codigo) {
+  const nomeTela = $(`[data-ir="${VJ.tela}"] span:last-child`)?.textContent || '', agora = new Date().toTimeString().slice(0, 5);
+  const f = folha(codigo ? 'Avisar o suporte' : 'Nova conversa', html`<form class="forma">${codigo ? html`<div class="vai-junto"><span class="selo atraso">${ic('bug')}${codigo}</span>${nomeTela && html`<span class="selo">${nomeTela}</span>`}<span class="selo n">${agora}</span><span class="selo n">Versão ${VJ.e.v}</span></div>`
+    : html`<div class="assuntos">${Object.entries(COR_ASSUNTO).map(([n, [i, c]]) => html`<button type="button" data-a="${n}" aria-pressed="${n === assunto}">${disco(i, c)}${n}</button>`)}</div>`}
+    <label class="campo"><span>${codigo ? 'O que você estava fazendo? (opcional)' : 'Mensagem'}</span><textarea name="texto" rows="${codigo ? 3 : 5}" maxlength="2000"></textarea></label>
+    <div class="linha-print"><button type="button" class="bt leve" data-anexar>${ic('image')}Print</button><div class="vai-print"></div></div><button class="bt cheio" type="submit">Enviar</button></form>`, { classe: 'pequena' });
+  $('.assuntos', f.el)?.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { assunto = b.dataset.a; $$('[data-a]', f.el).forEach((x) => x.setAttribute('aria-pressed', x === b)); } });
+  const print = ligarPrint($('[data-anexar]', f.el), $('.vai-print', f.el), $('textarea', f.el));
+  ligarForma($('form', f.el), async (d) => {
+    const src = print.src(), r = await pedir('suporte_enviar', { ...d, assunto, falha: codigo || '', ...print.valor() });
+    if (src) { const m = r.mensagens.findLast((y) => y.print); if (m) prints.set(m.id, src); }
+    avisarOutroLado();
+    await f.fechar();
+    if (VJ.tela === 'suporte') VJ.atualizar();
+    abrirChamado(r.id, r);
+  });
 }
 
 /* ---------- assinatura ---------- */

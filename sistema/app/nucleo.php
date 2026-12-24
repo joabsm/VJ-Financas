@@ -157,11 +157,36 @@ function responder(array $r): never
     exit;
 }
 
-function registrar_falha(Throwable $e): void
+/** Guarda a falha e devolve o código (VJ-1021). O arquivo só é usado quando o banco não responde. */
+function registrar_falha(Throwable $e): string
 {
+    static $vistas = [];
+    if (isset($vistas[$k = spl_object_id($e)])) return $vistas[$k];
+    if (function_exists('falha_do_servidor') && ($c = falha_do_servidor($e)) !== '') return $vistas[$k] = $c;
     $arq = DADOS . '/erros.log';
     if (is_file($arq) && filesize($arq) > 500_000) @rename($arq, DADOS . '/erros-antigo.log');
-    @file_put_contents($arq, date('c') . ' ' . get_class($e) . ': ' . $e->getMessage() . ' em ' . basename($e->getFile()) . ':' . $e->getLine() . "\n", FILE_APPEND | LOCK_EX);
+    $t = get_class($e) . ': ' . $e->getMessage();
+    @file_put_contents($arq, date('c') . ' ' . (function_exists('falha_limpa') ? falha_limpa($t) : mb_substr($t, 0, 300)) . ' em ' . basename($e->getFile()) . ':' . $e->getLine() . "\n", FILE_APPEND | LOCK_EX);
+    return '';
+}
+/** Resposta de quando algo quebra: sempre a mesma frase, com o código para falar com o suporte. */
+function responder_falha(?Throwable $e): void
+{
+    $c = $e && function_exists('registrar_falha') ? registrar_falha($e) : '';
+    while (ob_get_level()) @ob_end_clean();
+    if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
+    echo '{"ok":false,"erro":"Algo deu errado. Tente de novo.","tipo":"falha","codigo":"' . $c . '"}';
+}
+/** Falta de memória e tempo esgotado não viram exceção: o fim do pedido confere. */
+function vigiar_fim(): void
+{
+    register_shutdown_function(function () {
+        $x = error_get_last();
+        if (!$x || !in_array($x['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
+        @ini_set('memory_limit', (string)(memory_get_usage(true) + 32_000_000));
+        // A mensagem traz o rastro inteiro: a primeira linha basta.
+        responder_falha(new ErrorException(strtok($x['message'], "\n") ?: 'Erro fatal', 0, $x['type'], $x['file'], $x['line']));
+    });
 }
 
 /** As últimas falhas, da mais nova para a mais velha. */

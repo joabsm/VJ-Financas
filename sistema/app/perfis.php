@@ -167,8 +167,8 @@ const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'o
 /** O perfil conjunto continua com quem ficou; o resto da pessoa some. */
 function usuario_apagar(int $id): void
 {
-    $sumir = [];
-    transacao(function () use ($id, &$sumir) {
+    $sumir = $prints = [];
+    transacao(function () use ($id, &$sumir, &$prints) {
         $u = linha('SELECT * FROM usuarios WHERE id=? FOR UPDATE', [$id]) ?? throw new Aviso('Esta conta não existe mais.');
         if ($u['admin']) throw new Aviso('Quem administra não pode ser apagado.');
         foreach (linhas('SELECT * FROM espelhos WHERE usuario_id=? AND ligado=1', [$id]) as $e) espelho_tirar($e, false);
@@ -183,8 +183,9 @@ function usuario_apagar(int $id): void
             q('DELETE FROM perfis WHERE id=?', [$p['id']]);
             $sumir[] = $p['id'];
         }
+        $prints = array_column(linhas("SELECT DISTINCT c.id FROM chamados c JOIN mensagens m ON m.chamado_id=c.id AND m.anexo<>'' WHERE c.usuario_id=?", [$id]), 'id');
         q('DELETE m FROM mensagens m JOIN chamados c ON c.id=m.chamado_id WHERE c.usuario_id=?', [$id]);
-        foreach (['perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas', 'avisos'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
+        foreach (['falha_casos', 'perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas', 'avisos'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
         q("DELETE FROM pagamentos WHERE usuario_id=? AND situacao IN ('conferir', 'recusado')", [$id]);
         q("UPDATE pagamentos SET nome='Conta apagada' WHERE usuario_id=?", [$id]);
         q("DELETE FROM cobrancas WHERE usuario_id=? AND situacao IN ('vencido', 'cancelado', 'recusado')", [$id]);
@@ -193,4 +194,5 @@ function usuario_apagar(int $id): void
     });
     // Os arquivos só saem depois que o banco confirmou.
     foreach ($sumir as $p) comprovantes_sumir((int)$p);
+    foreach ($prints as $c) suporte_sumir((int)$c);
 }

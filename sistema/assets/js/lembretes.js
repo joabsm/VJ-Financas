@@ -119,7 +119,9 @@ async function abrirLembretes() {
 }
 
 /* ---------- toque na notificação ---------- */
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.tipo === 'abrir') abrirDoAviso(e.data); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.tipo === 'abrir') abrirDoAviso(e.data); if (e.data?.tipo === 'ir') irDoAviso(e.data.hash); });
+/** Resposta do suporte: vai para a conversa, depois do PIN se estiver trancado. */
+async function irDoAviso(hash) { if (destrancando) await destrancando; if (VJ.e.dentro && hash) location.hash = hash; }
 /** Leva ao que venceu; "Já paguei" marca como pago com opção de desfazer. */
 async function abrirDoAviso({ id = '', p, pagar: quer }) {
   if (destrancando) await destrancando;

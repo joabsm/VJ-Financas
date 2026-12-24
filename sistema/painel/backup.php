@@ -19,6 +19,10 @@ try {
         $a = comprovantes_pasta($k['perfil_id']) . '/' . basename($k['arquivo']);
         if (is_file($a) && $z->addFile($a, $n = "comprovantes/{$k['perfil_id']}/" . basename($k['arquivo']))) $z->setCompressionName($n, ZipArchive::CM_STORE);
     }
+    foreach (linhas("SELECT chamado_id, anexo FROM mensagens WHERE anexo<>''") as $k) {
+        $a = suporte_pasta((int)$k['chamado_id']) . '/' . basename($k['anexo']);
+        if (is_file($a) && $z->addFile($a, $n = "suporte/$k[chamado_id]/" . basename($k['anexo']))) $z->setCompressionName($n, ZipArchive::CM_STORE);
+    }
     $z->close();
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="vj-financas-' . date('Y-m-d') . '.zip"');

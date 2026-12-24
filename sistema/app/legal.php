@@ -2,9 +2,10 @@
 declare(strict_types=1);
 /*
  * Termos de uso e privacidade. Páginas abertas a qualquer pessoa, em linguagem simples.
- * Mudou o conteúdo de um jeito que afeta quem usa? Troque a data de TERMOS: o aplicativo pede um novo aceite.
+ * Mudou o conteúdo de um jeito que afeta quem usa? Troque TERMOS (até 10 letras) e a data: o aplicativo pede um novo aceite.
  */
-const TERMOS = '2026-12-24';
+const TERMOS = '26-12-24/2';
+const TERMOS_DATA = '2026-12-24';
 
 function termos_exigir(array $d): void { if (empty($d['aceite'])) throw new Aviso('Aceite os termos para continuar.', 'aceite'); }
 function r_termos_aceitar(array $d, array $u): array
@@ -43,10 +44,11 @@ function legal_privacidade(): array
         ['O que é guardado', [[
             'Conta: nome, e-mail, foto (se você colocar) e senha. A senha e o PIN ficam embaralhados de um jeito que ninguém consegue ler.',
             'Finanças: contas, cartões, lançamentos, orçamentos, objetivos, extratos importados e comprovantes que você enviar.',
-            'Acesso: nome do aparelho e do navegador e a data do último uso, para você ver e desconectar em Segurança.',
+            'Acesso: nome do aparelho e do navegador, versão do aplicativo e a data do último uso, para você ver e desconectar em Segurança.',
             'Digital: só uma chave criada pelo seu aparelho. Sua impressão digital nunca sai dele.',
             'Notificações: o endereço de aviso do seu aparelho, se você permitir.',
-            'Suporte: as conversas que você abrir.',
+            'Suporte: as conversas que você abrir e os prints que enviar. Você pode cobrir partes do print antes, e o que foi coberto não sai do aparelho.',
+            'Falhas: quando algo dá errado, a mensagem técnica do erro, a tela, a ação, a hora, a versão, o aparelho e o navegador. Valores, e-mails e textos digitados são retirados da mensagem antes de guardar.',
             'Assinatura: plano, valor, data e número de cada pagamento.',
         ], 'O VJ Finanças não pede e não guarda senha de banco nem número completo de cartão.']],
         ['Para que serve', ['Os dados são usados para fazer o serviço que você contratou, proteger as contas contra invasão, atender no suporte e cumprir a lei. As notificações dependem da sua permissão, que pode ser retirada quando quiser.']],
@@ -56,11 +58,12 @@ function legal_privacidade(): array
             'O Mercado Pago recebe seu nome, seu e-mail e o valor quando você gera um Pix, e segue a política dele.',
             'Google, Apple, Mozilla ou Microsoft, conforme o seu navegador, entregam as notificações. O texto vai cifrado até o seu aparelho.',
         ], 'Fora isso, dados só são entregues por ordem da Justiça.']],
-        ['Quem administra', ['Quem administra vê seu nome, e-mail, data de cadastro, último uso, assinatura, pagamentos e conversas de suporte.', 'Quem cuida da hospedagem tem acesso técnico ao banco de dados, usado só para manter e recuperar o sistema. As cópias de segurança servem para o mesmo fim.']],
+        ['Quem administra', ['Quem administra vê seu nome, e-mail, data de cadastro, aparelhos com a versão do aplicativo e o último uso, falhas que aconteceram com você, assinatura, pagamentos e conversas de suporte com os prints.', 'Quem cuida da hospedagem tem acesso técnico ao banco de dados, usado só para manter e recuperar o sistema. As cópias de segurança servem para o mesmo fim.']],
         ['No seu aparelho', ['Um cookie mantém você conectado, e a hospedagem usa outro para barrar robôs. O navegador guarda preferências, como o tema e o e-mail de entrada.', 'Com os lembretes ligados, o aparelho guarda nome, data e valor das contas a vencer. Isso é apagado quando você desliga os lembretes ou sai da conta.']],
         ['Por quanto tempo', [[
             'Seus dados ficam enquanto a conta existir.',
             'Ao apagar a conta, tudo o que é seu sai na hora. O perfil Conjunto continua com a outra pessoa, sem o que você enviou do seu Pessoal.',
+            'Registros de falha e prints de conversas resolvidas saem depois de 90 dias.',
             'Cópias de segurança guardadas no servidor são apagadas em até 60 dias.',
             'De pagamentos feitos ficam o valor, a data e o número, sem seu nome nem e-mail.',
             'O registro de segurança da administração pode citar seu e-mail se alguma ação foi feita na sua conta, como liberar o acesso.',
@@ -114,7 +117,7 @@ function legal_pagina(string $qual): void
 </head>
 <body class="legal">
 <header><div><a class="volta" href="index.php"><svg class="ic" aria-hidden="true"><use href="assets/img/icones.svg?v=<?= $v ?>#caret-left"/></svg>VJ Finanças</a>
-<h1><?= $titulo ?></h1><p>Desde <?= $e(implode('/', array_reverse(explode('-', TERMOS)))) ?></p>
+<h1><?= $titulo ?></h1><p>Desde <?= $e(implode('/', array_reverse(explode('-', TERMOS_DATA)))) ?></p>
 <nav><a href="termos.php"<?= $qual === 'termos' ? ' aria-current="page"' : '' ?>>Termos de uso</a><a href="privacidade.php"<?= $qual === 'privacidade' ? ' aria-current="page"' : '' ?>>Privacidade</a></nav></div></header>
 <main><?= $corpo ?></main>
 </body>

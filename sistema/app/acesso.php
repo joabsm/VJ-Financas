@@ -75,6 +75,9 @@ function sessao_usuario(): ?array
         alterar('usuarios', ['visto_em' => agora()], 'id=?', [$s['usuario_id']]);
         if ($s['lembrar']) cookie_gravar($_COOKIE[COOKIE], time() + $dur);
     }
+    $app = pedido_app();
+    if ($app['versao'] !== '' && isset($s['versao']) && ($s['versao'] !== $app['versao'] || $s['modo'] !== $app['modo'])) alterar('sessoes', ['versao' => $app['versao'], 'modo' => $app['modo'], 'aparelho' => aparelho_nome()], 'id=?', [$s['id']]);
+    pedido_de((int)$s['usuario_id']);
     return linha("SELECT * FROM usuarios WHERE id=? AND situacao='ativo'", [$s['usuario_id']]);
 }
 function sessao_sair(): void

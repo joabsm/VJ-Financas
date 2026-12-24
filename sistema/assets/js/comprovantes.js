@@ -1,17 +1,6 @@
 'use strict';
 /* Comprovantes: foto, imagem ou PDF preso ao lançamento. */
 const ANEXO_MAX = 5000000;
-/** Abre a galeria, a câmera ou os arquivos. */
-function escolherArquivo(accept, varios = false) {
-  return new Promise((ok) => {
-    const i = document.createElement('input');
-    i.type = 'file'; i.accept = accept; i.multiple = varios;
-    i.onchange = () => ok([...i.files]);
-    i.oncancel = () => ok([]);
-    jaVolto();
-    i.click();
-  });
-}
 const lerBase64 = (arq) => new Promise((ok, no) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1] || ''); l.onerror = () => no(new Recusa('Não consegui abrir este arquivo.')); l.readAsDataURL(arq); });
 /** A foto sai do aparelho já reduzida, sem perder a leitura; o PDF vai como está. */
 async function prepararAnexo(arq) {

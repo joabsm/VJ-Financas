@@ -199,6 +199,27 @@ function esquema_passos(): array
                     if (!$pdo->query("SHOW INDEX FROM lancamentos WHERE Key_name='$k'")->fetch()) $pdo->exec("ALTER TABLE lancamentos $cmd");
             },
         ],
+        // 1.10.0: falhas com código, print e andamento no suporte, versão em cada aparelho
+        10 => [
+            "CREATE TABLE IF NOT EXISTS falhas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, assinatura CHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, origem VARCHAR(10) NOT NULL, texto VARCHAR(400) NOT NULL, onde VARCHAR(80) NOT NULL DEFAULT '',
+                versao VARCHAR(12) NOT NULL DEFAULT '', vezes INT UNSIGNED NOT NULL DEFAULT 1, primeira DATETIME NOT NULL, ultima DATETIME NOT NULL, corrigida VARCHAR(12) NOT NULL DEFAULT '',
+                voltou TINYINT NOT NULL DEFAULT 0, vista TINYINT NOT NULL DEFAULT 0, avisar TINYINT NOT NULL DEFAULT 0, UNIQUE KEY assinatura (assinatura), KEY lista (corrigida, ultima)) $fim",
+            "CREATE TABLE IF NOT EXISTS falha_casos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, falha_id INT UNSIGNED NOT NULL, usuario_id INT UNSIGNED NULL, quando DATETIME NOT NULL, rota VARCHAR(40) NOT NULL DEFAULT '', tela VARCHAR(30) NOT NULL DEFAULT '',
+                versao VARCHAR(12) NOT NULL DEFAULT '', modo VARCHAR(4) NOT NULL DEFAULT '', navegador VARCHAR(80) NOT NULL DEFAULT '', KEY falha (falha_id, id), KEY usuario (usuario_id, id), KEY quando (quando)) $fim",
+            esquema_coluna('chamados', 'falha_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('chamados', 'andamento', 'TINYINT NOT NULL DEFAULT 0'),
+            esquema_coluna('chamados', 'corrigido', "VARCHAR(12) NOT NULL DEFAULT ''"),
+            esquema_coluna('chamados', 'situacao', 'TEXT NULL'),
+            esquema_coluna('chamados', 'avisar', 'TINYINT NOT NULL DEFAULT 0'),
+            esquema_coluna('mensagens', 'tipo', 'TINYINT NOT NULL DEFAULT 0'),
+            esquema_coluna('mensagens', 'anexo', "VARCHAR(40) NOT NULL DEFAULT ''"),
+            esquema_coluna('mensagens', 'largura', 'SMALLINT UNSIGNED NOT NULL DEFAULT 0'),
+            esquema_coluna('mensagens', 'altura', 'SMALLINT UNSIGNED NOT NULL DEFAULT 0'),
+            esquema_coluna('sessoes', 'versao', "VARCHAR(12) NOT NULL DEFAULT ''"),
+            esquema_coluna('sessoes', 'modo', "VARCHAR(4) NOT NULL DEFAULT ''"),
+        ],
     ];
 }
 

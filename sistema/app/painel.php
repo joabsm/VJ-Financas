@@ -13,7 +13,7 @@ const PAINEL_CONFIRMA = 5 * 60;     // validade do código para ações delicada
 /** Quantas coisas esperam por quem administra. */
 function fila_total(): int
 {
-    return (int)um("SELECT (SELECT COUNT(*) FROM usuarios WHERE situacao='espera') + (SELECT COUNT(*) FROM chamados WHERE novo_painel=1 AND resolvido=0) + (SELECT COUNT(*) FROM pagamentos WHERE situacao='conferir')");
+    return (int)um("SELECT (SELECT COUNT(*) FROM usuarios WHERE situacao='espera') + (SELECT COUNT(*) FROM chamados WHERE novo_painel=1 AND resolvido=0) + (SELECT COUNT(*) FROM pagamentos WHERE situacao='conferir') + (SELECT COUNT(*) FROM falhas WHERE vista=0 AND corrigida='')");
 }
 
 /* ---------- cookie e sessão ---------- */
@@ -37,6 +37,7 @@ function painel_sessao(bool $renovar = true): ?array
     $u = linha("SELECT * FROM usuarios WHERE id=? AND admin=1 AND situacao='ativo'", [$s['usuario_id']]);
     if (!$u) return null;
     if ($renovar && strtotime($s['visto_em']) < time() - 20) alterar('painel_sessoes', ['visto_em' => agora()], 'id=?', [$s['id']]);
+    pedido_de((int)$u['id']);
     return $u + ['sessao' => $s];
 }
 /** Um aparelho por vez: entrar aqui derruba a sessão que estiver aberta em outro lugar. */
@@ -201,7 +202,7 @@ function p_inicio(array $d, array $u): array
 }
 function painel_fila(): array
 {
-    return linha("SELECT (SELECT COUNT(*) FROM usuarios WHERE situacao='espera') usuarios, (SELECT COUNT(*) FROM chamados WHERE novo_painel=1 AND resolvido=0) suporte, (SELECT COUNT(*) FROM pagamentos WHERE situacao='conferir') assinaturas");
+    return linha("SELECT (SELECT COUNT(*) FROM usuarios WHERE situacao='espera') usuarios, (SELECT COUNT(*) FROM chamados WHERE novo_painel=1 AND resolvido=0) suporte, (SELECT COUNT(*) FROM pagamentos WHERE situacao='conferir') assinaturas, (SELECT COUNT(*) FROM falhas WHERE vista=0 AND corrigida='') falhas");
 }
 function p_resumo(array $d, array $u): array
 {
@@ -270,7 +271,10 @@ function p_usuario(array $d, array $u): array
         'cobranca' => regras()['cobranca'], 'assinatura' => assinatura_de($x), 'propria' => $a ? ['cortesia' => (bool)$a['cortesia'], 'ate' => $a['ate'], 'plano_id' => $a['plano_id'], 'plano' => $a['plano']] : null,
         'planos' => planos_lista(), 'pix' => pix_modo(), 'aberta' => ($c = cobranca_aberta((int)$x['id'])) ? ['id' => $c['id'], 'valor' => $c['valor']] : null,
         'pagamentos' => linhas('SELECT p.id, p.plano, p.valor, p.forma, p.situacao, p.data, p.de, p.ate, c.id cobranca FROM pagamentos p LEFT JOIN cobrancas c ON c.pagamento_id=p.id WHERE p.usuario_id=? ORDER BY p.id DESC LIMIT 24', [$x['id']]),
-        'chamados' => linhas('SELECT id, assunto, resolvido, mexido_em FROM chamados WHERE usuario_id=? ORDER BY mexido_em DESC LIMIT 10', [$x['id']])];
+        'chamados' => linhas('SELECT id, assunto, resolvido, andamento, mexido_em FROM chamados WHERE usuario_id=? ORDER BY mexido_em DESC LIMIT 10', [$x['id']]),
+        // Situação técnica: aparelhos, versão e o que falhou. Nada das finanças.
+        'versao' => versao_info()['versao'], 'sessoes' => linhas('SELECT s.aparelho, s.versao, s.modo, s.visto_em, EXISTS(SELECT 1 FROM avisos a WHERE a.sessao_id=s.id) avisos FROM sessoes s WHERE s.usuario_id=? AND s.expira_em > ? ORDER BY s.visto_em DESC LIMIT 10', [$x['id'], agora()]),
+        'falhas' => array_map(fn($c) => ['id' => $c['falha_id'], 'codigo' => falha_codigo((int)$c['falha_id']), 'vezes' => $c['vezes'], 'corrigida' => $c['corrigida']] + caso_ver($c), linhas('SELECT c.*, f.corrigida, t.vezes FROM (SELECT MAX(id) id, COUNT(*) vezes FROM falha_casos WHERE usuario_id=? GROUP BY falha_id) t JOIN falha_casos c ON c.id=t.id JOIN falhas f ON f.id=c.falha_id ORDER BY c.id DESC LIMIT 6', [$x['id']]))];
 }
 function p_usuario_situacao(array $d, array $u): array
 {
@@ -323,37 +327,6 @@ function p_convite_apagar(array $d, array $u): array
 {
     q('DELETE FROM acessos WHERE id=?', [numero($d, 'id')]);
     return p_convites($d, $u);
-}
-
-/* ---------- suporte ---------- */
-function p_suporte(array $d, array $u): array
-{
-    $r = !empty($d['resolvidos']) ? 1 : 0;
-    return ['fila' => painel_fila(), 'chamados' => linhas('SELECT c.id, c.assunto, c.resolvido, c.novo_painel novo, c.mexido_em, u.nome, u.cor, (SELECT texto FROM mensagens m WHERE m.chamado_id=c.id ORDER BY m.id DESC LIMIT 1) ultima
-        FROM chamados c JOIN usuarios u ON u.id=c.usuario_id WHERE c.resolvido=? ORDER BY c.novo_painel DESC, c.mexido_em DESC, c.id DESC LIMIT 100', [$r])];
-}
-function chamado_ler(array $d): array { return linha('SELECT c.*, u.nome, u.cor, u.email FROM chamados c JOIN usuarios u ON u.id=c.usuario_id WHERE c.id=?', [numero($d, 'id')]) ?? throw new Aviso('Conversa não encontrada.', tipo: 'sumiu'); }
-function p_suporte_ver(array $d, array $u): array
-{
-    $c = chamado_ler($d);
-    if ($c['novo_painel']) alterar('chamados', ['novo_painel' => 0], 'id=?', [$c['id']]);
-    return ['chamado' => array_intersect_key($c, array_flip(['id', 'usuario_id', 'assunto', 'versao', 'aparelho', 'resolvido', 'nome', 'cor', 'email'])), 'mensagens' => mensagens_de($c['id']), 'fila' => painel_fila()];
-}
-function p_suporte_responder(array $d, array $u): array
-{
-    $c = chamado_ler($d);
-    $t = texto_msg($d);
-    transacao(function () use ($c, $t) {
-        inserir('mensagens', ['chamado_id' => $c['id'], 'suporte' => 1, 'texto' => $t, 'criado_em' => agora()]);
-        alterar('chamados', ['novo_pessoa' => 1, 'novo_painel' => 0, 'resolvido' => 0, 'mexido_em' => agora()], 'id=?', [$c['id']]);
-    });
-    return p_suporte_ver($d, $u);
-}
-function p_suporte_resolver(array $d, array $u): array
-{
-    $c = chamado_ler($d);
-    alterar('chamados', ['resolvido' => (int)!empty($d['resolvido']), 'novo_painel' => 0], 'id=?', [$c['id']]);
-    return p_suporte_ver($d, $u);
 }
 
 /* ---------- planos, assinaturas e pagamentos ---------- */
@@ -481,18 +454,9 @@ function p_pix_salvar(array $d, array $u): array
 function p_seguranca(array $d, array $u): array
 {
     $antes = numero($d, 'antes') ?: PHP_INT_MAX;
-    return ['falhas' => $antes === PHP_INT_MAX ? count(falhas()) : null, 'reservas' => (int)um('SELECT COUNT(*) FROM painel_reservas WHERE usuario_id=? AND usado_em IS NULL', [$u['id']]), 'ativado_em' => um('SELECT ativado_em FROM painel_acesso WHERE usuario_id=?', [$u['id']]),
+    return ['reservas' => (int)um('SELECT COUNT(*) FROM painel_reservas WHERE usuario_id=? AND usado_em IS NULL', [$u['id']]), 'ativado_em' => um('SELECT ativado_em FROM painel_acesso WHERE usuario_id=?', [$u['id']]),
         'integro' => $antes === PHP_INT_MAX ? registro_integro() : null, 'copias' => $antes === PHP_INT_MAX ? at_copias() : null,
         'registro' => linhas('SELECT id, quando, acao, alvo, ip, aparelho FROM painel_registro WHERE id<? ORDER BY id DESC LIMIT 15', [$antes])];
-}
-function p_falhas(array $d, array $u): array
-{
-    if (!empty($d['limpar'])) {
-        @unlink(DADOS . '/erros.log');
-        @unlink(DADOS . '/erros-antigo.log');
-        registrar('Limpou as falhas', '', (int)$u['id']);
-    }
-    return ['falhas' => falhas(), 'versao' => versao_info()['versao'], 'php' => PHP_VERSION];
 }
 function p_backup(array $d, array $u): array
 {

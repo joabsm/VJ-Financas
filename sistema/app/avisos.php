@@ -77,6 +77,8 @@ function lembretes_de_hoje(array $itens, array $c): array
 function r_avisos_enviar(array $d, array $u): array
 {
     cobrancas_varrer();
+    suporte_avisar();
+    if (random_int(1, 20) === 1) suporte_faxina();
     return avisos_varrer();
 }
 /** Cada aparelho recebe no máximo um por dia, entre 8h e 21h. */

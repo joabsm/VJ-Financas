@@ -49,10 +49,14 @@ const disco = (icone, cor, cl = '') => html`<span class="disco ${cl}" style="--c
 
 /* ---------- servidor ---------- */
 class Recusa extends Error { constructor(m, campo, tipo) { super(m); this.campo = campo; this.tipo = tipo; } }
+const comoApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+/** Versão, jeito de abrir e tela vão em todo pedido: se algo falhar, o suporte sabe onde foi. */
+const telaAgora = () => BASE ? 'painel-' + (VJ.tela || 'inicio') : VJ.e.dentro ? VJ.tela || 'resumo' : VJ.e.trancado ? 'pin' : 'entrada';
 async function pedir(rota, dados = {}) {
-  let t;
+  let t, http;
   try {
-    const r = await fetch('api.php?r=' + rota, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-VJ': '1', 'X-VJ-Passe': passe.ler() }, body: JSON.stringify({ perfil: VJ.e.perfil, ...dados }) });
+    const r = await fetch('api.php?r=' + rota, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-VJ': '1', 'X-VJ-App': `${VJ.e.v};${comoApp() ? 'app' : 'site'};${telaAgora()}`, 'X-VJ-Passe': passe.ler() }, body: JSON.stringify({ perfil: VJ.e.perfil, ...dados }) });
+    http = r.status;
     t = await r.text();
   } catch { throw new Recusa('Sem conexão. Verifique a internet.', '', 'rede'); }
   let j;
@@ -61,7 +65,9 @@ async function pedir(rota, dados = {}) {
     let ja = '1';
     try { ja = sessionStorage.vjDesafio; sessionStorage.vjDesafio = '1'; } catch { /* segue */ }
     if (/aes\.js|__test/.test(t) && !ja) { location.reload(); await new Promise(() => {}); }
-    throw new Recusa('O servidor não respondeu. Tente de novo.', '', 'servidor');
+    const x = new Recusa('O servidor não respondeu. Tente de novo.', '', 'servidor');
+    if (rota !== 'falha_relatar') x.codigo = relatar(new Error(`O servidor não respondeu (HTTP ${http})`), rota);
+    throw x;
   }
   try { delete sessionStorage.vjDesafio; } catch { /* segue */ }
   if (!j.ok) {
@@ -71,7 +77,7 @@ async function pedir(rota, dados = {}) {
     if (j.tipo === 'perfil') { location.reload(); await new Promise(() => {}); }
     if (j.tipo === 'confirmar') { if (await confirmarCodigo()) return pedir(rota, dados); throw new Recusa('Não confirmado.', '', 'desistiu'); }
     if (j.tipo === 'assinatura') setTimeout(abrirAssinatura, 350);
-    throw new Recusa(j.erro || 'Algo deu errado.', j.campo, j.tipo);
+    throw Object.assign(new Recusa(j.erro || 'Algo deu errado.', j.campo, j.tipo), { codigo: j.codigo || '' });
   }
   delete j.ok;
   if (j.passe) passe.guardar(j.passe);
@@ -110,7 +116,72 @@ function avisar(msg, { ruim = false, acao, aoTocar, tempo } = {}) {
   gsap.from(b, { y: 40, opacity: 0, duration: calmo ? 0 : .45, ease: 'back.out(1.6)' });
   balaoT = setTimeout(sair, tempo || (acao ? 6500 : 3200));
 }
-const falhou = (e) => { if (e.tipo === 'desistiu') return; if (!(e instanceof Recusa)) console.error(e); avisar(e instanceof Recusa ? e.message : 'Algo deu errado. Tente de novo.', { ruim: true }); };
+/* ---------- quando algo quebra ---------- */
+const relatadas = new Map();
+/** Conta ao servidor o que quebrou neste aparelho. Devolve o código, ou vazio quando não deu. */
+function relatar(e, rota = '') {
+  const linha = String(e?.stack || '').split('\n').find((l) => /[\w-]+\.js/.test(l)) || '';
+  const onde = (linha.match(/([\w.-]+\.js)(?:\?[^:)]*)?:(\d+)/) || []).slice(1).join(':');
+  const funcao = (linha.match(/at (?:async )?([\w.$]+) /) || linha.match(/^\s*([\w.$]+)@/) || [])[1] || '';
+  const texto = `${e?.name || 'Erro'}: ${e?.message || e}`.slice(0, 900), chave = texto + onde + rota, ja = relatadas.get(chave);
+  // A mesma falha em sequência conta uma vez só.
+  if (ja && Date.now() - ja.em < 30000) return ja.p;
+  if (relatadas.size > 30) return Promise.resolve('');
+  const p = pedir('falha_relatar', { texto, onde, funcao, rota, tela: telaAgora(), versao: VJ.e.v }).then((r) => r.codigo || '').catch(() => '');
+  relatadas.set(chave, { em: Date.now(), p });
+  return p;
+}
+/** Mostra o código e deixa avisar o suporte com um toque, já com a tela, a hora e o aparelho. */
+async function avisarFalha(msg, codigo) {
+  const espera = Promise.resolve(codigo || '');
+  const c = await Promise.race([espera, new Promise((ok) => setTimeout(() => ok(null), 1500))]);
+  const mostrar = (cod) => {
+    const n = cod ? Number(cod.slice(3)) - 1000 : 0;
+    const op = !n ? {} : BASE || VJ.e.eu?.admin ? { acao: 'Ver', aoTocar: () => { if (BASE) location.hash = '#/falhas/' + n; else location.href = 'painel/#/falhas/' + n; } }
+      : VJ.e.dentro ? { acao: 'Avisar o suporte', aoTocar: () => novaConversa('Problema', cod) }
+        : VJ.e.contato ? { acao: 'Avisar', aoTocar: () => open(`https://wa.me/${VJ.e.contato}?text=${encodeURIComponent(`Apareceu o erro ${cod} no VJ Finanças`)}`, '_blank', 'noopener') } : {};
+    avisar(cod ? html`${msg}<small class="n">${cod}</small>` : msg, { ruim: true, tempo: cod ? 10000 : 4000, ...op });
+  };
+  mostrar(c || '');
+  if (c === null) espera.then((x) => { if (x && $('.balao.ruim')) mostrar(x); });
+}
+function falhou(e) {
+  if (e?.tipo === 'desistiu') return;
+  if (e instanceof Recusa) { e.tipo === 'falha' ? avisarFalha('Algo deu errado', e.codigo) : e.tipo === 'servidor' ? avisarFalha('O servidor não respondeu', e.codigo) : avisar(e.message, { ruim: true }); return; }
+  console.error(e);
+  avisarFalha('Algo deu errado', relatar(e));
+}
+/** O que ninguém tratou: um botão que não faz nada também precisa chegar ao suporte. */
+const semImporte = (e) => !(e instanceof Error) || e instanceof Recusa || /^(AbortError|NotAllowedError|InvalidStateError)$/.test(e.name) || /Failed to fetch|Load failed|NetworkError|ResizeObserver/i.test(e.message) || !String(e.stack).includes(location.origin);
+addEventListener('error', (e) => { if (e.error && !semImporte(e.error)) avisarFalha('Algo deu errado', relatar(e.error)); });
+addEventListener('unhandledrejection', (e) => { if (!semImporte(e.reason)) avisarFalha('Algo deu errado', relatar(e.reason)); });
+
+/* ---------- imagens do aparelho ---------- */
+/** Abre a galeria, a câmera ou os arquivos. */
+function escolherArquivo(accept, varios = false) {
+  return new Promise((ok) => {
+    const i = document.createElement('input');
+    i.type = 'file'; i.accept = accept; i.multiple = varios;
+    i.onchange = () => ok([...i.files]);
+    i.oncancel = () => ok([]);
+    jaVolto();
+    i.click();
+  });
+}
+async function abrirImagem(arq, escala = (w, h) => Math.min(1, 1600 / Math.max(w, h))) {
+  try {
+    const b = await createImageBitmap(arq);
+    // Fotos de câmera têm milhões de pontos: uma versão menor deixa o enquadramento leve.
+    const k = escala(b.width, b.height), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(b, 0, 0, c.width, c.height);
+    b.close?.();
+    return c;
+  } catch { throw new Recusa('Não consegui abrir esta imagem. Escolha outra.'); }
+}
 
 /* ---------- folhas: sobem no celular, entram pela lateral no computador; o botão voltar fecha ---------- */
 const pilha = [];
