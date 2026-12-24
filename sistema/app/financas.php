@@ -318,6 +318,19 @@ function r_lancamentos(array $d, array $u, int $perfil): array
     return ['mes' => $m, 'lista' => linhas(LANC_SELECT . ' AND l.ref BETWEEN ? AND ? ORDER BY l.ref DESC, l.id DESC', [$perfil, $ini, $fim]),
         'atrasados' => $m === date('Y-m') ? linhas(LANC_SELECT . ' AND l.pago=0 AND l.ref < ? ORDER BY l.ref, l.id', [$perfil, $ini]) : []];
 }
+/** Quanto cada categoria principal somou nos últimos 6 meses. */
+function r_categorias_meses(array $d, array $u, int $perfil): array
+{
+    [$m, $ini, $fim] = mes_limites($d);
+    $meses = array_map(fn($n) => mes_mais($m, $n), range(-5, 0));
+    $r = [];
+    foreach (linhas("SELECT COALESCE(c.pai_id, c.id, 0) id, LEFT(l.ref,7) m, SUM(l.valor) v FROM lancamentos l LEFT JOIN categorias c ON c.id=l.categoria_id
+        WHERE l.perfil_id=? AND l.excluido=0 AND l.especie='' AND l.tipo<>'transferencia' AND l.ref BETWEEN ? AND ? GROUP BY COALESCE(c.pai_id, c.id, 0), LEFT(l.ref,7)", [$perfil, "$meses[0]-01", $fim]) as $x) {
+        $r[$x['id']] ??= array_fill(0, 6, 0);
+        $r[$x['id']][array_search($x['m'], $meses, true)] = (int)$x['v'];
+    }
+    return ['meses' => $meses, 'somas' => (object)$r];
+}
 function r_lancamento(array $d, array $u, int $perfil): array
 {
     return ['lancamento' => linha(LANC_SELECT . ' AND l.id=?', [$perfil, numero($d, 'id')]) ?? throw new Aviso('Este lançamento não existe mais.')];

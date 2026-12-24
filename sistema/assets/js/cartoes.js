@@ -24,12 +24,12 @@ TELAS.cartoes = async (el, resto, mudou) => {
   if (!cs.some((c) => c.id === aberto.id)) aberto = { id: cs[0]?.id || 0, fat: '' };
   const velhos = VJ.e.cartoes.filter((c) => c.arquivado);
   // A carteira só é refeita quando muda; assim a rolagem não pula.
-  const marcaAtual = JSON.stringify(VJ.e.cartoes.map((c) => ({ ...c, fatura: 0 }))) + VJ.e.perfil;
+  const marcaAtual = JSON.stringify(VJ.e.cartoes.map((c) => ({ ...c, fatura: mesa.matches ? c.aberto : 0 }))) + VJ.e.perfil;
   if (mudou || $('.carteira', el)?.dataset.m !== marcaAtual) {
     const antes = $('.carteira', el)?.scrollLeft || 0, novo = !$('.carteira', el);
-    por(el, html`<section class="hero" style="padding-bottom:22px"><div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${perfilAtual().membros.map((m) => pessoa(m))}</span>${perfilAtual().nome}${ic('caret-down')}</button><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div>
-      <div class="carteira">${cs.map((c, i) => plastico(c, { i }))}<button type="button" class="plastico novo" data-novo-cartao>${ic('plus')}<b>Novo cartão</b></button></div></section>
-      <div class="pagina estreita" id="fatura"></div>
+    por(el, html`<section class="hero hero-cartoes" style="padding-bottom:22px"><div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${perfilAtual().membros.map((m) => pessoa(m))}</span>${perfilAtual().nome}${ic('caret-down')}</button><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div>
+      <div class="carteira">${cs.map((c, i) => plastico(c, { i }))}<button type="button" class="plastico novo" data-novo-cartao>${ic('plus')}<b>Novo cartão</b></button></div>${mesa.matches && cs.length > 0 && somaCartoes(cs)}</section>
+      <div class="pagina ${mesa.matches ? 'com-lado' : 'estreita'}" id="fatura"></div>
       ${velhos.length > 0 && html`<div class="pagina estreita"><section class="bloco"><header><h2>Arquivados</h2></header><div class="papel">${velhos.map((c) => html`<div class="item">${disco('credit-card', '#7A8699')}<span class="meio"><b>${c.nome}</b></span><button type="button" class="bt texto" data-volta-cartao="${c.id}">Reativar</button></div>`)}</div></section></div>`}`);
     const cart = $('.carteira', el);
     cart.dataset.m = marcaAtual;
@@ -73,11 +73,12 @@ async function verFatura() {
   if (eu !== pedidoFatura || VJ.tela !== 'cartoes' || !el.isConnected) return;
   aberto.fat = fat;
   const f = r.fatura, max = Math.max(1, ...r.barras.map((b) => b.total)), antes = $('.tira', el)?.scrollLeft, mesmo = el.dataset.c === String(c.id);
-  por(el, html`<section class="papel fatura" style="--c:${c.cor}">
+  const botoes = html`<div class="acoes-fatura">${f.falta > 0 && html`<button type="button" class="bt cheio" data-pagar>${ic('check')}Pagar</button>`}${(f.estado === 'paga' || r.adiantado > 0 || (f.total > 0 && f.falta === 0)) && html`<button type="button" class="bt leve" data-reabrir>${ic('arrow-u-up-left')}Desfazer pagamento</button>`}<button type="button" class="bt leve" data-comprar>${ic('plus')}Compra</button><button type="button" class="redondo" data-editar aria-label="Editar cartão">${ic('pencil-simple')}</button></div>`;
+  por(el, mesa.matches ? faturaMesa(c, r, fat, botoes) : html`<section class="papel fatura" style="--c:${c.cor}">
       <div class="tira" role="group" aria-label="Faturas">${r.barras.map((b) => html`<button type="button" data-fat="${b.mes}" class="${b.estado}" aria-pressed="${b.mes === fat}" aria-label="${nomeMes(b.mes)}, ${num(b.total)}"><i style="height:${b.total > 0 ? Math.max(5, b.total / max * 58) : 3}px"></i><span>${MESES[b.mes.slice(5) - 1].slice(0, 3)}</span></button>`)}</div>
       <div class="resumo-fatura"><div><small>Fatura de ${nomeMes(fat).toLowerCase()}</small>${din(f.total, 'g')}</div>${seloEstado(f.estado)}</div>
       <div class="datas-fatura"><span>Fecha ${curta(f.fecha)}</span><span class="${f.estado === 'atrasada' && 'despesa'}">Vence ${curta(f.vence)}</span>${r.adiantado > 0 && f.falta > 0 && html`<span>Falta <b>${din(f.falta)}</b></span>`}</div>
-      <div class="acoes-fatura">${f.falta > 0 && html`<button type="button" class="bt cheio" data-pagar>${ic('check')}Pagar</button>`}${(f.estado === 'paga' || r.adiantado > 0 || (f.total > 0 && f.falta === 0)) && html`<button type="button" class="bt leve" data-reabrir>${ic('arrow-u-up-left')}Desfazer pagamento</button>`}<button type="button" class="bt leve" data-comprar>${ic('plus')}Compra</button><button type="button" class="redondo" data-editar aria-label="Editar cartão">${ic('pencil-simple')}</button></div></section>
+      ${botoes}</section>
     ${r.lista.length > 0 ? html`<section class="bloco"><header><h2>Compras</h2><span style="color:var(--tinta2);font-weight:500">${r.lista.length}</span></header><div class="papel compras">${r.lista.map((l) => linhaLanc(l, { compra: true }))}</div></section>` : ''}`);
   el.dataset.c = c.id;
   const tira = $('.tira', el), sel = $('[aria-pressed=true]', tira);
@@ -87,6 +88,7 @@ async function verFatura() {
   if (!mesmo && !calmo) gsap.from($$('.tira i', el), { scaleY: 0, transformOrigin: '50% 100%', duration: .5, stagger: .025, ease: 'power3.out', clearProps: 'transform' });
   const compras = $('.compras', el);
   if (compras) ligarLancs(compras, r.lista);
+  if (mesa.matches && $('.parc', el)) ligarLancs($('.parc', el).parentNode, r.lista);
   el.onclick = async (e) => {
     const b = e.target.closest('[data-fat]');
     if (b) { aberto.fat = b.dataset.fat; $$('.tira button', el).forEach((x) => x.setAttribute('aria-pressed', x === b)); verFatura(); }
@@ -94,6 +96,8 @@ async function verFatura() {
     if (e.target.closest('[data-reabrir]')) desfazerPagamento(c, fat);
     if (e.target.closest('[data-comprar]')) lancar({ cartao_id: c.id });
     if (e.target.closest('[data-editar]')) editarCartao(c);
+    const k = e.target.closest('[data-cat]');
+    if (k) { filtro = { ...FILTRO, cartao: c.id, cat: Number(k.dataset.cat) }; VJ.mes = fat; location.hash = '#/lancamentos'; }
   };
 }
 async function desfazerPagamento(c, fat) {
@@ -140,7 +144,7 @@ function editarCartao(c = {}) {
     const novo = r.cartoes.find((x) => !antes.includes(x.id));
     if (novo) aberto = { id: novo.id, fat: '' };
     await f.fechar();
-    if (VJ.tela === 'cartoes') TELAS.cartoes($('#tela'), [], !!novo); else if (novo) location.hash = '#/cartoes'; else VJ.atualizar();
+    if (VJ.tela === 'cartoes') telaDe('cartoes')($('#tela'), [], !!novo); else if (novo) location.hash = '#/cartoes'; else VJ.atualizar();
     avisar('Salvo');
   });
   $('[data-apagar]', f.el)?.addEventListener('click', async () => {

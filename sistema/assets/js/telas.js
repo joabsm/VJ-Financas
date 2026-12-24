@@ -12,7 +12,7 @@ function montarQuadro() {
   const link = ([r, n, i], cl) => html`<a class="${cl}" href="#/${r}" data-ir="${r}">${ic(i)}<span>${n}</span></a>`;
   por($('#app'), html`<div class="quadro">
     <nav class="trilho" aria-label="Menu"><a class="logo" href="#/">${marca()}<span><b>VJ</b> Finanças</span></a>
-      <button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button>${menuDe().map((m) => link(m, 'nav'))}${VJ.e.eu.admin && html`<a class="nav" href="painel/" data-adm>${ic('shield-check')}<span>Administração</span></a>`}
+      <button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar<kbd>N</kbd></button>${menuDe().map((m) => link(m, 'nav'))}${VJ.e.eu.admin && html`<a class="nav" href="painel/" data-adm>${ic('shield-check')}<span>Administração</span></a>`}
       <button type="button" class="quem" data-perfis></button></nav>
     <main class="miolo" id="tela"></main>
     <nav class="barra" aria-label="Menu">${link(itemMenu(''))}${link(itemMenu('lancamentos'))}<button type="button" class="mais" data-lancar aria-label="Lançar">${ic('plus')}</button>${link(itemMenu('contas'))}<button type="button" class="aba" data-mais-menu>${ic('dots-three-circle')}<span>Mais</span></button></nav></div>`);
@@ -40,14 +40,15 @@ function navegar() {
   const p = perfilAtual();
   por($('.trilho .quem'), html`<span class="pessoas">${p.membros.map((m) => pessoa(m))}</span><span>${p.nome}</span>${ic('caret-down')}`);
   if (mudou) scrollTo(0, 0);
-  TELAS[t]($('#tela'), resto, mudou);
+  telaDe(t)($('#tela'), resto, mudou);
 }
-VJ.atualizar = () => { if (VJ.tela !== 'ajustes') TELAS[VJ.tela]?.($('#tela'), [], false); };
+VJ.atualizar = () => { if (VJ.tela !== 'ajustes') telaDe(VJ.tela)?.($('#tela'), [], false); };
 
 VJ.irMes = (m) => {
   if (m === VJ.mes) return;
   const lado = m > VJ.mes ? 1 : -1;
   VJ.mes = m;
+  filtro.dia = '';
   $$('.mes b').forEach((b) => {
     if (b.closest('dialog')) return;
     if (calmo) { por(b, html`<span>${nomeMes(m)}</span>`); return; }
@@ -177,27 +178,27 @@ function corpoResumo(el, r) {
   const barra = (v, t, c) => html`<div class="fio" style="--c:var(${c})"><i style="width:${t ? Math.min(100, v / t * 100) : 0}%"></i></div><p class="de">de ${din(t)}</p>`;
   const totPend = r.pendentes.reduce((s, l) => s + (l.tipo === 'despesa' ? l.valor : 0), 0), nDesp = r.pendentes.filter((l) => l.tipo === 'despesa').length;
   const cats = r.categorias.map((c) => ({ ...c, v: c[verRank] })).filter((c) => c.v).sort((x, y) => y.v - x.v), totCat = cats.reduce((s, c) => s + c.v, 0);
-  const ultimo = r.fluxo.some((f) => f.receitas || f.despesas);
+  const ate = mesa.matches ? 7 : 4, ultimo = r.fluxo.some((f) => f.receitas || f.despesas);
   por(el, html`${faixaAssinatura()}<div class="folga">${resumoImportar()}
     <section class="papel trio-mov" aria-label="Movimento do mês">
       <button type="button" data-f="receita"><small>Receitas</small>${din(m.rec, 'receita')}${barra(m.rec, m.rec_prev, '--g-receita')}</button>
       <button type="button" data-f="despesa"><small>Despesas</small>${din(m.des, 'despesa')}${barra(m.des, m.des_prev, '--g-despesa')}</button>
       <div><small>Balanço</small>${din(m.rec - m.des)}${a.rec_prev || a.des_prev ? html`<p class="de" style="margin-top:0">${MESES[somaMes(r.mes, -1).slice(5) - 1].slice(0, 3)}: ${din(a.rec - a.des)}</p>` : ''}</div></section>
     ${!temMov && html`<section class="papel vazio">${marca()}<span>Nada em ${nomeMes(r.mes).toLowerCase()}</span><button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button></section>`}
-    ${r.pendentes.length > 0 && html`<section class="bloco"><header><h2>${nDesp ? html`${nDesp} ${nDesp > 1 ? 'despesas pendentes' : 'despesa pendente'}: ${din(totPend, 'despesa')}` : 'Pendentes'}</h2>${r.pendentes.length > 4 && html`<button type="button" class="bt texto" data-f="pendentes">Ver ${r.pendentes.length}</button>`}</header>
-      <div class="papel pend">${r.pendentes.slice(0, 4).map((l) => linhaLanc(l, { dia: true }))}</div></section>`}
+    ${r.pendentes.length > 0 && html`<section class="bloco"><header><h2>${nDesp ? html`${nDesp} ${nDesp > 1 ? 'despesas pendentes' : 'despesa pendente'}: ${din(totPend, 'despesa')}` : 'Pendentes'}</h2>${r.pendentes.length > ate && html`<button type="button" class="bt texto" data-f="pendentes">Ver ${r.pendentes.length}</button>`}</header>
+      <div class="papel pend">${r.pendentes.slice(0, ate).map((l) => linhaLanc(l, { dia: true }))}</div></section>`}
     ${r.categorias.length > 0 && html`<section class="bloco"><header><h2>Ranking de categorias</h2>${seg('rank', [['pago', 'Pago'], ['total', 'Previsto']], verRank, 'mini')}</header>
       <div class="papel rank">${cats.length ? cats.slice(0, 7).map((c) => { const k = categoria(c.id); return html`<button type="button" data-cat="${c.id || 0}">${disco(k?.icone || 'tag', k?.cor || '#7A8699', 'p')}<b>${k?.nome || 'Sem categoria'}</b>${din(c.v)}<span class="fio" style="--c:${k?.cor || '#7A8699'}"><i style="width:${c.v / cats[0].v * 100}%"></i></span></button>`; }) : html`<div class="vazio">Nada pago ainda</div>`}</div></section>`}
     <section class="bloco so-largo"><header><h2>Contas</h2></header><div class="papel"><table class="tabela"><thead><tr><th>Conta</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Previsto</th></tr></thead><tbody>${r.contas.map((c) => html`<tr data-conta="${c.id}"><td><span class="nomeconta">${disco(TIPO_CONTA[c.tipo][1], c.cor, 'p')}${c.nome}</span></td><td>${din(c.receitas)}</td><td>${din(c.despesas)}</td><td><b>${din(c.saldo, c.saldo < 0 && 'despesa')}</b></td><td>${din(c.previsto, c.previsto < 0 && 'despesa')}</td></tr>`)}</tbody>
       ${r.contas.length > 1 && html`<tfoot><tr><td>Total</td><td>${din(r.contas.reduce((s, c) => s + c.receitas, 0))}</td><td>${din(r.contas.reduce((s, c) => s + c.despesas, 0))}</td><td>${din(r.totais.saldo)}</td><td>${din(r.totais.previsto)}</td></tr></tfoot>`}</table></div></section>
-  </div><div class="folga">${resumoDois(r)}
+  </div><div class="par-colunas"><div class="folga">${resumoDois(r)}
     ${r.orcamento.itens.length > 0 && html`<section class="bloco"><header><h2>Orçamento</h2><button type="button" class="bt texto" data-ir-para="orcamentos">Ver todos</button></header><div class="papel orcs"><div class="orc-total"><span>${sobra({ valor: r.orcamento.totais.orcado, total: r.orcamento.totais.total })}</span><span class="det">${din(r.orcamento.totais.total)} de ${din(r.orcamento.totais.orcado)}</span>${barraOrc({ valor: r.orcamento.totais.orcado, ...r.orcamento.totais }, r.mes)}</div>${r.orcamento.itens.slice(0, 3).map((o) => linhaOrc(o, r.mes))}</div></section>`}
     ${r.faturas.length > 0 && html`<section class="bloco"><header><h2>Faturas</h2></header>${listaCartoes(r.faturas)}</section>`}
     <section class="bloco so-estreito"><header><h2>Contas</h2></header><div class="papel">${r.contas.map((c) => html`<button type="button" class="item" data-conta="${c.id}">${disco(TIPO_CONTA[c.tipo][1], c.cor)}<span class="meio"><b>${c.nome}</b></span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}${c.previsto !== c.saldo && html`<small>Previsto ${din(c.previsto)}</small>`}</span></button>`)}</div></section>
     ${objetivosAtivos().length > 0 && html`<section class="bloco"><header><h2>Objetivos</h2><button type="button" class="bt texto" data-ir-para="objetivos">Ver todos</button></header><div class="papel">${objetivosAtivos().slice(0, 4).map((o) => html`<button type="button" class="item" data-obj="${o.id}">${disco(o.icone, o.cor)}<span class="meio"><b>${o.nome}</b><span class="fio" style="--c:${o.cor};margin-top:5px"><i style="width:${Math.max(0, Math.min(100, o.guardado / o.valor * 100))}%"></i></span></span><span class="fim">${din(o.guardado)}<small>de ${din(o.valor)}</small></span></button>`)}</div></section>`}
-    ${m.des_prev > 0 && html`<section class="bloco"><header><h2>Despesas por recorrência</h2></header><div class="papel">${rosca(r.recorrencia, 'total')}</div></section>`}
+    </div><div class="folga">${m.des_prev > 0 && html`<section class="bloco"><header><h2>Despesas por recorrência</h2></header><div class="papel">${rosca(r.recorrencia, 'total')}</div></section>`}
     ${ultimo && html`<section class="bloco"><header><h2>Fluxo de caixa</h2><button type="button" class="bt texto" data-ir-para="relatorios">Relatórios</button></header><div class="papel fluxo"></div></section>`}
-  </div>`);
+  </div></div>`);
   $$('.seg', el).forEach((s) => ligarSeg(s, (v) => { verRank = v; corpoResumo(el, r); }));
   if (ultimo) fluxo($('.fluxo', el), r.fluxo, r.mes);
   const p = $('.pend', el);
@@ -215,7 +216,7 @@ function corpoResumo(el, r) {
 }
 
 /* ---------- lançamentos ---------- */
-const FILTRO = { tipo: 'todos', conta: 0, cat: null, q: '' };
+const FILTRO = { tipo: 'todos', conta: 0, cartao: 0, cat: null, dia: '', q: '' };
 let filtro = { ...FILTRO };
 TELAS.lancamentos = async (el, _, mudou) => {
   if (mudou || !$('.lista-l', el)) {

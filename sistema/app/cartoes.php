@@ -69,8 +69,10 @@ function cartoes_de(int $perfil): array
         $fat = $aberta = fatura_da_compra($c, hoje());
         foreach ($por[$c['id']] ?? [] as $f => [, $falta]) if ($f < $aberta && $falta > 0) { $fat = $f; break; }
         [$t, $p] = $por[$c['id']][$fat] ?? [0, 0];
+        $aberto = 0; // tudo o que falta pagar até a fatura atual
+        foreach ($por[$c['id']] ?? [] as $f => [, $falta]) if ($f <= $aberta) $aberto += max(0, $falta);
         return ['id' => $c['id'], 'nome' => $c['nome'], 'cor' => $c['cor'], 'limite' => $c['limite'], 'fechamento' => $c['fechamento'], 'vencimento' => $c['vencimento'], 'conta_id' => $c['conta_id'], 'dono_id' => $c['dono_id'],
-            'arquivado' => (bool)$c['arquivado'], 'usado' => (int)($usado[$c['id']] ?? 0), 'fatura' => fatura_dados($c, $fat, $t, $p)];
+            'arquivado' => (bool)$c['arquivado'], 'usado' => (int)($usado[$c['id']] ?? 0), 'aberto' => $aberto, 'fatura' => fatura_dados($c, $fat, $t, $p)];
     }, $cs);
 }
 function r_cartao_salvar(array $d, array $u, int $perfil): array

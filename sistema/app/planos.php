@@ -99,6 +99,23 @@ function r_orcamento_salvar(array $d, array $u, int $perfil): array
     orcamento_gravar($perfil, $cat, $mes, $valor, !empty($d['so_este']));
     return cadastro($perfil);
 }
+/** Vários de uma vez, valendo do mês em diante. */
+function r_orcamentos_montar(array $d, array $u, int $perfil): array
+{
+    $mes = fatura_ok($d['mes'] ?? null) ?? throw new Aviso('Mês inválido.');
+    $itens = $d['itens'] ?? null;
+    if (!is_array($itens) || !$itens || count($itens) > 200) throw new Aviso('Informe pelo menos um valor.');
+    $certos = [];
+    foreach ($itens as $i) {
+        if (!is_array($i)) throw new Aviso('Pedido inválido.');
+        $valor = numero($i, 'valor');
+        if ($valor <= 0) throw new Aviso('Informe o valor.');
+        if ($valor > 99_999_999_999) throw new Aviso('Valor alto demais.');
+        $certos[orcamento_categoria($i, $perfil)] = $valor;
+    }
+    transacao(function () use ($certos, $perfil, $mes) { foreach ($certos as $cat => $valor) orcamento_gravar($perfil, $cat, $mes, $valor, false); });
+    return cadastro($perfil);
+}
 function r_orcamento_apagar(array $d, array $u, int $perfil): array
 {
     orcamento_gravar($perfil, orcamento_categoria($d, $perfil), fatura_ok($d['mes'] ?? null) ?? throw new Aviso('Mês inválido.'), 0, !empty($d['so_este']));

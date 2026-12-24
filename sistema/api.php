@@ -16,16 +16,16 @@ const ROTAS = [
     'comprovantes' => 2, 'comprovante_salvar' => 2, 'comprovante_ver' => 2, 'comprovante_apagar' => 2,
     'dois' => 2, 'dois_regra' => 2, 'dois_regra_apagar' => 2, 'dois_item' => 2, 'dois_acertar' => 2, 'dois_acerto_apagar' => 2,
     'relatorio' => 2, 'relatorio_itens' => 2, 'relatorio_exportar' => 2,
-    'orcamentos' => 2, 'orcamento_salvar' => 2, 'orcamento_apagar' => 2,
+    'orcamentos' => 2, 'orcamento_salvar' => 2, 'orcamentos_montar' => 2, 'orcamento_apagar' => 2,
     'objetivo' => 2, 'objetivo_salvar' => 2, 'objetivo_mover' => 2, 'objetivo_mov_apagar' => 2, 'objetivo_parar' => 2, 'objetivo_arquivar' => 2, 'objetivo_apagar' => 2,
     'cartao_salvar' => 2, 'cartao_apagar' => 2, 'cartao_reativar' => 2, 'fatura' => 2, 'fatura_pagar' => 2, 'fatura_reabrir' => 2,
-    'conta_salvar' => 2, 'conta_apagar' => 2, 'conta_reativar' => 2, 'categoria_salvar' => 2, 'categoria_apagar' => 2, 'categoria_reativar' => 2,
+    'conta_salvar' => 2, 'conta_apagar' => 2, 'conta_reativar' => 2, 'categorias_meses' => 2, 'categoria_salvar' => 2, 'categoria_apagar' => 2, 'categoria_reativar' => 2,
     'sistema' => 3, 'sistema_buscar' => 3, 'sistema_baixar' => 3, 'sistema_copiar' => 3, 'sistema_instalar' => 3, 'sistema_concluir' => 3,
 ];
 // As únicas que respondem com o aplicativo trancado pelo PIN
 const TRANCADO_PODE = ['sair', 'pin_abrir', 'pin_esqueci', 'trancar'];
 // Com a assinatura vencida a pessoa continua vendo tudo, só não muda
-const SO_LEITURA = ['resumo', 'lancamentos', 'lancamento', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'extrato', 'comprovantes', 'comprovante_ver', 'relatorio', 'relatorio_itens', 'relatorio_exportar'];
+const SO_LEITURA = ['resumo', 'lancamentos', 'lancamento', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'extrato', 'comprovantes', 'comprovante_ver', 'relatorio', 'relatorio_itens', 'relatorio_exportar', 'categorias_meses'];
 
 try {
     require __DIR__ . '/app/tudo.php';
