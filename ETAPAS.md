@@ -61,3 +61,10 @@
 - Termos de uso e privacidade, com aceite ao criar a conta e para quem já usa
 - Apagar a própria conta por completo, com senha e código que chega por notificação
 - Fica para depois: e-mail (aviso e nova senha) e Pix Automático, que exige CNPJ
+
+## 9. Computador (1.8): pronta
+- Telas próprias para janela larga: tabela de lançamentos com ordem por coluna, filtros e calendário do mês
+- Resumo em três colunas, contas com entrou e saiu, cartões somados, fatura com categorias e parcelas
+- Orçamento com gasto, média de 3 meses, orçado e resta; montar tudo de uma vez pela média
+- Categorias com histórico de 6 meses
+- Teclado: N lança, / busca, setas trocam o mês
