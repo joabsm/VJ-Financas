@@ -15,7 +15,7 @@ RewriteRule ^(app|dados)(/|$) - [F,L]
   <FilesMatch "\.(woff2|svg|png|css|js)$">
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
-  <FilesMatch "^(sw\.js|versao\.json)$">
+  <FilesMatch "^(sw\.js|versao\.json|(manifest|app)\.webmanifest)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>

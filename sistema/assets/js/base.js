@@ -272,3 +272,8 @@ async function copiar(t) {
   }
   avisar('Copiado');
 }
+
+/* O navegador guarda o arquivo de instalação por dias. Depois de cada versão, a página busca o novo uma vez, para o aplicativo instalado acompanhar. */
+try {
+  if (localStorage.vjInstalacao !== VJ.e.v) fetch(BASE + 'manifest.webmanifest', { cache: 'reload', credentials: 'include' }).then((r) => { if (r.ok) localStorage.vjInstalacao = VJ.e.v; }).catch(() => {});
+} catch { /* sem armazenamento: fica para o navegador */ }

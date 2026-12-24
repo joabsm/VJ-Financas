@@ -1,5 +1,5 @@
 {
-    "versao": "1.9.0",
+    "versao": "1.9.1",
     "data": "2026-12-24",
     "php": "8.0.0",
     "novidades": [
@@ -9,7 +9,7 @@
         "Termos e privacidade atualizados"
     ],
     "arquivos": {
-        ".htaccess": "524207313c2334e2b4d3bbb0aae4a6970285095e9bad71da9db7a881a695325d",
+        ".htaccess": "d140f57e4c90fd8264c3d0a288196fa077b0d31556938a02e053853c439f976a",
         "api.php": "0641b6aa0bff00b481b9d02e5895ed713837c60324d122b9ab76d06874f38850",
         "app/.htaccess": "fa28d421a28ed9b6f4b997d5119c2b8adbacff6e2dd119a179b71230f9664934",
         "app/acesso.php": "54056620a332bf51dd706e0a97e944ce8f2bf0ee371ddf6ad065b61bf70497fa",
@@ -57,7 +57,7 @@
         "assets/img/painel-apple.png": "b7ed37be0743a2673c7e76ec4e037b20173cf4e526f6a3debfaa53b90c4b6b22",
         "assets/img/painel-maskable-512.png": "7a51da52523e95b4cf0db6171448df12f8741add6538bce1a53424669800701d",
         "assets/js/ajustes.js": "eab596de3d6d4481ecb9cd973f6ef1f22afed910f04db8f4fe240d04ec924509",
-        "assets/js/base.js": "9baf20e04ec4916b50299e18d2d307307e584ed81a46bb40c8bc2cb82dec1910",
+        "assets/js/base.js": "d6d4bf3a3e065d705c0e05bde846077f8d4e8550ba256aaf0e702da216c6e0b2",
         "assets/js/cartoes.js": "8a05001ee524fbcbe958de71c9fccedf8e9305e6295551ebc50710518f6d4c74",
         "assets/js/comprovantes.js": "64c762ef09130d5c13466c07f085a3d5a411c9f011a3a1b37789efc23daae67a",
         "assets/js/conta.js": "c2ac1098971919fcb4876c961efca01fd83be69e658a2f956740614a2a55b37a",
