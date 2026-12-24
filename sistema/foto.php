@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ini_set('display_errors', '0');
-foreach (['nucleo', 'acesso'] as $m) require_once __DIR__ . "/app/$m.php";
+require __DIR__ . '/app/tudo.php';
 /* Foto de perfil: só para a própria pessoa e para quem divide um perfil com ela. */
 $f = null;
 try {

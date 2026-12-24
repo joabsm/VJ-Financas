@@ -45,6 +45,8 @@ const categoria = (id) => VJ.e.categorias.find((c) => c.id === id);
 const contasAtivas = () => VJ.e.contas.filter((c) => !c.arquivada);
 const TIPO_CONTA = { corrente: ['Conta', 'bank'], carteira: ['Carteira', 'wallet'], poupanca: ['Poupança', 'piggy-bank'], investimento: ['Investimento', 'chart-line-up'], outra: ['Outra', 'coins'] };
 const pessoa = (p, cl = '') => html`<span class="pessoa ${cl}" style="--c:${p.cor}" title="${p.nome}">${p.foto ? html`<img src="foto.php?u=${p.id}&amp;v=${p.foto}" alt="">` : (p.nome || '?').trim()[0].toUpperCase()}</span>`;
+/** Foto que não abre dá lugar à inicial, em vez da imagem quebrada. */
+document.addEventListener('error', (e) => { const p = e.target instanceof HTMLImageElement && e.target.closest('.pessoa'); if (p) e.target.replaceWith((p.title || '?').trim()[0].toUpperCase()); }, true);
 const disco = (icone, cor, cl = '') => html`<span class="disco ${cl}" style="--c:${cor}">${ic(icone)}</span>`;
 
 /* ---------- servidor ---------- */

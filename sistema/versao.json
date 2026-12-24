@@ -1,13 +1,10 @@
 {
-    "versao": "1.10.0",
+    "versao": "1.10.1",
     "data": "2026-12-24",
     "php": "8.0.0",
     "novidades": [
-        "Suporte: cada erro mostra um código e um botão para avisar, já com a tela, a hora e o aparelho",
-        "Print na conversa, com partes cobertas antes de enviar",
-        "Notificação quando o suporte responde e quando a correção sai",
-        "Administração: página Falhas, andamento das conversas, respostas prontas e situação técnica de cada usuário",
-        "Termos e privacidade atualizados"
+        "Fotos de perfil voltam a aparecer",
+        "Se uma foto não abrir, aparece a inicial da pessoa"
     ],
     "arquivos": {
         ".htaccess": "d140f57e4c90fd8264c3d0a288196fa077b0d31556938a02e053853c439f976a",
@@ -59,7 +56,7 @@
         "assets/img/painel-apple.png": "b7ed37be0743a2673c7e76ec4e037b20173cf4e526f6a3debfaa53b90c4b6b22",
         "assets/img/painel-maskable-512.png": "7a51da52523e95b4cf0db6171448df12f8741add6538bce1a53424669800701d",
         "assets/js/ajustes.js": "eab596de3d6d4481ecb9cd973f6ef1f22afed910f04db8f4fe240d04ec924509",
-        "assets/js/base.js": "ca3195684505f60918561e10f118072ece1b4d9ce281d052f9e9f650499967a7",
+        "assets/js/base.js": "ee14760329b1f5ce9a1183ccf49ee43653c1c55d4cb33fc2725fd787d8deabd8",
         "assets/js/cartoes.js": "8a05001ee524fbcbe958de71c9fccedf8e9305e6295551ebc50710518f6d4c74",
         "assets/js/comprovantes.js": "71f6a9e45b69e6e0e34bb98a3c89704a873a9aaeff9ff0477a3f0504fb709cb2",
         "assets/js/conta.js": "6bb7fa4ba431778d8a9cd67483233a90ffad51b397065bd4b11a793152aae21e",
@@ -84,7 +81,7 @@
         "assets/lib/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
         "comprovante.php": "bc2ecbeb0ef22ef90f3f92c6009f45f6948f7161e79767e868c79120401dd3ea",
         "dados/.htaccess": "fa28d421a28ed9b6f4b997d5119c2b8adbacff6e2dd119a179b71230f9664934",
-        "foto.php": "d91bb8797e3bef96fb1a31e77f76149f331eea96bceeb848096e6b062337b18a",
+        "foto.php": "0c1e11a72da61b5d82543a59bec33532bf1f9915c5763d51a5893ebaca239b45",
         "index.php": "3f585ad2d906e659c1166003e95fc46d1e1f9e0003f272a7fe2d85746cdb122c",
         "instalar.php": "ff23e837a7b8ddcd6b2fe59ef1fee28de6ef466e81f7ddcfac04387a99856159",
         "manifest.webmanifest": "d6b37f9efd5ec3511d5af2f244b2891e919e476d59cef8bebeffd6f8e566b3fa",
