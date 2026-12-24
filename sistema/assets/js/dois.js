@@ -179,7 +179,7 @@ function abrirDivisao(l, r) {
   });
 }
 function acertar(r) {
-  const s = r.agora, [a, b] = osDois(), [de, para] = s > 0 ? [b, a] : [a, b], cs = contasAtivas();
+  const s = r.agora, [a, b] = osDois(), [de, para] = s > 0 ? [b, a] : [a, b], cs = contasLivres();
   const daPessoa = (p) => cs.find((c) => c.dono_id === p.id), c1 = daPessoa(de), c2 = daPessoa(para), pode = cs.length > 1;
   const f = folha('Acertar', html`<form class="forma" autocomplete="off"><div class="quem-acerta">${pessoa(de)}<b>${primeiro(de)}</b>${ic('arrow-right')}${pessoa(para)}<b>${primeiro(para)}</b></div>
     <div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="valor" inputmode="numeric" aria-label="Valor" data-solto="1" value="${num(Math.abs(s))}"></div>

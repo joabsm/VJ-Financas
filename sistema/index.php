@@ -3,6 +3,12 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 require __DIR__ . '/app/tudo.php';
 if (!config()) { header('Location: instalar.php'); exit; }
+// O aplicativo instalado mora em index.php: assim a administração pode ser instalada à parte.
+if (str_ends_with((string)strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?'), '/')) {
+    header('Cache-Control: no-store');
+    header('Location: index.php' . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : ''));
+    exit;
+}
 
 $dados = ['ok' => true, 'dentro' => false];
 $u = null;
@@ -57,7 +63,7 @@ $tema = $dados['eu']['tema'] ?? 'auto';
 </div>
 <noscript>Ative o JavaScript para usar o VJ Finanças.</noscript>
 <script type="application/json" id="inicio"><?= json_encode($dados + ['v' => $v], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/comprovantes', 'js/lancar', 'js/telas', 'js/cartoes', 'js/planos', 'js/relatorios', 'js/dois', 'js/mesa', 'js/importar', 'js/lembretes', 'js/conversa', 'js/conta', 'js/ajustes', 'js/entrada'] as $s): ?>
+<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/comprovantes', 'js/lancar', 'js/telas', 'js/cartoes', 'js/planos', 'js/relatorios', 'js/dois', 'js/espelho', 'js/mesa', 'js/importar', 'js/lembretes', 'js/conversa', 'js/conta', 'js/ajustes', 'js/entrada'] as $s): ?>
 <script src="assets/<?= $s ?>.js?v=<?= $v ?>" defer></script>
 <?php endforeach ?>
 </body>

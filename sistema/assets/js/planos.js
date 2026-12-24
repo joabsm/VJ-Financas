@@ -178,7 +178,7 @@ async function abrirObjetivo(id) {
   });
 }
 function moverObjetivo(o, sentido, depois) {
-  const guardar = sentido === 'guardar', outra = contasAtivas().find((c) => c.id !== o.conta_id)?.id || o.conta_id;
+  const guardar = sentido === 'guardar', outra = contasLivres().find((c) => c.id !== o.conta_id)?.id || o.conta_id;
   const f = folha(guardar ? `Guardar em ${o.nome}` : `Retirar de ${o.nome}`, html`<form class="forma" autocomplete="off"><div class="valorzao" style="--cor:var(--${guardar ? 'receita' : 'tinta'})"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor" data-solto="1"></div>
     <div class="media">${!guardar ? html`<button type="button" class="chip" data-v="${o.guardado}">Tudo ${din(o.guardado)}</button>` : o.prazo && o.prazo >= hoje() && o.valor > o.guardado && html`<button type="button" class="chip" data-v="${Math.ceil((o.valor - o.guardado) / mesesAte(o.prazo))}">${din(Math.ceil((o.valor - o.guardado) / mesesAte(o.prazo)))} por mês</button>`}</div>
     <div class="dupla"><label class="campo"><span>${guardar ? 'Sai de' : 'Vai para'}</span><select name="conta_id">${opcoesConta(outra)}</select></label>${campo('data', 'Data', { tipo: 'date', valor: hoje(), max: hoje(), required: true })}</div>
@@ -197,7 +197,7 @@ function moverObjetivo(o, sentido, depois) {
   });
 }
 function editarObjetivo(o = {}, depois) {
-  const poup = contasAtivas().find((c) => c.tipo === 'poupanca') || contasAtivas()[0];
+  const poup = contasLivres().find((c) => c.tipo === 'poupanca') || contasLivres()[0];
   const v = { nome: '', icone: 'target', cor: CORES[0], valor: 0, prazo: '', conta_id: poup?.id, ...o };
   const f = folha(o.id ? 'Objetivo' : 'Novo objetivo', html`<form class="forma" autocomplete="off"><div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor do objetivo" data-solto="1" value="${v.valor ? num(v.valor) : ''}"></div>
     <div style="display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:end"><span class="amostra"></span>${campo('nome', 'Nome', { valor: v.nome, required: true, maxlength: 60 })}</div>
@@ -252,5 +252,5 @@ function festejar(o) {
 function abrirMais() {
   const adm = VJ.e.eu.admin, novo = { importar: VJ.e.importar, ajustes: VJ.novidade, suporte: VJ.e.suporte, painel: VJ.e.fila };
   const f = folha('Mais', html`<div class="grade-mais ${dupla() && 'com-dois'}">${['relatorios', dupla() && 'dois', 'importar', 'cartoes', 'orcamentos', 'objetivos', 'categorias', adm ? 'painel' : 'suporte', 'ajustes'].filter(Boolean).map((k) => { const m = k === 'painel' ? [k, 'Administração', 'shield-check'] : itemMenu(k); return html`<button type="button" data-vai="${k}" class="${novo[k] && 'aviso-novo'}">${disco(m[2], { relatorios: '#12A594', dois: '#00805C', importar: '#2B59C3', cartoes: '#1F3F8F', orcamentos: '#E8743B', objetivos: '#00A96B', categorias: '#8A5CD6', suporte: '#2B59C3', painel: '#6B4BD8', ajustes: '#64748B' }[k])}${m[1]}</button>`; })}</div>`, { classe: 'pequena' });
-  f.el.addEventListener('click', async (e) => { const b = e.target.closest('[data-vai]'); if (!b) return; if (b.dataset.vai === 'painel') { location.href = 'painel/'; return; } await f.fechar(); location.hash = '#/' + b.dataset.vai; });
+  f.el.addEventListener('click', async (e) => { const b = e.target.closest('[data-vai]'); if (!b) return; if (b.dataset.vai === 'painel') { abrirPainel(); return; } await f.fechar(); location.hash = '#/' + b.dataset.vai; });
 }

@@ -7,18 +7,20 @@ const FREQUENCIAS = ['semanal', 'quinzenal', 'mensal', 'bimestral', 'trimestral'
 /* ---------- contas e categorias ---------- */
 function cadastro(int $perfil): array
 {
-    $contas = linhas("SELECT c.id, c.nome, c.tipo, c.cor, c.no_total, c.arquivada, c.dono_id, c.saldo_inicial +
+    $contas = linhas("SELECT c.id, c.nome, c.tipo, c.cor, c.no_total, c.arquivada, c.dono_id, c.espelho_de AS espelho, c.saldo_inicial +
             COALESCE((SELECT SUM(CASE WHEN tipo='receita' THEN valor ELSE -valor END) FROM lancamentos l WHERE l.conta_id=c.id AND l.excluido=0 AND l.pago=1),0) +
             COALESCE((SELECT SUM(valor) FROM lancamentos t WHERE t.conta_destino_id=c.id AND t.excluido=0 AND t.pago=1),0) AS saldo
         FROM contas c WHERE c.perfil_id=? ORDER BY c.arquivada, c.ordem, c.id", [$perfil]);
     foreach ($contas as &$c) { $c['saldo'] = (int)$c['saldo']; $c['no_total'] = (bool)$c['no_total']; $c['arquivada'] = (bool)$c['arquivada']; }
     $cats = linhas('SELECT id, pai_id, tipo, nome, icone, cor, arquivada FROM categorias WHERE perfil_id=? ORDER BY arquivada, id', [$perfil]);
     foreach ($cats as &$k) $k['arquivada'] = (bool)$k['arquivada'];
-    return ['contas' => $contas, 'categorias' => $cats, 'cartoes' => cartoes_de($perfil), 'objetivos' => objetivos_de($perfil), 'divisao' => dois_resumo($perfil), 'importar' => ex_quantos($perfil)];
+    return ['contas' => $contas, 'categorias' => $cats, 'cartoes' => cartoes_de($perfil), 'objetivos' => objetivos_de($perfil), 'divisao' => dois_resumo($perfil), 'espelho' => espelho_resumo($perfil), 'importar' => ex_quantos($perfil)];
 }
 function conta_do_perfil(int $perfil, mixed $id, string $campo = 'conta_id'): array
 {
-    return linha('SELECT * FROM contas WHERE id=? AND perfil_id=?', [(int)$id, $perfil]) ?? throw new Aviso('Escolha a conta.', $campo);
+    $c = linha('SELECT * FROM contas WHERE id=? AND perfil_id=?', [(int)$id, $perfil]) ?? throw new Aviso('Escolha a conta.', $campo);
+    if ($c['espelho_de']) throw new Aviso('Esta conta vem do Pessoal. Use por lá.', $campo);
+    return $c;
 }
 function r_conta_salvar(array $d, array $u, int $perfil): array
 {
@@ -38,7 +40,7 @@ function r_conta_salvar(array $d, array $u, int $perfil): array
 function r_conta_apagar(array $d, array $u, int $perfil): array
 {
     $c = conta_do_perfil($perfil, $d['id'] ?? 0);
-    if ((int)um('SELECT COUNT(*) FROM contas WHERE perfil_id=? AND arquivada=0 AND id<>?', [$perfil, $c['id']]) === 0) throw new Aviso('Deixe pelo menos uma conta ativa.');
+    if ((int)um('SELECT COUNT(*) FROM contas WHERE perfil_id=? AND arquivada=0 AND espelho_de IS NULL AND id<>?', [$perfil, $c['id']]) === 0) throw new Aviso('Deixe pelo menos uma conta ativa.');
     if ($k = um('SELECT nome FROM cartoes WHERE conta_id=? AND arquivado=0 LIMIT 1', [$c['id']])) throw new Aviso("O cartão $k é pago por esta conta. Troque a conta dele antes.");
     if ($k = um('SELECT nome FROM objetivos WHERE conta_id=? AND arquivado=0 LIMIT 1', [$c['id']])) throw new Aviso("O objetivo $k guarda dinheiro nesta conta. Troque a conta dele antes.");
     if (um('SELECT 1 FROM lancamentos WHERE (conta_id=? OR conta_destino_id=?) AND excluido=0 LIMIT 1', [$c['id'], $c['id']])) alterar('contas', ['arquivada' => 1], 'id=?', [$c['id']]);
@@ -47,7 +49,7 @@ function r_conta_apagar(array $d, array $u, int $perfil): array
 }
 function r_conta_reativar(array $d, array $u, int $perfil): array
 {
-    alterar('contas', ['arquivada' => 0], 'id=? AND perfil_id=?', [numero($d, 'id'), $perfil]);
+    alterar('contas', ['arquivada' => 0], 'espelho_de IS NULL AND id=? AND perfil_id=?', [numero($d, 'id'), $perfil]);
     return cadastro($perfil);
 }
 
@@ -97,7 +99,10 @@ function data_na_serie(string $ancora, string $freq, int $k): string
 /** Cria as próximas ocorrências das fixas até a data pedida. */
 function series_garantir(int $perfil, string $ate): void
 {
+    // O Conjunto também espera as fixas de quem envia do Pessoal para ele.
+    foreach (espelhos('para', $perfil) as $e) series_garantir((int)$e['de_perfil'], $ate);
     $ate = min($ate, date('Y-m-d', strtotime('+5 years')));
+    $nasceu = false;
     foreach (linhas("SELECT * FROM series WHERE perfil_id=? AND repeticao='fixa' AND proxima IS NOT NULL AND proxima<=?", [$perfil, $ate]) as $s) {
         $n = $s['proximo_n'];
         $data = $s['proxima'];
@@ -106,13 +111,15 @@ function series_garantir(int $perfil, string $ate): void
             $fat = $c ? mes_mais(fatura_da_compra($c, $data), $s['fatura_desloc']) : null;
             inserir('lancamentos', ['perfil_id' => $perfil, 'tipo' => $s['tipo'], 'descricao' => $s['descricao'], 'valor' => $s['valor'], 'data' => $data, 'ref' => $c ? fatura_vence($c, $fat) : $data,
                 'cartao_id' => $s['cartao_id'], 'fatura' => $fat, 'objetivo_id' => $s['objetivo_id'],
-                'conta_id' => $s['conta_id'], 'conta_destino_id' => $s['conta_destino_id'], 'categoria_id' => $s['categoria_id'], 'serie_id' => $s['id'], 'numero' => $n, 'pagou_id' => $s['pagou_id'], 'divide' => $s['divide'], 'parte_id' => $s['parte_id'], 'parte' => $s['parte'],
+                'conta_id' => $s['conta_id'], 'conta_destino_id' => $s['conta_destino_id'], 'categoria_id' => $s['categoria_id'], 'serie_id' => $s['id'], 'numero' => $n, 'pagou_id' => $s['pagou_id'], 'divide' => $s['divide'], 'parte_id' => $s['parte_id'], 'parte' => $s['parte'], 'so_pessoal' => $s['so_pessoal'],
                 'obs' => $s['obs'], 'criado_por' => $s['criado_por'], 'criado_em' => agora(), 'alterado_em' => agora()], 'INSERT IGNORE');
+            $nasceu = true;
             $n++;
             $data = data_na_serie($s['ancora'], $s['frequencia'], $n - $s['ancora_n']);
         }
         alterar('series', ['proximo_n' => $n, 'proxima' => $s['fim'] && $data > $s['fim'] ? null : $data], 'id=?', [$s['id']]);
     }
+    if ($nasceu) espelho_depois($perfil);
 }
 
 /* ---------- lançamentos ---------- */
@@ -133,7 +140,7 @@ function lanc_campos(array $d, int $perfil): array
         $cat = linha('SELECT id, nome FROM categorias WHERE id=? AND perfil_id=? AND tipo=?', [$id, $perfil, $tipo]) ?? throw new Aviso('Categoria inválida.', 'categoria_id');
     }
     return ['tipo' => $tipo, 'valor' => $valor, 'cartao_id' => $cartao['id'] ?? null, 'conta_id' => $conta['id'], 'conta_destino_id' => $destino, 'categoria_id' => $cat['id'] ?? null,
-        'descricao' => txt($d, 'descricao') ?: ($cat['nome'] ?? ['receita' => 'Receita', 'despesa' => 'Despesa', 'transferencia' => 'Transferência'][$tipo]), 'obs' => txt($d, 'obs', 500)] + ($tipo === 'despesa' ? dois_campos($d, $perfil) : []);
+        'descricao' => txt($d, 'descricao') ?: ($cat['nome'] ?? ['receita' => 'Receita', 'despesa' => 'Despesa', 'transferencia' => 'Transferência'][$tipo]), 'obs' => txt($d, 'obs', 500)] + ($tipo === 'despesa' ? dois_campos($d, $perfil) : []) + (array_key_exists('so_pessoal', $d) && espelhos('de', $perfil) ? ['so_pessoal' => (int)!empty($d['so_pessoal'])] : []);
 }
 function pagamento(array $d, string $data): array
 {
@@ -179,7 +186,7 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$
     $rep = in_array($d['repeticao'] ?? '', ['fixa', 'parcelada'], true) ? $d['repeticao'] : 'unica';
     $freq = in_array($d['frequencia'] ?? '', FREQUENCIAS, true) ? $d['frequencia'] : 'mensal';
     $antigo = !empty($d['id']) ? lanc_do_perfil($perfil, $d['id']) : null;
-    if ($antigo) acerto_travar($antigo);
+    if ($antigo) { acerto_travar($antigo); espelho_travar($antigo); }
 
     if ($antigo && $antigo['objetivo_id']) $extra = ['objetivo_id' => $antigo['objetivo_id'], 'objetivo_sinal' => $antigo['objetivo_sinal']];
 
@@ -258,12 +265,19 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$
 function lanc_no_lugar(int $novo, ?array $antigo): int
 {
     if ($antigo) foreach (['comprovantes', 'importados'] as $t) alterar($t, ['lancamento_id' => $novo], 'lancamento_id=?', [$antigo['id']]);
+    if ($antigo) alterar('lancamentos', ['espelho_de' => $novo], 'espelho_de=?', [$antigo['id']]);
     return $novo;
 }
 function r_lancamento_pagar(array $d, array $u, int $perfil): array
 {
     $l = lanc_do_perfil($perfil, $d['id'] ?? 0);
     acerto_travar($l);
+    if ($l['espelho_id']) {   // o dono marca pelo Conjunto e vale no Pessoal
+        $o = espelho_origem($l, $u);
+        r_lancamento_pagar(['id' => $o['id']] + $d, $u, $o['perfil_id']);
+        espelho_ajustar((int)$l['espelho_id']);
+        return cadastro($perfil);
+    }
     if ($l['cartao_id']) throw new Aviso('Compra no cartão é paga pela fatura.');
     $pago = !empty($d['pago']);
     // Marcar pago hoje; ao desmarcar, volta para o vencimento.
@@ -274,6 +288,7 @@ function r_lancamento_apagar(array $d, array $u, int $perfil): array
 {
     $l = lanc_do_perfil($perfil, $d['id'] ?? 0);
     acerto_travar($l);
+    espelho_travar($l);
     $escopo = $l['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
     $lote = sorteio(12);
     $guardar = ['ids' => [$l['id']]];
@@ -302,8 +317,8 @@ function r_lancamento_desfazer(array $d, array $u, int $perfil): array
     return cadastro($perfil);
 }
 
-const LANC_SELECT = "SELECT l.id, l.tipo, l.descricao, l.valor, l.data, l.pago, l.pago_em, l.ref, l.conta_id, l.conta_destino_id, l.categoria_id, l.cartao_id, l.fatura, l.especie, l.objetivo_id, l.numero, l.obs, l.criado_por, l.pago_por, l.pagou_id, l.divide, l.parte_id, l.parte, (SELECT COUNT(*) FROM comprovantes k WHERE k.lancamento_id=l.id) anexos,
-    s.repeticao, s.frequencia, s.total FROM lancamentos l LEFT JOIN series s ON s.id=l.serie_id WHERE l.perfil_id=? AND l.excluido=0";
+const LANC_SELECT = "SELECT l.id, l.tipo, l.descricao, l.valor, l.data, l.pago, l.pago_em, l.ref, l.conta_id, l.conta_destino_id, l.categoria_id, l.cartao_id, l.fatura, l.especie, l.objetivo_id, l.numero, l.obs, l.criado_por, l.pago_por, l.pagou_id, l.divide, l.parte_id, l.parte, l.so_pessoal, l.espelho_de, (SELECT x.usuario_id FROM espelhos x WHERE x.id=l.espelho_id) AS espelho, (SELECT COUNT(*) FROM comprovantes k WHERE k.lancamento_id=l.id) anexos,
+    s.repeticao, s.frequencia, s.total FROM lancamentos l LEFT JOIN series s ON s.id=COALESCE(l.serie_id, l.espelho_serie) WHERE l.perfil_id=? AND l.excluido=0";
 
 function mes_limites(array $d): array
 {
@@ -420,7 +435,7 @@ function r_resumo(array $d, array $u, int $perfil): array
             linhas("SELECT COALESCE(c.pai_id, c.id) id, SUM(CASE WHEN l.pago=1 THEN l.valor ELSE 0 END) pago, SUM(l.valor) total FROM lancamentos l LEFT JOIN categorias c ON c.id=l.categoria_id
                 WHERE l.perfil_id=? AND l.excluido=0 AND l.especie='' AND l.tipo='despesa' AND l.ref BETWEEN ? AND ? GROUP BY COALESCE(c.pai_id, c.id) ORDER BY total DESC", [$perfil, $ini, $fim])),
         'recorrencia' => array_map(fn($r) => ['tipo' => $r['tipo'], 'pago' => (int)$r['pago'], 'total' => (int)$r['total']],
-            linhas("SELECT COALESCE(s.repeticao,'variavel') tipo, SUM(CASE WHEN l.pago=1 THEN l.valor ELSE 0 END) pago, SUM(l.valor) total FROM lancamentos l LEFT JOIN series s ON s.id=l.serie_id
+            linhas("SELECT COALESCE(s.repeticao,'variavel') tipo, SUM(CASE WHEN l.pago=1 THEN l.valor ELSE 0 END) pago, SUM(l.valor) total FROM lancamentos l LEFT JOIN series s ON s.id=COALESCE(l.serie_id, l.espelho_serie)
                 WHERE l.perfil_id=? AND l.excluido=0 AND l.especie='' AND l.tipo='despesa' AND l.ref BETWEEN ? AND ? GROUP BY COALESCE(s.repeticao,'variavel')", [$perfil, $ini, $fim])),
     ];
 }

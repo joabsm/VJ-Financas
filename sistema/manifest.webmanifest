@@ -4,8 +4,8 @@
   "description": "Seu dinheiro crescendo",
   "lang": "pt-BR",
   "id": "./",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "./index.php",
+  "scope": "./index.php",
   "display": "standalone",
   "background_color": "#021346",
   "theme_color": "#021346",
@@ -32,7 +32,7 @@
   "shortcuts": [
     {
       "name": "Nova despesa",
-      "url": "./?novo=despesa",
+      "url": "./index.php?novo=despesa",
       "icons": [
         {
           "src": "assets/img/icon-192.png",
@@ -42,7 +42,7 @@
     },
     {
       "name": "Nova receita",
-      "url": "./?novo=receita",
+      "url": "./index.php?novo=receita",
       "icons": [
         {
           "src": "assets/img/icon-192.png",
@@ -52,7 +52,7 @@
     },
     {
       "name": "Importar extrato",
-      "url": "./#/importar",
+      "url": "./index.php#/importar",
       "icons": [
         {
           "src": "assets/img/icon-192.png",
@@ -62,7 +62,7 @@
     }
   ],
   "share_target": {
-    "action": "./?compartilhado=1",
+    "action": "./index.php?compartilhado=1",
     "method": "POST",
     "enctype": "multipart/form-data",
     "params": {

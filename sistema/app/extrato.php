@@ -346,7 +346,7 @@ function ex_sugerir(int $perfil, array $ls): array
     $transf = [];   // a transferência aparece nos dois extratos: só está usada quando os dois lados casaram
     foreach (linhas("SELECT i.lancamento_id l, i.origem o FROM importados i JOIN lancamentos t ON t.id=i.lancamento_id AND t.tipo='transferencia' WHERE i.perfil_id=? AND i.situacao='feito' AND i.data BETWEEN ? AND ?", [$perfil, $de, $ate]) as $t) $transf[$t['l']][$t['o']] = true;
     $porValor = [];
-    foreach (linhas("SELECT id, tipo, descricao, valor, data, ref, pago, conta_id, conta_destino_id, cartao_id, fatura FROM lancamentos WHERE perfil_id=? AND excluido=0 AND especie<>'pagamento' AND ((cartao_id IS NULL AND ref BETWEEN ? AND ?) OR (cartao_id IS NOT NULL AND fatura BETWEEN ? AND ?))",
+    foreach (linhas("SELECT id, tipo, descricao, valor, data, ref, pago, conta_id, conta_destino_id, cartao_id, fatura FROM lancamentos WHERE perfil_id=? AND excluido=0 AND (espelho_id IS NULL OR pago=1) AND especie<>'pagamento' AND ((cartao_id IS NULL AND ref BETWEEN ? AND ?) OR (cartao_id IS NOT NULL AND fatura BETWEEN ? AND ?))",
         [$perfil, $de, $ate, substr($de, 0, 7), mes_mais(substr($ate, 0, 7), 1)]) as $l) $porValor[abs($l['valor'])][] = $l;
     $cats = linhas('SELECT id, nome, tipo FROM categorias WHERE perfil_id=? AND arquivada=0', [$perfil]);
     $porNome = [];
@@ -358,7 +358,7 @@ function ex_sugerir(int $perfil, array $ls): array
     $meus = [];
     foreach (linhas("SELECT descricao d, categoria_id c, tipo t FROM lancamentos WHERE id IN (SELECT MAX(id) FROM lancamentos WHERE perfil_id=? AND excluido=0 AND categoria_id IS NOT NULL GROUP BY descricao, tipo) ORDER BY id DESC LIMIT 800", [$perfil]) as $r) if (strlen($k = ex_raiz($r['d'])) > 3) $meus[$r['t']][$k] ??= $r;
     $faturas = [];
-    foreach (linhas("SELECT l.cartao_id c, l.fatura f, SUM(l.valor) v, k.nome n FROM lancamentos l JOIN cartoes k ON k.id=l.cartao_id WHERE l.perfil_id=? AND l.excluido=0 AND l.pago=0 AND l.fatura BETWEEN ? AND ? GROUP BY l.cartao_id, l.fatura, k.nome HAVING v>0", [$perfil, substr($de, 0, 7), substr($ate, 0, 7)]) as $f) $faturas[(int)$f['v']][] = $f;
+    foreach (linhas("SELECT l.cartao_id c, l.fatura f, SUM(l.valor) v, k.nome n FROM lancamentos l JOIN cartoes k ON k.id=l.cartao_id WHERE l.perfil_id=? AND l.excluido=0 AND l.pago=0 AND l.espelho_id IS NULL AND l.fatura BETWEEN ? AND ? GROUP BY l.cartao_id, l.fatura, k.nome HAVING v>0", [$perfil, substr($de, 0, 7), substr($ate, 0, 7)]) as $f) $faturas[(int)$f['v']][] = $f;
 
     // Primeiro os que têm uma única explicação no mesmo dia, depois os mais distantes.
     $casou = [];
@@ -451,6 +451,7 @@ function ex_aplicar(array $i, array $x, array $u, int $perfil): void
             $sai = $i['valor'] < 0;
             $serve = $o['cartao'] ? $l['cartao_id'] === $o['cartao']['id'] : !$l['cartao_id'] && ($l['tipo'] === 'transferencia' ? $l[$sai ? 'conta_id' : 'conta_destino_id'] === $o['conta']['id'] : $l['tipo'] === ($sai ? 'despesa' : 'receita'));
             if (!$serve) throw new Aviso('Este lançamento é de outro tipo.');
+            if (!$l['pago']) espelho_travar($l);
             $fim['lancamento_id'] = $l['id'];
             if (!$l['pago'] && !$l['cartao_id']) {
                 $fim['antes'] = json_encode(['lanc' => array_intersect_key($l, array_flip(['valor', 'pago', 'pago_em', 'ref', 'conta_id', 'pago_por']))]);

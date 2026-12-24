@@ -68,3 +68,10 @@
 - Orçamento com gasto, média de 3 meses, orçado e resta; montar tudo de uma vez pela média
 - Categorias com histórico de 6 meses
 - Teclado: N lança, / busca, setas trocam o mês
+
+## 10. Pessoal no Conjunto (1.9): pronta
+- Cada lançamento do Pessoal pode ganhar uma cópia no Conjunto, ligada ao original: editar, pagar ou apagar no Pessoal muda lá
+- Escolhas: despesas, receitas, saldo, mês de início, contas, cartões, categorias que ficam e divisão em A dois
+- Chave em cada lançamento para enviar ou não, e aviso do que já estava lançado nos dois
+- A cópia só muda no Pessoal de quem lançou; a divisão de A dois continua sendo do Conjunto
+- Administração como aplicativo separado, com ícone próprio

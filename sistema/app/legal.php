@@ -4,7 +4,7 @@ declare(strict_types=1);
  * Termos de uso e privacidade. Páginas abertas a qualquer pessoa, em linguagem simples.
  * Mudou o conteúdo de um jeito que afeta quem usa? Troque a data de TERMOS: o aplicativo pede um novo aceite.
  */
-const TERMOS = '2026-12-23';
+const TERMOS = '2026-12-24';
 
 function termos_exigir(array $d): void { if (empty($d['aceite'])) throw new Aviso('Aceite os termos para continuar.', 'aceite'); }
 function r_termos_aceitar(array $d, array $u): array
@@ -21,7 +21,8 @@ function legal_termos(): array
             'O VJ Finanças não é banco. Ele não acessa sua conta bancária, não movimenta seu dinheiro e não dá conselho de investimento. Os números mostrados dependem do que você lança ou importa.']],
         ['Sua conta', ['Para criar uma conta é preciso ter 18 anos ou mais e informar dados verdadeiros. A conta é pessoal.', 'Guarde bem sua senha, seu PIN e seu código de recuperação. Se achar que alguém entrou na sua conta, troque a senha e desconecte os aparelhos em Ajustes, Segurança.']],
         ['Perfil Conjunto', ['Ao se vincular com outra pessoa, vocês passam a dividir um perfil Conjunto. As duas veem e alteram tudo o que está nele. O perfil Pessoal de cada uma continua só dela.',
-            'Quando o vínculo acaba, o perfil Conjunto fica com quem fez o convite. Se essa pessoa apagar a conta, ele fica com a outra.']],
+            'Se quiser, você pode ligar em Ajustes, Pessoal no Conjunto, o envio dos seus lançamentos. O que você escolher ali (lançamentos, contas, cartões e saldo) passa a aparecer no Conjunto para as duas. O envio começa desligado, só você liga o seu, e dá para desligar e retirar o que foi enviado.',
+            'Quando o vínculo acaba, o perfil Conjunto fica com quem fez o convite, e o que a outra pessoa enviou do Pessoal dela é retirado. Se essa pessoa apagar a conta, ele fica com a outra.']],
         ['Assinatura e pagamento', ['O uso pode ser gratuito ou por assinatura. Quando há cobrança, o preço e o período de cada plano aparecem antes de você pagar.',
             'O pagamento é por Pix. Não existe débito nem renovação automática: cada período é pago por você, se quiser continuar. Pagar antes do vencimento soma os dias.',
             'Uma assinatura vale para você e para a pessoa vinculada a você.', 'Se a assinatura vencer, há alguns dias de tolerância. Depois disso a conta fica só para leitura: você continua vendo e exportando tudo, mas não consegue lançar nem alterar. Nada é apagado por falta de pagamento.',
@@ -50,7 +51,7 @@ function legal_privacidade(): array
         ], 'O VJ Finanças não pede e não guarda senha de banco nem número completo de cartão.']],
         ['Para que serve', ['Os dados são usados para fazer o serviço que você contratou, proteger as contas contra invasão, atender no suporte e cumprir a lei. As notificações dependem da sua permissão, que pode ser retirada quando quiser.']],
         ['Quem mais recebe', [[
-            'A pessoa vinculada a você vê seu nome, sua foto e tudo o que está no perfil Conjunto. O seu perfil Pessoal, não.',
+            'A pessoa vinculada a você vê seu nome, sua foto e tudo o que está no perfil Conjunto. O seu perfil Pessoal, não, a menos que você ligue o envio dos seus lançamentos para o Conjunto: aí ela vê o que você escolheu enviar.',
             'A hospedagem (InfinityFree) guarda o sistema e o banco de dados, e pode fazer isso fora do Brasil.',
             'O Mercado Pago recebe seu nome, seu e-mail e o valor quando você gera um Pix, e segue a política dele.',
             'Google, Apple, Mozilla ou Microsoft, conforme o seu navegador, entregam as notificações. O texto vai cifrado até o seu aparelho.',
@@ -59,7 +60,7 @@ function legal_privacidade(): array
         ['No seu aparelho', ['Um cookie mantém você conectado, e a hospedagem usa outro para barrar robôs. O navegador guarda preferências, como o tema e o e-mail de entrada.', 'Com os lembretes ligados, o aparelho guarda nome, data e valor das contas a vencer. Isso é apagado quando você desliga os lembretes ou sai da conta.']],
         ['Por quanto tempo', [[
             'Seus dados ficam enquanto a conta existir.',
-            'Ao apagar a conta, tudo o que é seu sai na hora. O perfil Conjunto continua com a outra pessoa.',
+            'Ao apagar a conta, tudo o que é seu sai na hora. O perfil Conjunto continua com a outra pessoa, sem o que você enviou do seu Pessoal.',
             'Cópias de segurança guardadas no servidor são apagadas em até 60 dias.',
             'De pagamentos feitos ficam o valor, a data e o número, sem seu nome nem e-mail.',
             'O registro de segurança da administração pode citar seu e-mail se alguma ação foi feita na sua conta, como liberar o acesso.',
@@ -112,7 +113,7 @@ function legal_pagina(string $qual): void
 <link rel="stylesheet" href="assets/css/vj.css?v=<?= $v ?>">
 </head>
 <body class="legal">
-<header><div><a class="volta" href="./"><svg class="ic" aria-hidden="true"><use href="assets/img/icones.svg?v=<?= $v ?>#caret-left"/></svg>VJ Finanças</a>
+<header><div><a class="volta" href="index.php"><svg class="ic" aria-hidden="true"><use href="assets/img/icones.svg?v=<?= $v ?>#caret-left"/></svg>VJ Finanças</a>
 <h1><?= $titulo ?></h1><p>Desde <?= $e(implode('/', array_reverse(explode('-', TERMOS)))) ?></p>
 <nav><a href="termos.php"<?= $qual === 'termos' ? ' aria-current="page"' : '' ?>>Termos de uso</a><a href="privacidade.php"<?= $qual === 'privacidade' ? ' aria-current="page"' : '' ?>>Privacidade</a></nav></div></header>
 <main><?= $corpo ?></main>

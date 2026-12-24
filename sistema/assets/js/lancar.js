@@ -5,21 +5,22 @@ const FREQ = { semanal: 'Toda semana', quinzenal: 'A cada 2 semanas', mensal: 'T
 const ESCOPOS = [{ nome: 'Só este', valor: 'este' }, { nome: 'Este e os próximos', valor: 'proximos' }, { nome: 'Todos', valor: 'todos' }];
 const CORES = ['#00A96B', '#0F8A7E', '#1F3F8F', '#3B8FE0', '#6B4BD8', '#8A5CD6', '#C2559D', '#D6456B', '#C8323E', '#E8743B', '#F08C2E', '#D9A21B', '#64748B', '#1F2937'];
 const ICONES = 'house shopping-cart fork-knife car heartbeat graduation-cap confetti monitor-play t-shirt user bank briefcase hand-coins storefront chart-line-up piggy-bank gift paw-print baby airplane-tilt game-controller barbell scissors wrench lightning drop flame wifi-high device-mobile coffee beer-bottle pizza hamburger book-open music-notes film-slate bus gas-pump bicycle first-aid pill tooth plant church credit-card receipt percent coins money house-line couch washing-machine paint-roller camera handshake star heart tag dots-three-circle'.split(' ');
-const opcoesConta = (sel) => VJ.e.contas.filter((c) => !c.arquivada || c.id === sel).map((c) => html`<option value="${c.id}" ${c.id === sel && new Trecho('selected')}>${c.nome}</option>`);
+const opcoesConta = (sel) => VJ.e.contas.filter((c) => (!c.arquivada && !c.espelho) || c.id === sel).map((c) => html`<option value="${c.id}" ${c.id === sel && new Trecho('selected')}>${c.nome}</option>`);
 /** Contas e, para despesa, os cartões. Cartão vai com "c" na frente do número. */
 const opcoesOrigem = (tipo, sel) => {
-  const id = Number(sel) || 0, cs = tipo === 'despesa' ? (VJ.e.cartoes || []).filter((c) => !c.arquivado || 'c' + c.id === sel) : [];
+  const id = Number(sel) || 0, cs = tipo === 'despesa' ? (VJ.e.cartoes || []).filter((c) => (!c.arquivado && !c.espelho) || 'c' + c.id === sel) : [];
   return cs.length ? html`<optgroup label="Contas">${opcoesConta(id)}</optgroup><optgroup label="Cartões">${cs.map((c) => html`<option value="c${c.id}" ${'c' + c.id === sel && new Trecho('selected')}>${c.nome}</option>`)}</optgroup>` : opcoesConta(id);
 };
 let ultimaConta = {};
 
 /** ex: importado (linha do extrato), tirar (tira da lista) e anexos (arquivos que já vieram). */
 function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
+  if (l.espelho) return abrirCopia(l);
   const novo = !l.id, serie = !!l.repeticao;
   const v = { tipo: tipoNovo, data: hoje(), pago: true, descricao: '', obs: '', ...l };
   if (novo && VJ.mes && VJ.mes !== mesDe(hoje()) && !l.data) { v.data = VJ.mes + '-01'; v.pago = VJ.mes < mesDe(hoje()); }
-  const contas = contasAtivas();
-  const ultima = String(ultimaConta[VJ.e.perfil] || ''), cartaoUltimo = v.tipo === 'despesa' && cartoesAtivos().find((c) => 'c' + c.id === ultima);
+  const contas = contasLivres();
+  const ultima = String(ultimaConta[VJ.e.perfil] || ''), cartaoUltimo = v.tipo === 'despesa' && cartoesLivres().find((c) => 'c' + c.id === ultima);
   let origem = v.cartao_id ? 'c' + v.cartao_id : novo && !v.conta_id && cartaoUltimo ? ultima : '';
   v.conta_id ||= contas.find((c) => String(c.id) === ultima)?.id || contas[0]?.id;
   origem ||= String(v.conta_id);
@@ -50,6 +51,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
         <div class="dupla">${[['parcela_inicial', 'Da parcela', 1], ['parcelas', 'Até a parcela', 2]].map(([n, r, x]) => html`<div class="campo"><span>${r}</span><div class="passo"><button type="button" class="redondo" data-menos="${n}" aria-label="Menos">${ic('caret-left')}</button><input name="${n}" inputmode="numeric" value="${x}" aria-label="${r}"><button type="button" class="redondo" data-mais="${n}" aria-label="Mais">${ic('caret-right')}</button></div></div>`)}</div>
         ${seg('valor_modo', [['total', 'Valor total'], ['parcela', 'Valor da parcela']], 'total')}
         <div class="conta-parcelas" aria-live="polite"></div></div></div></div>`}
+    ${VJ.e.espelho && html`<label class="marcar vai-conjunto"><span>Enviar para o Conjunto</span><input type="checkbox" class="chave" name="vai" ${!l.so_pessoal && new Trecho('checked')}></label>`}
     <div class="comprovantes"></div>
     <label class="campo"><span>Observação</span><textarea name="obs" maxlength="500" rows="2">${v.obs}</textarea></label>
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div>
@@ -66,6 +68,11 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
   const anexos = montarAnexos($('.comprovantes', forma), l);
   if (ex.anexos) anexos.receber(ex.anexos);
   let tocouFatura = false;
+  /** A chave só aparece quando o lançamento iria pelas regras escolhidas. */
+  const verVai = () => {
+    const x = $('.vai-conjunto', forma), c = noCartao();
+    if (x) x.hidden = !segue({ tipo: valorSeg('tipo'), conta_id: Number(el.conta_id.value), conta_destino_id: Number(el.conta_destino_id.value), cartao_id: c?.id, categoria_id: cat, mes: c ? el.fatura.value : mesDe(!el.pago_em.disabled && el.pago.checked ? el.pago_em.value : el.data.value || hoje()) });
+  };
   // Quem paga quando ninguém escolhe: o dono da conta, do cartão ou quem está lançando.
   const autoPaga = () => { const c = noCartao(); return pagador({ conta_id: c ? c.conta_id : Number(el.conta_id.value), cartao_id: c?.id, pago_por: l.pago ? l.pago_por : null, criado_por: l.criado_por ?? VJ.e.eu.id }); };
   const divide = $('.dividir', forma) && montarDividir($('.dividir', forma), l, { valor: () => Math.abs(lerDin(el.valor.value)), auto: autoPaga });
@@ -88,6 +95,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
     if (c) forma.style.setProperty('--cor', `var(--${el.estorno.checked ? 'receita' : 'despesa'})`);
     if (divide) { $('.dividir', forma).hidden = valorSeg('tipo') !== 'despesa'; divide.ver(); }
     verPago();
+    verVai();
   };
   // Só vale (e só é conferida) quando aparece na tela.
   const verPago = () => {
@@ -125,7 +133,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
   if (novo && !v.valor && matchMedia('(hover:hover)').matches) el.valor.focus();
   el.data.addEventListener('change', () => { if (!tocouPago) el.pago.checked = el.data.value <= hoje(); if (novo) el.pago_em.value = el.data.value; tocouFatura = false; verOrigem(); });
   el.pago.addEventListener('change', () => { tocouPago = true; if (el.pago.checked && !v.pago_em && !novo) el.pago_em.value = hoje(); v.pago ||= !novo; verPago(); });
-  $('.escolha', forma).addEventListener('click', async () => { const c = await escolherCategoria(valorSeg('tipo'), cat); if (c !== undefined) { cat = c; verCat(); $('.escolha', forma).closest('.campo').classList.remove('ruim'); } });
+  $('.escolha', forma).addEventListener('click', async () => { const c = await escolherCategoria(valorSeg('tipo'), cat); if (c !== undefined) { cat = c; verCat(); verVai(); $('.escolha', forma).closest('.campo').classList.remove('ruim'); } });
   forma.addEventListener('click', (e) => {
     const b = e.target.closest('[data-mais],[data-menos]');
     if (!b) return;
@@ -134,6 +142,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
     verParcelas();
   });
   if (!serie) el.parcelas.addEventListener('input', verParcelas);
+  if (VJ.e.espelho) forma.addEventListener('change', verVai);
 
   // Descrições já usadas trazem categoria e conta junto.
   const sug = $('.sugestoes', forma);
@@ -152,7 +161,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
         por(sug, boas.map((x) => { const c = categoria(x.categoria_id); return html`<button type="button">${disco(c?.icone || 'tag', c?.cor || '#7A8699', 'p')}${x.descricao}</button>`; }));
         $$('button', sug).forEach((b, i) => b.addEventListener('click', () => {
           el.descricao.value = boas[i].descricao;
-          if (categoria(boas[i].categoria_id) && !categoria(boas[i].categoria_id).arquivada) { cat = boas[i].categoria_id; verCat(); }
+          if (categoria(boas[i].categoria_id) && !categoria(boas[i].categoria_id).arquivada) { cat = boas[i].categoria_id; verCat(); verVai(); }
           const k = cartao(boas[i].cartao_id), o = k ? !k.arquivado && 'c' + k.id : conta(boas[i].conta_id) && !conta(boas[i].conta_id).arquivada && String(boas[i].conta_id);
           if (o && !l.cartao_id) { el.conta_id.value = o; verOrigem(); }
           sug.hidden = true;
@@ -166,7 +175,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
     if (serie) { d.escopo = await perguntar('Aplicar em', ESCOPOS); if (!d.escopo) return; }
     const c = noCartao();
     ultimaConta[VJ.e.perfil] = d.conta_id;
-    const { alerta, id } = await mudar('lancamento_salvar', { ...d, importado: ex.importado, ...(divide && valorSeg('tipo') === 'despesa' ? divide.ler() : { divide: undefined }), conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
+    const { alerta, id } = await mudar('lancamento_salvar', { ...d, importado: ex.importado, so_pessoal: VJ.e.espelho ? !el.vai.checked : undefined, ...(divide && valorSeg('tipo') === 'despesa' ? divide.ler() : { divide: undefined }), conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
     const ruim = novo ? await anexos.enviar(id) : 0;
     await f.fechar();
     if (ruim) return avisar('Salvo, mas o comprovante não foi. Tente de novo no lançamento.', { ruim: true, tempo: 6000 });
@@ -254,6 +263,7 @@ function editarCategoria(c = {}) {
 
 /* ---------- contas ---------- */
 function editarConta(c = {}) {
+  if (c.espelho) return daFora(c);
   const v = { tipo: 'corrente', cor: CORES[2], nome: '', saldo: 0, no_total: true, ...c };
   const f = folha(c.id ? 'Conta' : 'Nova conta', html`<form class="forma" autocomplete="off">
     <div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="saldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo atual" data-solto="1" value="${v.saldo ? num(v.saldo) : ''}"><button type="button" class="redondo" data-sinal aria-label="Trocar sinal" style="font:500 22px Outfit">±</button></div>

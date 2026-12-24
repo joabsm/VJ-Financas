@@ -206,7 +206,7 @@ function digitarCodigo(f, senha, pode, r) {
       await pedir('eu_apagar', { senha, codigo: d.codigo });
       await limparAparelho();
       VJ.e.dentro = false;
-      location.replace('./');
+      location.replace('index.php');
     });
     $('[data-de-novo]', f.el)?.addEventListener('click', (e) => comBotao(e.currentTarget, async () => { await pedirCodigo(senha, pode); avisar('Código enviado'); }));
     if (veio) setTimeout(() => $('[name=codigo]', f.el)?.focus(), 350);

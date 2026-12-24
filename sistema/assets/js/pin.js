@@ -99,7 +99,7 @@ function abrirComSenha() {
     let r = null;
     const f = folha('Esqueci o PIN', html`<form class="forma"><input type="email" autocomplete="username" hidden>${senhaCampo('senha', 'Senha da conta', 'current-password')}<button class="bt cheio" type="submit">Entrar</button><button type="button" class="bt texto" data-fora>Esqueci a senha</button></form>`, { classe: 'pequena sobre', aoFechar: () => ok(r) });
     ligarForma($('form', f.el), async (d) => { r = await pedir('pin_esqueci', d); setTimeout(() => avisar('PIN desativado'), 700); await f.fechar(); });
-    $('[data-fora]', f.el).addEventListener('click', (e) => comBotao(e.currentTarget, async () => { await pedir('sair'); location.href = './'; }));
+    $('[data-fora]', f.el).addEventListener('click', (e) => comBotao(e.currentTarget, async () => { await pedir('sair'); location.href = 'index.php'; }));
   });
 }
 

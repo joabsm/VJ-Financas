@@ -309,7 +309,7 @@ function p_convites(array $d, array $u): array
 {
     q('DELETE FROM acessos WHERE expira_em < ?', [agora()]);
     $base = (string)preg_replace('#painel/$#', '', endereco_base());
-    return ['convites' => array_map(fn($a) => ['id' => $a['id'], 'nota' => $a['nota'], 'cortesia' => (bool)$a['cortesia'], 'expira' => $a['expira_em'], 'link' => $base . '?acesso=' . $a['codigo']], linhas('SELECT * FROM acessos ORDER BY id DESC'))];
+    return ['convites' => array_map(fn($a) => ['id' => $a['id'], 'nota' => $a['nota'], 'cortesia' => (bool)$a['cortesia'], 'expira' => $a['expira_em'], 'link' => $base . 'index.php?acesso=' . $a['codigo']], linhas('SELECT * FROM acessos ORDER BY id DESC'))];
 }
 function p_convite_criar(array $d, array $u): array
 {

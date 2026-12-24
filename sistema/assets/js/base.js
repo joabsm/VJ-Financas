@@ -82,7 +82,7 @@ function receberInicio(r) {
   VJ.e.eu = r.eu; VJ.e.hoje = r.hoje; VJ.e.perfis = r.perfis;
   if (!VJ.e.perfil || VJ.e.perfil === r.perfil) Object.assign(VJ.e, r, { dentro: true });
 }
-const receberCadastro = (r) => { for (const k of ['contas', 'categorias', 'cartoes', 'objetivos', 'divisao', 'importar']) VJ.e[k] = r[k]; };
+const receberCadastro = (r) => { for (const k of ['contas', 'categorias', 'cartoes', 'objetivos', 'divisao', 'espelho', 'importar']) VJ.e[k] = r[k]; };
 /** Muda dados do perfil: atualiza cadastros, limpa o que estava guardado e redesenha. */
 async function mudar(rota, dados) {
   const r = await pedir(rota, dados);

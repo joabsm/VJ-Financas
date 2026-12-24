@@ -182,6 +182,23 @@ function esquema_passos(): array
             esquema_coluna('usuarios', 'termos', "VARCHAR(10) NOT NULL DEFAULT ''"),
             esquema_coluna('usuarios', 'termos_em', 'DATETIME NULL'),
         ],
+        // 1.9.0: lançamentos do Pessoal no Conjunto
+        9 => [
+            "CREATE TABLE IF NOT EXISTS espelhos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, de_perfil INT UNSIGNED NOT NULL, para_perfil INT UNSIGNED NOT NULL, usuario_id INT UNSIGNED NOT NULL, ligado TINYINT NOT NULL DEFAULT 1,
+                opcoes MEDIUMTEXT NOT NULL, criado_em DATETIME NOT NULL, UNIQUE KEY par (de_perfil, para_perfil), KEY para (para_perfil), KEY usuario (usuario_id)) $fim",
+            esquema_coluna('lancamentos', 'so_pessoal', 'TINYINT NOT NULL DEFAULT 0'),
+            esquema_coluna('lancamentos', 'espelho_id', 'INT UNSIGNED NULL'),
+            esquema_coluna('lancamentos', 'espelho_de', 'INT UNSIGNED NULL'),
+            esquema_coluna('lancamentos', 'espelho_serie', 'INT UNSIGNED NULL'),
+            esquema_coluna('series', 'so_pessoal', 'TINYINT NOT NULL DEFAULT 0'),
+            esquema_coluna('contas', 'espelho_de', 'INT UNSIGNED NULL'),
+            esquema_coluna('cartoes', 'espelho_de', 'INT UNSIGNED NULL'),
+            function (PDO $pdo): void {
+                foreach (["espelho_unico" => 'ADD UNIQUE KEY espelho_unico (perfil_id, espelho_de)', 'espelho' => 'ADD KEY espelho (espelho_id)'] as $k => $cmd)
+                    if (!$pdo->query("SHOW INDEX FROM lancamentos WHERE Key_name='$k'")->fetch()) $pdo->exec("ALTER TABLE lancamentos $cmd");
+            },
+        ],
     ];
 }
 

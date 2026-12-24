@@ -73,7 +73,7 @@ async function verFatura() {
   if (eu !== pedidoFatura || VJ.tela !== 'cartoes' || !el.isConnected) return;
   aberto.fat = fat;
   const f = r.fatura, max = Math.max(1, ...r.barras.map((b) => b.total)), antes = $('.tira', el)?.scrollLeft, mesmo = el.dataset.c === String(c.id);
-  const botoes = html`<div class="acoes-fatura">${f.falta > 0 && html`<button type="button" class="bt cheio" data-pagar>${ic('check')}Pagar</button>`}${(f.estado === 'paga' || r.adiantado > 0 || (f.total > 0 && f.falta === 0)) && html`<button type="button" class="bt leve" data-reabrir>${ic('arrow-u-up-left')}Desfazer pagamento</button>`}<button type="button" class="bt leve" data-comprar>${ic('plus')}Compra</button><button type="button" class="redondo" data-editar aria-label="Editar cartão">${ic('pencil-simple')}</button></div>`;
+  const botoes = c.espelho ? html`<div class="acoes-fatura">${membro(c.dono_id) && html`<span class="veio">${pessoa(membro(c.dono_id))}<span>Pessoal de ${primeiro(membro(c.dono_id))}</span></span>`}${donoDaqui(c.dono_id) && html`<button type="button" class="bt leve" data-la>${ic('pencil-simple')}Abrir no Pessoal</button>`}</div>` : html`<div class="acoes-fatura">${f.falta > 0 && html`<button type="button" class="bt cheio" data-pagar>${ic('check')}Pagar</button>`}${(f.estado === 'paga' || r.adiantado > 0 || (f.total > 0 && f.falta === 0)) && html`<button type="button" class="bt leve" data-reabrir>${ic('arrow-u-up-left')}Desfazer pagamento</button>`}<button type="button" class="bt leve" data-comprar>${ic('plus')}Compra</button><button type="button" class="redondo" data-editar aria-label="Editar cartão">${ic('pencil-simple')}</button></div>`;
   por(el, mesa.matches ? faturaMesa(c, r, fat, botoes) : html`<section class="papel fatura" style="--c:${c.cor}">
       <div class="tira" role="group" aria-label="Faturas">${r.barras.map((b) => html`<button type="button" data-fat="${b.mes}" class="${b.estado}" aria-pressed="${b.mes === fat}" aria-label="${nomeMes(b.mes)}, ${num(b.total)}"><i style="height:${b.total > 0 ? Math.max(5, b.total / max * 58) : 3}px"></i><span>${MESES[b.mes.slice(5) - 1].slice(0, 3)}</span></button>`)}</div>
       <div class="resumo-fatura"><div><small>Fatura de ${nomeMes(fat).toLowerCase()}</small>${din(f.total, 'g')}</div>${seloEstado(f.estado)}</div>
@@ -93,6 +93,7 @@ async function verFatura() {
     const b = e.target.closest('[data-fat]');
     if (b) { aberto.fat = b.dataset.fat; $$('.tira button', el).forEach((x) => x.setAttribute('aria-pressed', x === b)); verFatura(); }
     if (e.target.closest('[data-pagar]')) pagarFatura(c, f);
+    if (e.target.closest('[data-la]')) irAoPessoal(`f${c.espelho}/${fat}`);
     if (e.target.closest('[data-reabrir]')) desfazerPagamento(c, fat);
     if (e.target.closest('[data-comprar]')) lancar({ cartao_id: c.id });
     if (e.target.closest('[data-editar]')) editarCartao(c);
@@ -101,10 +102,12 @@ async function verFatura() {
   };
 }
 async function desfazerPagamento(c, fat) {
+  if (c.espelho) return daFora(c, `f${c.espelho}/${fat}`);
   if (!await perguntar(`Desfazer o pagamento de ${nomeMes(fat).toLowerCase()}?`, [{ nome: 'Desfazer', valor: 1, cl: 'leve perigo' }])) return;
   try { await mudar('fatura_reabrir', { cartao_id: c.id, fatura: fat }); avisar('Pagamento desfeito'); } catch (x) { falhou(x); }
 }
 function pagarFatura(c, f) {
+  if (c.espelho) return daFora(c, `f${c.espelho}/${f.mes}`);
   const fo = folha(`Pagar ${c.nome}`, html`<form class="forma" autocomplete="off"><div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor" data-solto="1" value="${num(f.falta)}"></div>
     <div class="dupla"><label class="campo"><span>Conta</span><select name="conta_id">${opcoesConta(c.conta_id)}</select></label>${campo('data', 'Data', { tipo: 'date', valor: hoje(), max: hoje(), required: true })}</div>
     <button class="bt cheio" type="submit">Pagar</button></form>`, { classe: 'pequena' });
@@ -118,7 +121,8 @@ function pagarFatura(c, f) {
   });
 }
 function editarCartao(c = {}) {
-  const v = { nome: '', cor: CORES[2], limite: 0, fechamento: '', vencimento: '', conta_id: contasAtivas()[0]?.id, ...c };
+  if (c.espelho) return daFora(c, `f${c.espelho}/${c.fatura?.mes || ''}`);
+  const v = { nome: '', cor: CORES[2], limite: 0, fechamento: '', vencimento: '', conta_id: contasLivres()[0]?.id, ...c };
   const dias = (s) => [html`<option value="" ${!s && new Trecho('selected')} disabled>Dia</option>`, ...Array.from({ length: 31 }, (_, i) => html`<option value="${i + 1}" ${i + 1 === s && new Trecho('selected')}>${i + 1}</option>`)];
   const f = folha(c.id ? 'Cartão' : 'Novo cartão', html`<form class="forma" autocomplete="off"><div class="amostra-cartao"></div>
     ${campo('nome', 'Nome', { valor: v.nome, required: true, maxlength: 40 })}

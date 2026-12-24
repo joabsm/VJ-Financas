@@ -7,7 +7,7 @@ TELAS.ajustes = (el) => {
   por(el, html`<div class="pagina estreita" style="padding-top:calc(18px + env(safe-area-inset-top))"><header><h2 style="font-size:26px">Ajustes</h2></header>
     <button type="button" class="papel cartao-eu" data-aj="eu">${pessoa(eu, 'g')}<span><b>${eu.nome}</b><small>${eu.email}</small></span>${ic('pencil-simple')}</button>
     ${VJ.e.assinatura && html`<div class="papel">${linhaAj('crown-simple', 'Assinatura', 'assinatura', seloAssinatura(VJ.e.assinatura), '#D9A21B')}</div>`}
-    <div class="papel">${linhaAj('link', par ? 'Vínculo' : 'Vincular pessoa', 'vinculo', par && html`<span style="display:flex;align-items:center;gap:8px;font-weight:500">${pessoa(par)}${par.nome.split(' ')[0]}</span>`, '#00A96B')}</div>
+    <div class="papel">${linhaAj('link', par ? 'Vínculo' : 'Vincular pessoa', 'vinculo', par && html`<span style="display:flex;align-items:center;gap:8px;font-weight:500">${pessoa(par)}${par.nome.split(' ')[0]}</span>`, '#00A96B')}${VJ.e.perfis.some((p) => p.tipo === 'conjunto') && linhaAj('copy', 'Pessoal no Conjunto', 'espelho', !VJ.e.envia && html`<span style="color:var(--tinta2)">Desligado</span>`, '#3B6FE0')}</div>
     <div class="papel">${linhaAj('bell', 'Lembretes', 'lembretes', Lembretes.pode() && Lembretes.ligado() ? '' : html`<span style="color:var(--tinta2)">Desligados</span>`, '#E8743B')}${linhaAj('lock-key', 'Segurança', 'seguranca', '', '#6B4BD8')}
       <div class="item">${disco('circle-half', '#64748B', 'p')}<span class="meio"><b>Tema</b></span>${seg('tema', [['auto', 'Auto'], ['claro', 'Claro'], ['escuro', 'Escuro']], eu.tema, 'mini')}</div></div>
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
@@ -18,11 +18,14 @@ TELAS.ajustes = (el) => {
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
-    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: () => { location.href = 'painel/'; },
-      sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.sair(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = './'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
+    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, espelho: abrirEspelho, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: abrirPainel,
+      sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.sair(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = 'index.php'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
 };
+
+/** A administração é outro aplicativo: com o VJ instalado, ela abre fora dele. */
+function abrirPainel() { if (Lembretes.instalado()) open('painel/', '_blank'); else location.href = 'painel/'; }
 
 function abrirEu() {
   const eu = VJ.e.eu;
@@ -177,7 +180,7 @@ async function abrirSistema() {
     if (a) atualizarSistema(f, s, cx, acao, ver);
   });
 }
-function recarregar() { jaVolto(); location.replace('./?r=' + Date.now() + location.hash); }
+function recarregar() { jaVolto(); location.replace('index.php?r=' + Date.now() + location.hash); }
 
 async function atualizarSistema(f, s, cx, acao, ver) {
   const passos = [['Baixar', 'sistema_baixar'], ['Guardar cópia', 'sistema_copiar'], ['Instalar', 'sistema_instalar'], ['Ajustar banco', 'sistema_concluir']];

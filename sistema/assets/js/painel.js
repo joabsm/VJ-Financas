@@ -14,6 +14,20 @@ const FORMAS = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', transferen
 const borda = 'box-shadow:0 0 0 1px var(--traco)';
 const linhaP = (icone, nome, at, fim, cor = '#6B4BD8') => html`<button type="button" class="item" data-at="${at}">${disco(icone, cor, 'p')}<span class="meio"><b>${nome}</b></span>${fim}${ic('caret-right')}</button>`;
 
+/* ---------- instalar como aplicativo separado ---------- */
+let convite = null;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); convite = e; });
+addEventListener('appinstalled', () => { convite = null; $$('[data-instalar]').forEach((b) => b.remove()); avisar('Administração instalada'); });
+async function instalar() {
+  if (convite) { const c = convite; convite = null; await c.prompt(); return; }
+  // Sem o convite do navegador, o caminho é pelo menu dele.
+  const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const passos = ios ? ['Toque em Compartilhar', 'Adicionar à Tela de Início', 'Adicionar'] : /Android/.test(u) ? ['Abra o menu do Chrome (três pontos)', 'Adicionar à tela inicial', 'Instalar'] : ['Abra o menu do navegador (três pontos)', 'Transmitir, salvar e compartilhar', 'Instalar página como app'];
+  folha('Instalar', html`<ol class="passos">${passos.map((p) => html`<li>${p}</li>`)}</ol>`, { classe: 'pequena' });
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-instalar]')) instalar().catch(falhou); });
+
 /* ---------- entrar e ativar ---------- */
 const campoCodigo = (rotulo = 'Código do celular') => campo('codigo', rotulo, { required: true, autocomplete: 'one-time-code', inputmode: 'text', autocapitalize: 'characters', maxlength: 14, placeholder: '000000', class: 'codigo-campo' });
 function telaPorta(miolo) {
@@ -27,7 +41,7 @@ function portaEntrar() {
   let email = '';
   try { email = localStorage.vjEmail || ''; } catch { /* segue */ }
   const p = telaPorta(html`<h1>Entrar</h1><form class="forma">${campo('email', 'E-mail', { tipo: 'email', valor: email, autocomplete: 'username', required: true })}${senhaCampo('senha', 'Senha', 'current-password')}${campoCodigo()}
-    <button class="bt cheio" type="submit">Entrar</button></form><div class="rodape"><a class="bt texto" href="../">Voltar ao app</a><button type="button" class="bt texto" data-perdi>Troquei de celular</button></div>`);
+    <button class="bt cheio" type="submit">Entrar</button></form><div class="rodape"><a class="bt texto" href="../index.php">Voltar ao app</a><button type="button" class="bt texto" data-perdi>Troquei de celular</button></div>`);
   ligarForma($('form', p), async (d) => entrou(await pedir('entrar', d)));
   $('[data-perdi]', p).onclick = () => portaAtivar();
 }
@@ -36,7 +50,7 @@ async function portaAtivar() {
   try { email = localStorage.vjEmail || ''; } catch { /* segue */ }
   const p = telaPorta(html`<h1>Ativar neste celular</h1><form class="forma"><div class="recado">${ic('key')}<span>Abra este arquivo na hospedagem<b>dados/codigo-do-painel.php</b></span></div>
     ${campo('servidor', 'Código do servidor', { required: true, autocomplete: 'off', inputmode: 'numeric', placeholder: '0000-0000-0000', class: 'codigo-campo' })}${campo('email', 'E-mail', { tipo: 'email', valor: email, autocomplete: 'username', required: true })}<div class="senha-aqui">${senhaCampo('senha', 'Senha', 'current-password')}</div><button type="button" class="bt texto" data-nova-senha style="justify-self:end;margin-top:-10px">Criar nova senha</button>
-    <button class="bt cheio" type="submit">Continuar</button></form><div class="rodape">${VJ.e.ativo ? html`<button type="button" class="bt texto" data-volta>Voltar</button>` : html`<a class="bt texto" href="../">Voltar ao app</a>`}</div>`);
+    <button class="bt cheio" type="submit">Continuar</button></form><div class="rodape">${VJ.e.ativo ? html`<button type="button" class="bt texto" data-volta>Voltar</button>` : html`<a class="bt texto" href="../index.php">Voltar ao app</a>`}</div>`);
   const v = $('[data-volta]', p), n = $('[data-nova-senha]', p);
   if (v) v.onclick = portaEntrar;
   n.onclick = () => {
@@ -92,7 +106,7 @@ function confirmarCodigo() {
 function montar() {
   const aba = ([r, n, i], cl) => html`<a class="${cl}" href="#/${r}" data-ir="${r}">${ic(i)}<span>${n}</span></a>`;
   por($('#app'), html`<div class="quadro"><nav class="trilho" aria-label="Menu"><a class="logo" href="#/">${marca()}<span><b>VJ</b> Finanças</span></a><span class="onde">Administração</span>${ABAS.map((a) => aba(a, 'nav'))}
-      <a class="nav" href="../" style="margin-top:auto">${ic('arrow-u-up-left')}<span>Voltar ao app</span></a><button type="button" class="nav" data-sair>${ic('sign-out')}<span>Sair</span></button></nav>
+      <span style="margin-top:auto"></span>${!instalado() && html`<button type="button" class="nav" data-instalar>${ic('download-simple')}<span>Instalar</span></button>`}<a class="nav" href="../index.php">${ic('arrow-u-up-left')}<span>Voltar ao app</span></a><button type="button" class="nav" data-sair>${ic('sign-out')}<span>Sair</span></button></nav>
     <main class="miolo" id="tela"></main><nav class="barra cinco" aria-label="Menu">${ABAS.filter((a) => !a[3]).map((a) => aba(a))}</nav></div>`);
   removeEventListener('hashchange', ir);
   addEventListener('hashchange', ir);
@@ -129,7 +143,7 @@ function vigiar() {
 }
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
-const topoP = (titulo, fim) => html`<section class="hero topo-painel"><div class="linha1"><h1>${titulo}</h1><span class="so-estreito acoes-topo"><a class="redondo" href="../" aria-label="Voltar ao app">${ic('arrow-u-up-left')}</a><button type="button" class="redondo" data-sair aria-label="Sair">${ic('sign-out')}</button></span></div>${fim}</section>`;
+const topoP = (titulo, fim) => html`<section class="hero topo-painel"><div class="linha1"><h1>${titulo}</h1><span class="so-estreito acoes-topo"><a class="redondo" href="../index.php" aria-label="Voltar ao app">${ic('arrow-u-up-left')}</a><button type="button" class="redondo" data-sair aria-label="Sair">${ic('sign-out')}</button></span></div>${fim}</section>`;
 async function carregar(el, rota, dados, ver) {
   const t = VJ.tela;
   try { const r = await pedir(rota, dados); if (VJ.tela !== t) return; pontos(r.fila); ver(r); } catch (e) { falhou(e); }
@@ -451,6 +465,7 @@ P.sistema = async (el, mudou) => {
   por(el, html`${topoP('Sistema')}<div class="pagina duas"><div class="folga">
     <section class="bloco"><header><h2>Quem pode criar conta</h2></header><div class="papel pad">${seg('cadastro', [['convite', 'Convidados'], ['aprovacao', 'Com liberação'], ['aberto', 'Todos']], r.cadastro)}</div></section>
     <section class="bloco"><header><h2>Regras</h2></header><form class="papel pad forma"><div class="dupla">${campo('teste', 'Dias de teste', { tipo: 'number', valor: r.teste, min: 0, max: 365, inputmode: 'numeric', required: true })}${campo('tolerancia', 'Dias de atraso', { tipo: 'number', valor: r.tolerancia, min: 0, max: 60, inputmode: 'numeric', required: true })}</div>${campo('contato', 'WhatsApp do suporte', { tipo: 'tel', valor: r.contato.replace(/^55/, ''), inputmode: 'tel', placeholder: '(99) 99999-9999', autocomplete: 'off' })}<button class="bt leve" type="submit">Salvar</button></form></section>
+    ${!instalado() && html`<div class="papel so-estreito"><button type="button" class="item" data-instalar>${disco('download-simple', '#6B4BD8', 'p')}<span class="meio"><b>Instalar no aparelho</b></span>${ic('caret-right')}</button></div>`}
     <section class="bloco"><header><h2>Segurança</h2></header><div class="papel">${linhaP('device-mobile', 'Trocar celular da verificação', 'trocar', '', '#6B4BD8')}${linhaP('password', 'Códigos reserva', 'reservas', html`<span class="selo ${s.reservas < 3 && 'atraso'}">${s.reservas}</span>`, '#00A96B')}${linhaP('download-simple', 'Baixar backup', 'backup', '', '#1F3F8F')}${linhaP('warning-circle', 'Falhas', 'falhas', s.falhas > 0 ? html`<span class="selo atraso">${s.falhas}</span>` : html`<span style="color:var(--tinta2)">Nenhuma</span>`, '#D6456B')}</div></section>
     <section class="bloco"><header><h2>Termos e privacidade</h2></header><div class="papel">${linhaP('identification-card', 'Responsável', 'resp', r.responsavel ? html`<span style="color:var(--tinta2)">${r.responsavel.split(' ')[0]}</span>` : html`<span class="selo atraso">Falta</span>`, '#2B59C3')}<a class="item" href="../termos.php" target="_blank">${disco('file-text', '#64748B', 'p')}<span class="meio"><b>Termos de uso</b></span>${ic('arrow-square-out')}</a><a class="item" href="../privacidade.php" target="_blank">${disco('shield-check', '#64748B', 'p')}<span class="meio"><b>Privacidade</b></span>${ic('arrow-square-out')}</a></div></section>
     ${s.copias.length > 0 && html`<section class="bloco"><header><h2>Versões anteriores</h2></header><div class="papel">${s.copias.map((c) => html`<div class="item">${disco('clock', '#64748B', 'p')}<span class="meio"><b>${c.versao}</b><span class="sub">${quando(c.quando)}</span></span><button type="button" class="bt texto" data-volta="${c.arquivo}" data-v="${c.versao}">Restaurar</button></div>`)}</div></section>`}
@@ -465,7 +480,7 @@ P.sistema = async (el, mudou) => {
       if (at === 'trocar') trocarCelular(await pedir('verificacao_trocar'));
       if (at === 'reservas' && await perguntar('Gerar novos códigos reserva?', [{ nome: 'Gerar', valor: 1, cl: 'cheio' }], 'Os anteriores deixam de valer.')) { await mostrarReservas((await pedir('reservas')).reservas); VJ.atualizar(); }
       if (at === 'backup') { const { bilhete } = await pedir('backup'); location.href = 'backup.php?b=' + encodeURIComponent(bilhete); }
-      if (v && await perguntar(`Voltar para a ${v.dataset.v}?`, [{ nome: 'Restaurar', valor: 1, cl: 'cheio' }])) { await pedir('versao_voltar', { copia: v.dataset.volta }); location.replace('../'); }
+      if (v && await perguntar(`Voltar para a ${v.dataset.v}?`, [{ nome: 'Restaurar', valor: 1, cl: 'cheio' }])) { await pedir('versao_voltar', { copia: v.dataset.volta }); location.replace('../index.php'); }
       if (m) comBotao(m, async () => { const x = (await pedir('seguranca', { antes: l.at(-1).id })).registro; l = [...l, ...x]; $('.registro', el).insertAdjacentHTML('beforeend', juntar(x.map(linhaReg))); if (x.length < 15) m.remove(); });
     } catch (x) { falhou(x); }
   };

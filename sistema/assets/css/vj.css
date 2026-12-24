@@ -736,6 +736,16 @@ a.item{text-decoration:none}
 .legal main a{color:var(--acao);font-weight:600;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.esperando i{animation:none}}
 
+/* ---------- Pessoal no Conjunto ---------- */
+.papel.fina{box-shadow:0 0 0 1px var(--traco)}
+.chave-linha{cursor:pointer}
+.veio{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;color:var(--tinta2)}
+.envio .abre>.forma{gap:18px}
+.envio .item select{max-width:46%;min-height:44px;border:0;border-radius:12px;background:var(--papel2);color:var(--tinta);font:500 15px Figtree;padding:0 10px;text-overflow:ellipsis}
+.fichas{display:flex;flex-wrap:wrap;gap:8px}.fichas:not([hidden])+.fichas{margin-top:4px;padding-top:14px;border-top:1px solid var(--traco)}.fichas .chip .ic{width:18px;height:18px}
+.fichas[hidden],.vai-conjunto[hidden]{display:none}
+.meio.obs{white-space:pre-wrap;font-weight:500}
+
 /* ---------- computador ---------- */
 .par-colunas{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;align-content:start;min-width:0}
 kbd{display:none}

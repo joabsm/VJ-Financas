@@ -60,3 +60,7 @@
 .aviso-pix{grid-column:1/-1}.aviso-pix:empty{display:none}
 .pag-pix .filtros{margin-block:14px}
 .pag-pix.ligada .conf-pix{order:2}
+
+.passos{counter-reset:p;display:grid;gap:14px;padding:4px 0 8px;list-style:none}
+.passos li{counter-increment:p;display:flex;align-items:center;gap:13px;font-weight:500}
+.passos li::before{content:counter(p);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,#6B4BD8 16%,var(--papel));color:var(--tinta);font:600 15px Outfit;flex:none}

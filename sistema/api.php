@@ -7,7 +7,7 @@ ob_start();
 const ROTAS = [
     'entrar' => 0, 'recuperar' => 0, 'digital_pedir' => 0, 'digital_entrar' => 0, 'convite_ver' => 0, 'convite_criar_conta' => 0, 'acesso_ver' => 0, 'criar_conta' => 0,
     'sair' => 1, 'pin_abrir' => 1, 'pin_esqueci' => 1, 'trancar' => 1, 'inicio' => 1, 'pin_salvar' => 1, 'pin_remover' => 1, 'foto_salvar' => 1, 'foto_apagar' => 1, 'eu_salvar' => 1, 'senha_trocar' => 1, 'codigo_novo' => 1, 'seguranca' => 1, 'aparelho_sair' => 1,
-    'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'perfil_trocar' => 1,
+    'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'perfil_trocar' => 1, 'espelho' => 1, 'espelho_salvar' => 1, 'espelho_desligar' => 1, 'espelho_ficar' => 2,
     'vinculo' => 1, 'vinculo_convidar' => 1, 'vinculo_cancelar' => 1, 'vinculo_desfazer' => 1, 'convite_aceitar' => 1,
     'apagar_codigo' => 1, 'eu_apagar' => 1, 'termos_aceitar' => 1, 'suporte' => 1, 'suporte_ver' => 1, 'suporte_enviar' => 1, 'assinatura' => 1, 'assinatura_avisar' => 1, 'pix_gerar' => 1, 'pix_ver' => 1,
     'lembretes' => 1, 'lembretes_salvar' => 1, 'aviso_ligar' => 1, 'aviso_desligar' => 1, 'avisos_enviar' => 1,
@@ -50,6 +50,8 @@ try {
         }
     }
     $r = $rota === 'inicio' ? inicio($u) : ('r_' . $rota)(...$args);
+    // Mudou algo no Pessoal: a cópia no Conjunto acompanha.
+    if ($nivel === 2 && !in_array($rota, SO_LEITURA, true)) espelho_depois($args[2]);
     ob_end_clean();
     responder(['ok' => true] + $r);
 } catch (Aviso $e) {

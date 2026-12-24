@@ -198,15 +198,17 @@ function r_dois_item(array $d, array $u, int $perfil): array
     $l = lanc_do_perfil($perfil, $d['id'] ?? 0);
     if ($l['tipo'] !== 'despesa') throw new Aviso('Só despesa entra na divisão.');
     $c = dois_campos($d + ['divide' => ''], $perfil);
-    $escopo = $l['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
-    transacao(function () use ($l, $c, $escopo) {
+    $coluna = $l['espelho_serie'] ? 'espelho_serie' : 'serie_id';   // veio do Pessoal: a série é de lá, a divisão é daqui
+    $escopo = $l[$coluna] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
+    transacao(function () use ($l, $c, $escopo, $coluna, $perfil) {
         alterar('lancamentos', $c + ['alterado_em' => agora()], 'id=?', [$l['id']]);
         if ($escopo === 'este') return;
-        $onde = 'serie_id=? AND excluido=0 AND id<>?' . ($escopo === 'proximos' ? ' AND numero>' . (int)$l['numero'] : '');
+        $onde = "perfil_id=$perfil AND $coluna=? AND excluido=0 AND id<>?" . ($escopo === 'proximos' ? ' AND numero>' . (int)$l['numero'] : '');
         // Quem já pagou, pagou: nas outras pagas muda só a divisão.
-        alterar('lancamentos', $c + ['alterado_em' => agora()], "$onde AND pago=0", [$l['serie_id'], $l['id']]);
-        alterar('lancamentos', array_diff_key($c, ['pagou_id' => 1]) + ['alterado_em' => agora()], "$onde AND pago=1", [$l['serie_id'], $l['id']]);
-        alterar('series', $c, 'id=?', [$l['serie_id']]);
+        alterar('lancamentos', $c + ['alterado_em' => agora()], "$onde AND pago=0", [$l[$coluna], $l['id']]);
+        alterar('lancamentos', array_diff_key($c, ['pagou_id' => 1]) + ['alterado_em' => agora()], "$onde AND pago=1", [$l[$coluna], $l['id']]);
+        if ($l['espelho_serie']) espelho_divisao((int)$l['espelho_id'], (int)$l['espelho_serie'], $c);
+        else alterar('series', $c, 'id=?', [$l['serie_id']]);
     });
     return cadastro($perfil);
 }

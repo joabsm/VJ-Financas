@@ -51,9 +51,11 @@ function fatura_dados(array $c, string $fat, int $total, int $falta): array
 }
 
 /* ---------- cadastro ---------- */
-function cartao_do_perfil(int $perfil, mixed $id): array
+function cartao_do_perfil(int $perfil, mixed $id, bool $ver = false): array
 {
-    return linha('SELECT * FROM cartoes WHERE id=? AND perfil_id=?', [(int)$id, $perfil]) ?? throw new Aviso('Escolha o cartão.', 'conta_id');
+    $c = linha('SELECT * FROM cartoes WHERE id=? AND perfil_id=?', [(int)$id, $perfil]) ?? throw new Aviso('Escolha o cartão.', 'conta_id');
+    if ($c['espelho_de'] && !$ver) throw new Aviso('Este cartão vem do Pessoal. Use por lá.', 'conta_id');
+    return $c;
 }
 function cartoes_de(int $perfil): array
 {
@@ -63,7 +65,7 @@ function cartoes_de(int $perfil): array
     $por = [];
     foreach (linhas('SELECT cartao_id c, fatura f, SUM(valor) t, SUM(CASE WHEN pago=0 THEN valor ELSE 0 END) p FROM lancamentos WHERE perfil_id=? AND excluido=0 AND cartao_id IS NOT NULL GROUP BY cartao_id, fatura ORDER BY fatura', [$perfil]) as $r) $por[$r['c']][$r['f']] = [(int)$r['t'], (int)$r['p']];
     // Parcelas futuras ocupam o limite; assinaturas que ainda não aconteceram, não.
-    $usado = array_column(linhas("SELECT l.cartao_id c, SUM(l.valor) v FROM lancamentos l LEFT JOIN series s ON s.id=l.serie_id
+    $usado = array_column(linhas("SELECT l.cartao_id c, SUM(l.valor) v FROM lancamentos l LEFT JOIN series s ON s.id=COALESCE(l.serie_id, l.espelho_serie)
         WHERE l.perfil_id=? AND l.excluido=0 AND l.pago=0 AND l.cartao_id IS NOT NULL AND (COALESCE(s.repeticao,'')<>'fixa' OR l.data<=?) GROUP BY l.cartao_id", [$perfil, hoje()]), 'v', 'c');
     return array_map(function (array $c) use ($por, $usado): array {
         $fat = $aberta = fatura_da_compra($c, hoje());
@@ -71,7 +73,7 @@ function cartoes_de(int $perfil): array
         [$t, $p] = $por[$c['id']][$fat] ?? [0, 0];
         $aberto = 0; // tudo o que falta pagar até a fatura atual
         foreach ($por[$c['id']] ?? [] as $f => [, $falta]) if ($f <= $aberta) $aberto += max(0, $falta);
-        return ['id' => $c['id'], 'nome' => $c['nome'], 'cor' => $c['cor'], 'limite' => $c['limite'], 'fechamento' => $c['fechamento'], 'vencimento' => $c['vencimento'], 'conta_id' => $c['conta_id'], 'dono_id' => $c['dono_id'],
+        return ['id' => $c['id'], 'nome' => $c['nome'], 'cor' => $c['cor'], 'limite' => $c['limite'], 'fechamento' => $c['fechamento'], 'vencimento' => $c['vencimento'], 'conta_id' => $c['conta_id'], 'dono_id' => $c['dono_id'], 'espelho' => $c['espelho_de'],
             'arquivado' => (bool)$c['arquivado'], 'usado' => (int)($usado[$c['id']] ?? 0), 'aberto' => $aberto, 'fatura' => fatura_dados($c, $fat, $t, $p)];
     }, $cs);
 }
@@ -105,7 +107,7 @@ function r_cartao_apagar(array $d, array $u, int $perfil): array
 }
 function r_cartao_reativar(array $d, array $u, int $perfil): array
 {
-    alterar('cartoes', ['arquivado' => 0], 'id=? AND perfil_id=?', [numero($d, 'id'), $perfil]);
+    alterar('cartoes', ['arquivado' => 0], 'espelho_de IS NULL AND id=? AND perfil_id=?', [numero($d, 'id'), $perfil]);
     return cadastro($perfil);
 }
 
@@ -117,7 +119,7 @@ function fatura_somas(int $cartao, string $fat): array
 }
 function r_fatura(array $d, array $u, int $perfil): array
 {
-    $c = cartao_do_perfil($perfil, $d['cartao_id'] ?? 0);
+    $c = cartao_do_perfil($perfil, $d['cartao_id'] ?? 0, true);
     $aberta = fatura_da_compra($c, hoje());
     $fat = fatura_ok($d['fatura'] ?? null) ?? $aberta;
     $de = min(mes_mais($aberta, -3), mes_mais($fat, -1));

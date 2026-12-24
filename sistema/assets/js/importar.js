@@ -11,7 +11,7 @@ async function abrirExtrato(arq) {
   if (arq.size > 3000000) return avisar('Arquivo grande demais. Use até 3 MB.', { ruim: true });
   let arquivo, p;
   try { arquivo = await lerBase64(arq); p = await pedir('extrato_ler', { arquivo, nome: arq.name }); } catch (e) { return falhou(e); }
-  const cs = contasAtivas(), ks = cartoesAtivos(), casa = BANCOS.find(([b]) => b.test(p.banco || arq.name) || b.test(arq.name));
+  const cs = contasLivres(), ks = cartoesLivres(), casa = BANCOS.find(([b]) => b.test(p.banco || arq.name) || b.test(arq.name));
   const parece = (l) => casa && l.find((x) => casa[1].test(x.nome));
   const alvo = p.cartao || (!p.banco && /fatura|card|cart[aã]o/i.test(arq.name)) ? parece(ks) || ks[0] : null;
   const origem = alvo ? 'c' + alvo.id : String((parece(cs) || cs.find((c) => String(c.id) === String(ultimaConta[VJ.e.perfil])) || cs[0]).id);

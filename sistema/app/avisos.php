@@ -24,9 +24,9 @@ function lembretes_itens(array $u, int $dias = 35): array
     foreach (perfis_de((int)$u['id']) as $p) {
         series_garantir($p['id'], $ate);
         $nome = $p['tipo'] === 'conjunto' ? $p['nome'] : '';
-        foreach (linhas("SELECT id, descricao, valor, ref, tipo FROM lancamentos WHERE perfil_id=? AND excluido=0 AND pago=0 AND cartao_id IS NULL AND tipo IN ($rec) AND ref BETWEEN ? AND ? ORDER BY ref, id LIMIT 150", [$p['id'], $de, $ate]) as $l)
+        foreach (linhas("SELECT id, descricao, valor, ref, tipo FROM lancamentos WHERE perfil_id=? AND excluido=0 AND pago=0 AND espelho_id IS NULL AND cartao_id IS NULL AND tipo IN ($rec) AND ref BETWEEN ? AND ? ORDER BY ref, id LIMIT 150", [$p['id'], $de, $ate]) as $l)
             $r[] = ['id' => 'l' . $l['id'], 'p' => $p['id'], 'n' => $l['descricao'], 'v' => $l['valor'], 'd' => $l['ref'], 't' => $l['tipo'], 'c' => $nome];
-        foreach (linhas('SELECT l.cartao_id, l.fatura, k.nome, k.fechamento, k.vencimento, SUM(l.valor) v FROM lancamentos l JOIN cartoes k ON k.id=l.cartao_id WHERE l.perfil_id=? AND l.excluido=0 AND l.pago=0 AND l.fatura BETWEEN ? AND ? GROUP BY l.cartao_id, l.fatura, k.nome, k.fechamento, k.vencimento HAVING v>0', [$p['id'], substr($de, 0, 7), substr($ate, 0, 7)]) as $f) {
+        foreach (linhas('SELECT l.cartao_id, l.fatura, k.nome, k.fechamento, k.vencimento, SUM(l.valor) v FROM lancamentos l JOIN cartoes k ON k.id=l.cartao_id WHERE l.perfil_id=? AND l.excluido=0 AND l.pago=0 AND l.espelho_id IS NULL AND l.fatura BETWEEN ? AND ? GROUP BY l.cartao_id, l.fatura, k.nome, k.fechamento, k.vencimento HAVING v>0', [$p['id'], substr($de, 0, 7), substr($ate, 0, 7)]) as $f) {
             $d = fatura_vence($f, $f['fatura']);
             if ($d >= $de && $d <= $ate) $r[] = ['id' => 'f' . $f['cartao_id'] . '/' . $f['fatura'], 'p' => $p['id'], 'n' => 'Fatura ' . $f['nome'], 'v' => (int)$f['v'], 'd' => $d, 't' => 'fatura', 'c' => $nome];
         }

@@ -1,0 +1,21 @@
+{
+  "name": "VJ Administração",
+  "short_name": "VJ Admin",
+  "lang": "pt-BR",
+  "id": "painel",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1C1440",
+  "theme_color": "#1C1440",
+  "icons": [
+    { "src": "../assets/img/painel-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../assets/img/painel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../assets/img/painel-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Usuários", "url": "./#/usuarios" },
+    { "name": "Suporte", "url": "./#/suporte" },
+    { "name": "Pix", "url": "./#/pix" }
+  ]
+}

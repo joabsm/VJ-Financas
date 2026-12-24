@@ -71,7 +71,7 @@ function inicio(array $u): array
         'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'admin' => (bool)$u['admin'], 'pin' => $u['pin'] !== ''],
         'aceitar' => !$u['admin'] && $u['termos'] !== TERMOS,
         'perfis' => $perfis, 'perfil' => (int)$u['perfil_id'], 'hoje' => hoje(), 'versao' => versao_info()['versao'],
-        'assinatura' => assinatura_resumo($u), 'suporte' => (int)um('SELECT COUNT(*) FROM chamados WHERE usuario_id=? AND novo_pessoa=1', [$u['id']]), 'fila' => $u['admin'] ? fila_total() : 0,
+        'assinatura' => assinatura_resumo($u), 'suporte' => (int)um('SELECT COUNT(*) FROM chamados WHERE usuario_id=? AND novo_pessoa=1', [$u['id']]), 'fila' => $u['admin'] ? fila_total() : 0, 'envia' => (bool)um('SELECT 1 FROM espelhos WHERE usuario_id=? AND ligado=1 LIMIT 1', [$u['id']]),
     ] + (passe_novo() !== '' ? ['passe' => passe_novo()] : []) + cadastro((int)$u['perfil_id']);
 }
 function r_perfil_trocar(array $d, array $u): array
@@ -94,7 +94,7 @@ function r_vinculo(array $d, array $u): array
     $v = vinculo_atual($u['id']);
     $c = $v ? null : linha('SELECT codigo, expira_em FROM convites WHERE usuario_id=? AND expira_em > ? ORDER BY id DESC LIMIT 1', [$u['id'], agora()]);
     return ['pessoa' => $v ? ['id' => $v['id'], 'nome' => $v['nome'], 'cor' => $v['cor'], 'foto' => $v['foto'], 'dono' => (int)$v['dono_id'] === (int)$u['id']] : null,
-        'convite' => $c ? ['link' => endereco_base() . '?convite=' . $c['codigo'], 'expira' => $c['expira_em']] : null];
+        'convite' => $c ? ['link' => endereco_base() . 'index.php?convite=' . $c['codigo'], 'expira' => $c['expira_em']] : null];
 }
 function r_vinculo_convidar(array $d, array $u): array
 {
@@ -154,7 +154,11 @@ function r_convite_aceitar(array $d, array $u): array
 function r_vinculo_desfazer(array $d, array $u): array
 {
     $v = vinculo_atual($u['id']);
-    if ($v) q('UPDATE perfil_membros SET ativo=0 WHERE perfil_id=? AND usuario_id<>?', [$v['perfil'], $v['dono_id']]);
+    if ($v) transacao(function () use ($v) {
+        // O que veio do Pessoal de quem sai não fica com a outra pessoa.
+        foreach (linhas('SELECT * FROM espelhos WHERE para_perfil=? AND usuario_id<>? AND ligado=1', [$v['perfil'], $v['dono_id']]) as $e) espelho_tirar($e, false);
+        q('UPDATE perfil_membros SET ativo=0 WHERE perfil_id=? AND usuario_id<>?', [$v['perfil'], $v['dono_id']]);
+    });
     return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$u['id']]));
 }
 
@@ -167,12 +171,15 @@ function usuario_apagar(int $id): void
     transacao(function () use ($id, &$sumir) {
         $u = linha('SELECT * FROM usuarios WHERE id=? FOR UPDATE', [$id]) ?? throw new Aviso('Esta conta não existe mais.');
         if ($u['admin']) throw new Aviso('Quem administra não pode ser apagado.');
+        foreach (linhas('SELECT * FROM espelhos WHERE usuario_id=? AND ligado=1', [$id]) as $e) espelho_tirar($e, false);
+        q('DELETE FROM espelhos WHERE usuario_id=?', [$id]);
         foreach (linhas('SELECT id FROM perfis WHERE dono_id=?', [$id]) as $p) {
             if ($outro = um('SELECT usuario_id FROM perfil_membros WHERE perfil_id=? AND usuario_id<>? AND ativo=1 LIMIT 1', [$p['id'], $id])) {
                 alterar('perfis', ['dono_id' => $outro], 'id=?', [$p['id']]);
                 continue;
             }
             foreach (TABELAS_DO_PERFIL as $t) q("DELETE FROM `$t` WHERE perfil_id=?", [$p['id']]);
+            q('DELETE FROM espelhos WHERE de_perfil=? OR para_perfil=?', [$p['id'], $p['id']]);
             q('DELETE FROM perfis WHERE id=?', [$p['id']]);
             $sumir[] = $p['id'];
         }

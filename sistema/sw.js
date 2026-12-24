@@ -7,7 +7,7 @@
 const CACHE = 'vj-visual', AGENDA = 'vj-lembretes', RECEBIDO = 'vj-recebido';
 const FORA = `<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VJ Finanças</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:22px;background:#021346;color:#fff;font:600 20px system-ui}a{background:#00845A;color:#fff;text-decoration:none;border-radius:14px;padding:14px 26px;font-size:17px}</style>
-<div>Sem conexão</div><a href="./">Tentar de novo</a></html>`;
+<div>Sem conexão</div><a href="./index.php">Tentar de novo</a></html>`;
 const versaoDe = (u) => new URL(u).searchParams.get('v');
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -49,7 +49,7 @@ async function receber(pedido) {
     const c = await caches.open(RECEBIDO);
     await Promise.all(arqs.map((a, i) => c.put('./_recebido/' + i, new Response(a, { headers: { 'Content-Type': a.type || 'application/octet-stream', 'X-Nome': encodeURIComponent(a.name || 'arquivo') } }))));
   } catch { /* abre mesmo assim */ }
-  return Response.redirect('./?recebido=1', 303);
+  return Response.redirect('./index.php?recebido=1', 303);
 }
 
 /* ---------- lembretes ---------- */
@@ -146,8 +146,8 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const { id = '', p = '' } = e.notification.data || {}, pagar = e.action === 'pagar';
   e.waitUntil((async () => {
-    const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((x) => new URL(x.url).pathname === new URL('./', location).pathname);
+    const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((x) => [new URL('./', location).pathname, new URL('./index.php', location).pathname].includes(new URL(x.url).pathname));
     if (c) { await c.focus(); c.postMessage({ tipo: 'abrir', id, p, pagar }); return; }
-    await self.clients.openWindow('./?aviso=' + encodeURIComponent(id) + '&p=' + p + (pagar ? '&pagar=1' : ''));
+    await self.clients.openWindow('./index.php?aviso=' + encodeURIComponent(id) + '&p=' + p + (pagar ? '&pagar=1' : ''));
   })());
 });

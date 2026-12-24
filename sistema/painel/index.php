@@ -15,7 +15,7 @@ try {
 }
 $v = versao_info()['versao'];
 $nonce = sorteio(12);
-header("Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-$nonce'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
+header("Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-$nonce'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow, noarchive');
@@ -32,7 +32,13 @@ header('Cache-Control: no-store');
 <title>Administração VJ Finanças</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#1C1440">
-<link rel="icon" href="../assets/img/favicon-32.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VJ Admin">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="../assets/img/painel-32.png">
+<link rel="apple-touch-icon" href="../assets/img/painel-apple.png">
+<link rel="manifest" href="app.webmanifest" crossorigin="use-credentials">
 <script nonce="<?= $nonce ?>">if(!isSecureContext)location.replace(location.href.replace('http:','https:'));(function(h){var t='auto';try{t=localStorage.vjTema||t}catch(e){}h.dataset.tema=t;h.dataset.modo=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches)?'escuro':'claro'})(document.documentElement)</script>
 <link rel="stylesheet" href="../assets/css/vj.css?v=<?= $v ?>">
 <link rel="stylesheet" href="../assets/css/painel.css?v=<?= $v ?>">
