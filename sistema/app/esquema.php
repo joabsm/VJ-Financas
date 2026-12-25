@@ -220,6 +220,17 @@ function esquema_passos(): array
             esquema_coluna('sessoes', 'versao', "VARCHAR(12) NOT NULL DEFAULT ''"),
             esquema_coluna('sessoes', 'modo', "VARCHAR(4) NOT NULL DEFAULT ''"),
         ],
+        // 1.11.0: histórico do saldo das contas, novidades para a outra pessoa e fechamento do mês
+        11 => [
+            "CREATE TABLE IF NOT EXISTS saldos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, conta_id INT UNSIGNED NOT NULL, usuario_id INT UNSIGNED NULL, quando DATETIME NOT NULL,
+                antes BIGINT NOT NULL, depois BIGINT NOT NULL, origem VARCHAR(8) NOT NULL DEFAULT 'mao', KEY conta (conta_id, quando), KEY perfil (perfil_id, id)) $fim",
+            "CREATE TABLE IF NOT EXISTS novidades (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, usuario_id INT UNSIGNED NOT NULL, tipo VARCHAR(10) NOT NULL, chave VARCHAR(40) NOT NULL,
+                dados VARCHAR(300) NOT NULL DEFAULT '', quando DATETIME NOT NULL, feito TINYINT NOT NULL DEFAULT 0, UNIQUE KEY chave (perfil_id, tipo, chave), KEY feito (feito, quando)) $fim",
+            "CREATE TABLE IF NOT EXISTS fechamentos (
+                perfil_id INT UNSIGNED NOT NULL, mes CHAR(7) NOT NULL, usuario_id INT UNSIGNED NOT NULL, quando DATETIME NOT NULL, entrou BIGINT NOT NULL, saiu BIGINT NOT NULL, PRIMARY KEY (perfil_id, mes, usuario_id)) $fim",
+        ],
     ];
 }
 

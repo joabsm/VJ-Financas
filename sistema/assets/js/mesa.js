@@ -160,14 +160,14 @@ MESA.contas = async (el, _, mudou) => {
   if (u) ligarLancs(u, ultimos);
   p.onclick = (e) => {
     const c = e.target.closest('tr[data-c]'), v = e.target.closest('[data-volta]');
-    if (c) editarConta(conta(Number(c.dataset.c)));
+    if (c) abrirSaldo({ conta_id: Number(c.dataset.c), mes: m });
     if (e.target.closest('[data-nova]')) editarConta();
     if (e.target.closest('[data-extrato]')) abrirExtrato();
     if (e.target.closest('[data-novo-cartao]')) editarCartao();
     if (e.target.closest('[data-ver-todos]')) { filtro = { ...FILTRO }; VJ.mes = m; location.hash = '#/lancamentos'; }
     if (v) mudar('conta_reativar', { id: Number(v.dataset.volta) }).catch(falhou);
   };
-  p.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-c]')) editarConta(conta(Number(e.target.dataset.c))); };
+  p.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-c]')) abrirSaldo({ conta_id: Number(e.target.dataset.c), mes: m }); };
 };
 
 /* ---------- cartões ---------- */

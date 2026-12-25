@@ -331,7 +331,7 @@ function r_extrato_saldo(array $d, array $u, int $perfil): array
     $i = linha('SELECT * FROM importacoes WHERE id=? AND perfil_id=?', [numero($d, 'id'), $perfil]);
     if (!$i || $i['saldo'] === null || !$i['saldo_em'] || $i['origem'][0] === 'c') throw new Aviso('Este extrato não traz o saldo.');
     $c = conta_do_perfil($perfil, $i['origem']);
-    alterar('contas', ['saldo_inicial' => $c['saldo_inicial'] + $i['saldo'] - ex_saldo_em($perfil, (int)$c['id'], $i['saldo_em'])], 'id=?', [$c['id']]);
+    transacao(fn() => conta_ajustar($c, saldo_da_conta((int)$c['id']) + $i['saldo'] - ex_saldo_em($perfil, (int)$c['id'], $i['saldo_em']), (int)$u['id'], 'extrato'));
     return cadastro($perfil);
 }
 
@@ -434,6 +434,7 @@ function r_extrato_salvar(array $d, array $u, int $perfil): array
             $falhas[] = ['id' => numero($x, 'id'), 'erro' => $e->getMessage()];
         }
     }
+    if ($feitos && $n = (int)um('SELECT COUNT(*) FROM importados WHERE perfil_id=? AND criou=1 AND id IN (' . implode(',', array_map('intval', $feitos)) . ')', [$perfil])) novidade($perfil, (int)$u['id'], 'import', (string)max($feitos), ['n' => $n]);
     return ['feitos' => $feitos, 'falhas' => $falhas] + cadastro($perfil);
 }
 function ex_aplicar(array $i, array $x, array $u, int $perfil): void

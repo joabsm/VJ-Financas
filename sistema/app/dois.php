@@ -236,7 +236,8 @@ function r_dois_acertar(array $d, array $u, int $perfil): array
             $lanc = inserir('lancamentos', ['perfil_id' => $perfil, 'tipo' => 'transferencia', 'especie' => 'acerto', 'descricao' => 'Acerto: ' . explode(' ', $p[$de]['nome'])[0] . ' e ' . explode(' ', $p[$para]['nome'])[0], 'valor' => $valor, 'data' => $data, 'pago' => 1, 'pago_em' => $data, 'ref' => $data,
                 'conta_id' => $c1, 'conta_destino_id' => $c2, 'pago_por' => $u['id'], 'criado_por' => $u['id'], 'criado_em' => agora(), 'alterado_em' => agora()]);
         }
-        inserir('acertos', ['perfil_id' => $perfil, 'de_id' => $de, 'para_id' => $para, 'valor' => $valor, 'data' => $data, 'lancamento_id' => $lanc, 'criado_por' => $u['id'], 'criado_em' => agora()]);
+        $x = inserir('acertos', ['perfil_id' => $perfil, 'de_id' => $de, 'para_id' => $para, 'valor' => $valor, 'data' => $data, 'lancamento_id' => $lanc, 'criado_por' => $u['id'], 'criado_em' => agora()]);
+        novidade($perfil, (int)$u['id'], 'acerto', (string)$x, ['v' => $valor]);
     });
     return cadastro($perfil);
 }

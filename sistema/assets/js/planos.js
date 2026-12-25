@@ -229,14 +229,14 @@ function editarObjetivo(o = {}, depois) {
   });
 }
 /** Setas da marca sobem em leque quando o objetivo é alcançado. */
-function festejar(o) {
+function festejar(o) { avisar(`${o.nome}: objetivo alcançado`, { tempo: 5000 }); festa(o.cor); }
+function festa(cor) {
   navigator.vibrate?.([40, 60, 40, 60, 120]);
-  avisar(`${o.nome}: objetivo alcançado`, { tempo: 5000 });
   if (calmo) return;
   const d = document.createElement('div');
   d.className = 'festa';
   d.setAttribute('aria-hidden', 'true');
-  por(d, Array.from({ length: 34 }, (_, i) => html`<svg viewBox="-10 -13 28 26" style="fill:${[o.cor, '#22D699', '#00A96B', '#F0A020', '#3B6FE0'][i % 5]}"><path d="M15 0 -8 -11 -3 0 -8 11Z"/></svg>`));
+  por(d, Array.from({ length: 34 }, (_, i) => html`<svg viewBox="-10 -13 28 26" style="fill:${[cor, '#22D699', '#00A96B', '#F0A020', '#3B6FE0'][i % 5]}"><path d="M15 0 -8 -11 -3 0 -8 11Z"/></svg>`));
   if (d.showPopover) d.popover = 'manual';
   document.body.append(d);
   d.showPopover?.();
@@ -251,6 +251,6 @@ function festejar(o) {
 /* ---------- menu "Mais" do celular ---------- */
 function abrirMais() {
   const adm = VJ.e.eu.admin, novo = { importar: VJ.e.importar, ajustes: VJ.novidade, suporte: VJ.e.suporte, painel: VJ.e.fila };
-  const f = folha('Mais', html`<div class="grade-mais ${dupla() && 'com-dois'}">${['relatorios', dupla() && 'dois', 'importar', 'cartoes', 'orcamentos', 'objetivos', 'categorias', adm ? 'painel' : 'suporte', 'ajustes'].filter(Boolean).map((k) => { const m = k === 'painel' ? [k, 'Administração', 'shield-check'] : itemMenu(k); return html`<button type="button" data-vai="${k}" class="${novo[k] && 'aviso-novo'}">${disco(m[2], { relatorios: '#12A594', dois: '#00805C', importar: '#2B59C3', cartoes: '#1F3F8F', orcamentos: '#E8743B', objetivos: '#00A96B', categorias: '#8A5CD6', suporte: '#2B59C3', painel: '#6B4BD8', ajustes: '#64748B' }[k])}${m[1]}</button>`; })}</div>`, { classe: 'pequena' });
+  const f = folha('Mais', html`<div class="grade-mais">${['proximos', 'relatorios', dupla() && 'dois', 'fechamento', 'importar', 'cartoes', 'orcamentos', 'objetivos', 'categorias', adm ? 'painel' : 'suporte', 'ajustes'].filter(Boolean).map((k, i) => { const m = k === 'painel' ? [k, 'Administração', 'shield-check'] : itemMenu(k); return html`<button type="button" data-vai="${k}" class="${i < (dupla() ? 2 : 4) && 'largo'} ${novo[k] && 'aviso-novo'}">${disco(m[2], { proximos: '#3B6FE0', fechamento: '#D9822B', relatorios: '#12A594', dois: '#00805C', importar: '#2B59C3', cartoes: '#1F3F8F', orcamentos: '#E8743B', objetivos: '#00A96B', categorias: '#8A5CD6', suporte: '#2B59C3', painel: '#6B4BD8', ajustes: '#64748B' }[k])}${m[1]}</button>`; })}</div>`, { classe: 'pequena' });
   f.el.addEventListener('click', async (e) => { const b = e.target.closest('[data-vai]'); if (!b) return; if (b.dataset.vai === 'painel') { abrirPainel(); return; } await f.fechar(); location.hash = '#/' + b.dataset.vai; });
 }

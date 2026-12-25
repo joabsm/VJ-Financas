@@ -29,9 +29,11 @@ function r_conta_salvar(array $d, array $u, int $perfil): array
     $saldo = numero($d, 'saldo');
     if (!empty($d['id'])) {
         $a = conta_do_perfil($perfil, $d['id'], 'nome');
-        $atual = array_column(cadastro($perfil)['contas'], 'saldo', 'id')[$a['id']];
-        $c['saldo_inicial'] = $a['saldo_inicial'] + ($saldo - $atual);   // o saldo informado passa a valer
-        alterar('contas', $c, 'id=?', [$a['id']]);
+        transacao(function () use ($a, $c, $d, $saldo, $u) {
+            alterar('contas', $c, 'id=?', [$a['id']]);
+            // Só quando a pessoa mexeu no saldo: a tela pode estar com um valor antigo.
+            if (($d['saldo'] ?? null) !== null) conta_ajustar($a, $saldo, (int)$u['id']);
+        });
     } else {
         inserir('contas', $c + ['perfil_id' => $perfil, 'saldo_inicial' => $saldo, 'criado_em' => agora(), 'ordem' => (int)um('SELECT COALESCE(MAX(ordem),0)+1 FROM contas WHERE perfil_id=?', [$perfil])]);
     }
@@ -44,7 +46,10 @@ function r_conta_apagar(array $d, array $u, int $perfil): array
     if ($k = um('SELECT nome FROM cartoes WHERE conta_id=? AND arquivado=0 LIMIT 1', [$c['id']])) throw new Aviso("O cartão $k é pago por esta conta. Troque a conta dele antes.");
     if ($k = um('SELECT nome FROM objetivos WHERE conta_id=? AND arquivado=0 LIMIT 1', [$c['id']])) throw new Aviso("O objetivo $k guarda dinheiro nesta conta. Troque a conta dele antes.");
     if (um('SELECT 1 FROM lancamentos WHERE (conta_id=? OR conta_destino_id=?) AND excluido=0 LIMIT 1', [$c['id'], $c['id']])) alterar('contas', ['arquivada' => 1], 'id=?', [$c['id']]);
-    else q('DELETE FROM contas WHERE id=?', [$c['id']]);
+    else {
+        q('DELETE FROM contas WHERE id=?', [$c['id']]);
+        q('DELETE FROM saldos WHERE conta_id=?', [$c['id']]);
+    }
     return cadastro($perfil);
 }
 function r_conta_reativar(array $d, array $u, int $perfil): array
@@ -175,6 +180,8 @@ function r_lancamento_salvar(array $d, array $u, int $perfil): array
     $mes = lanc_salvar($d, $u, $perfil, [], $id);
     if (!empty($d['importado'])) ex_marcar($perfil, numero($d, 'importado'), $id);
     $alerta = ($d['tipo'] ?? '') === 'despesa' && numero($d, 'categoria_id') ? orcamento_alerta($perfil, numero($d, 'categoria_id'), $mes) : null;
+    if (empty($d['id'])) novidade($perfil, (int)$u['id'], 'lanc', (string)$id, ($d['repeticao'] ?? '') === 'parcelada' ? ['parcelas' => numero($d, 'parcelas') - max(1, numero($d, 'parcela_inicial')) + 1] : []);
+    novidade_orcamento($perfil, (int)$u['id'], $alerta, $mes);
     return cadastro($perfil) + ['alerta' => $alerta, 'id' => $id];
 }
 /** Grava e devolve o mês em que o lançamento pesa. $extra liga a transferência a um objetivo; $id recebe o número do lançamento. */
@@ -303,7 +310,7 @@ function r_lancamento_apagar(array $d, array $u, int $perfil): array
         q('DELETE FROM desfazer WHERE criado_em < ?', [date('Y-m-d H:i:s', time() - 7 * 86400)]);
         inserir('desfazer', ['id' => $lote, 'perfil_id' => $perfil, 'dados' => json_encode($guardar), 'criado_em' => agora()]);
     });
-    return cadastro($perfil) + ['lote' => $lote, 'quantos' => count($guardar['ids'])];
+    return cadastro($perfil) + ['lote' => $lote, 'quantos' => count($guardar['ids']), 'ajustadas' => saldo_apagados($perfil, $guardar['ids'])];
 }
 function r_lancamento_desfazer(array $d, array $u, int $perfil): array
 {
@@ -311,6 +318,7 @@ function r_lancamento_desfazer(array $d, array $u, int $perfil): array
     $g = json_decode($r['dados'], true);
     transacao(function () use ($g, $r, $perfil) {
         q('UPDATE lancamentos SET excluido=0 WHERE id IN (' . implode(',', array_map('intval', $g['ids'])) . ') AND perfil_id=?', [$perfil]);
+        if (!empty($g['saldo'])) saldo_desfazer($perfil, (int)$g['saldo']);
         if (!empty($g['serie'])) alterar('series', ['fim' => $g['fim'], 'proxima' => $g['proxima']], 'id=? AND perfil_id=?', [$g['serie'], $perfil]);
         q('DELETE FROM desfazer WHERE id=?', [$r['id']]);
     });
@@ -428,7 +436,7 @@ function r_resumo(array $d, array $u, int $perfil): array
 
     $pendentes = linhas(LANC_SELECT . " AND l.pago=0 AND l.tipo<>'transferencia' AND l.ref <= ?" . ($futuro ? " AND l.ref >= '$ini'" : '') . ' ORDER BY l.ref, l.id', [$perfil, $fim]);
     return [
-        'mes' => $m, 'futuro' => $futuro, 'totais' => $tot, 'linha' => $linha, 'corte' => $corte, 'mov' => $soma($ini, $fim), 'anterior' => $soma($antIni, date('Y-m-t', strtotime($antIni))),
+        'mes' => $m, 'futuro' => $futuro, 'fechar' => $m === $atual ? fechamento_lembrar($perfil, (int)$u['id']) : null, 'totais' => $tot, 'linha' => $linha, 'corte' => $corte, 'mov' => $soma($ini, $fim), 'anterior' => $soma($antIni, date('Y-m-t', strtotime($antIni))),
         'contas' => $contas, 'fluxo' => $fluxo, 'pendentes' => $pendentes, 'orcamento' => orcamento_mes($perfil, $m), 'dois' => $m === $atual && dois_resumo($perfil) ? dois_saldo($perfil) : null,
         'faturas' => array_map(function ($c) use ($m) { [$t, $f] = fatura_somas($c['id'], $m); return ['cartao_id' => $c['id']] + fatura_dados($c, $m, $t, $f); }, linhas('SELECT * FROM cartoes WHERE perfil_id=? AND arquivado=0 ORDER BY ordem, id', [$perfil])),
         'categorias' => array_map(fn($r) => ['id' => $r['id'], 'pago' => (int)$r['pago'], 'total' => (int)$r['total']],

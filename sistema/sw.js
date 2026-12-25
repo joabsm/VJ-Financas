@@ -116,7 +116,7 @@ async function mostrar(itens, config, repetir = false) {
 }
 /** Mensagem pronta: código para apagar a conta, Pix gerado. A mesma etiqueta não aparece duas vezes. */
 async function recado(m) {
-  await self.registration.showNotification(m.titulo, { body: m.texto, ...await figuras(), lang: 'pt-BR', tag: m.tag, renotify: true, requireInteraction: m.tag === 'vj-codigo', data: { id: m.id || '', ir: m.ir || '' } });
+  await self.registration.showNotification(m.titulo, { body: m.texto, ...await figuras(), lang: 'pt-BR', tag: m.tag, renotify: true, requireInteraction: m.tag === 'vj-codigo', data: { id: m.id || '', p: m.p || '', ir: m.ir || '' } });
 }
 async function lembrar() {
   const a = await ler('agenda');

@@ -84,3 +84,12 @@
 - Notificação de mensagem e de falha nova para quem administra, e de resposta para quem usa
 - Ficha do usuário com aparelhos, versão, instalação, notificações e últimas falhas
 - Mensagens de erro são guardadas sem valores, e-mails nem textos digitados
+
+## 12. Saldo explicado, próximos meses e fechamento (1.11): pronta
+- Tocar no saldo ou numa conta mostra de onde vem cada valor: abertura, cada saldo alterado (quem, quando, de quanto para quanto), os meses e cada movimento com o saldo depois dele
+- Quando o saldo passa para negativo, aparece o dia e o lançamento que causou, com botão para acertar
+- Apagar um lançamento que já estava dentro de um saldo acertado à mão pergunta se o saldo fica ou muda
+- Próximos meses: saldo de 6 ou 12 meses com fixos, parcelas e faturas, gastos do dia a dia e "E se eu comprar?"
+- Lançar numa frase: "mercado 120 no Nubank ontem", feito no próprio aparelho, sem serviço pago
+- Fechamento do mês: entrou, saiu, sobrou, quem pagou o quê, o que subiu e desceu, e a conferência de cada um
+- Notificação quando a outra pessoa lança no Conjunto e quando um orçamento chega a 80% ou passa

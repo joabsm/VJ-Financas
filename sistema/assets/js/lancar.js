@@ -28,6 +28,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
   let cat = v.categoria_id || null, tocouPago = !novo;
 
   const f = folha(novo ? (ex.importado ? 'Importar' : 'Lançar') : serie ? (v.repeticao === 'fixa' ? 'Lançamento fixo' : `Parcela ${v.numero} de ${v.total}`) : 'Lançamento', html`<form class="forma" autocomplete="off">
+    ${novo && !ex.importado && !ex.parcelas && html`<label class="frase">${ic('chat-centered-text')}<input name="frase" maxlength="160" enterkeyhint="done" placeholder="mercado 120 no ${(cartoesLivres()[0] || contasLivres()[0])?.nome || 'cartão'} ontem" aria-label="Lançar numa frase"></label>`}
     ${seg('tipo', Object.entries(TIPOS), v.tipo)}
     <div class="valorzao"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor" data-solto="1" value="${v.valor ? num(Math.abs(v.valor)) : ''}"></div>
     <div class="campo"><label class="rotulo" for="l-desc">Descrição</label><input id="l-desc" name="descricao" maxlength="120" value="${v.descricao}"><div class="sugestoes" hidden></div></div>
@@ -144,6 +145,29 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
   if (!serie) el.parcelas.addEventListener('input', verParcelas);
   if (VJ.e.espelho) forma.addEventListener('change', verVai);
 
+  const porSeg = (n, x) => { const s = $(`[data-seg="${n}"]`, forma); if (s && s.dataset.valor !== x) $(`[data-v="${x}"]`, s).click(); };
+  if (ex.parcelas > 1) { porSeg('repeticao', 'parcelada'); el.parcelas.value = ex.parcelas; verOrigem(); verParcelas(); }
+  /* Frase: só mexe no que ela disse; o que deixou de dizer volta como estava. */
+  if (el.frase) {
+    const era = { tipo: valorSeg('tipo'), valor: el.valor.value, descricao: el.descricao.value, conta: el.conta_id.value, destino: el.conta_destino_id.value, data: el.data.value, pago: el.pago.checked, cat }, disse = new Set();
+    const usar = (k, x, f) => { if (x !== undefined && x !== null) { disse.add(k); f(x); } else if (disse.delete(k)) f(era[k]); };
+    montarFrase($('.frase', forma), (x, dica) => {
+      usar('tipo', x.tipo, (t) => porSeg('tipo', t));
+      usar('valor', x.valor && num(x.valor), (t) => { el.valor.value = t; el.valor.dispatchEvent(new Event('input')); });
+      usar('descricao', x.descricao === '' ? undefined : dica?.descricao || x.descricao, (t) => { el.descricao.value = t; });
+      usar('conta', x.conta, (t) => { if ([...el.conta_id.options].some((o) => o.value === t)) { el.conta_id.value = t; tocouFatura = false; } });
+      usar('destino', x.destino && String(x.destino), (t) => { el.conta_destino_id.value = t; });
+      usar('data', x.data, (t) => { el.data.value = t; el.pago_em.value = t > hoje() ? hoje() : t; tocouFatura = false; });
+      usar('pago', x.pago, (t) => { el.pago.checked = t; });
+      usar('repeticao', x.parcelas ? 'parcelada' : x.freq ? 'fixa' : undefined, (t) => porSeg('repeticao', t || 'unica'));
+      if (x.parcelas) { el.parcelas.value = x.parcelas; porSeg('valor_modo', x.modo || 'total'); }
+      if (x.freq) el.frequencia.value = x.freq;
+      const achou = dica?.categoria_id && categoria(dica.categoria_id)?.tipo === valorSeg('tipo') ? dica.categoria_id : undefined;
+      if (dica || !x.descricao) usar('cat', achou, (t) => { cat = t || null; verCat(); });
+      verOrigem(); verParcelas();
+    }, () => valorSeg('tipo'));
+  }
+
   // Descrições já usadas trazem categoria e conta junto.
   const sug = $('.sugestoes', forma);
   let espera, pedidoN = 0;
@@ -174,13 +198,14 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
   ligarForma(forma, async (d) => {
     if (serie) { d.escopo = await perguntar('Aplicar em', ESCOPOS); if (!d.escopo) return; }
     const c = noCartao();
+    delete d.frase;
     ultimaConta[VJ.e.perfil] = d.conta_id;
     const { alerta, id } = await mudar('lancamento_salvar', { ...d, importado: ex.importado, so_pessoal: VJ.e.espelho ? !el.vai.checked : undefined, ...(divide && valorSeg('tipo') === 'despesa' ? divide.ler() : { divide: undefined }), conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
     const ruim = novo ? await anexos.enviar(id) : 0;
     await f.fechar();
     if (ruim) return avisar('Salvo, mas o comprovante não foi. Tente de novo no lançamento.', { ruim: true, tempo: 6000 });
     const msg = c ? `Salvo na fatura de ${nomeMes(d.fatura).toLowerCase()}` : mesDe(d.data) === VJ.mes ? 'Salvo' : `Salvo em ${nomeMes(mesDe(d.data)).toLowerCase()}`;
-    alerta ? avisarOrcamento(alerta, msg) : avisar(msg);
+    alerta ? avisarOrcamento(alerta, msg) : avisarComSaldo(msg);
   });
   $('[data-apagar]', f.el)?.addEventListener('click', async () => { if (ex.tirar) { await f.fechar(); ex.tirar(); } else if (await apagarLancamento(l)) f.fechar(); });
   return f;
@@ -191,7 +216,12 @@ async function apagarLancamento(l) {
   if (!escopo) return false;
   try {
     const r = await mudar('lancamento_apagar', { id: l.id, escopo });
-    avisar(r.quantos > 1 ? `${r.quantos} lançamentos apagados` : 'Lançamento apagado', { acao: 'Desfazer', aoTocar: () => mudar('lancamento_desfazer', { lote: r.lote }).catch(falhou) });
+    // O saldo desta conta foi acertado com este lançamento já dentro: sem ele, a diferença apareceria em todos os meses.
+    for (const a of r.ajustadas || []) {
+      const manter = await perguntar(`Saldo de ${a.nome}`, [{ nome: html`Manter em ${din(a.antes)}`, valor: 'manter', cl: 'cheio' }, { nome: html`Mudar para ${din(a.depois)}`, valor: 'mudar' }]);
+      if (manter === 'manter') await mudar('conta_saldo', { id: a.id, saldo: a.antes, lote: r.lote });
+    }
+    avisarComSaldo(r.quantos > 1 ? `${r.quantos} lançamentos apagados` : 'Lançamento apagado', { acao: 'Desfazer', aoTocar: () => mudar('lancamento_desfazer', { lote: r.lote }).catch(falhou) });
     return true;
   } catch (e) { falhou(e); return false; }
 }
@@ -199,7 +229,7 @@ async function pagar(l, botao) {
   const sim = !l.pago;
   botao.setAttribute('aria-pressed', sim);
   l.pago = sim ? 1 : 0;
-  try { await Promise.all([mudar('lancamento_pagar', { id: l.id, pago: sim }), new Promise((ok) => setTimeout(ok, 380))]); } catch (e) { l.pago = sim ? 0 : 1; botao.setAttribute('aria-pressed', !sim); falhou(e); }
+  try { await Promise.all([mudar('lancamento_pagar', { id: l.id, pago: sim }), new Promise((ok) => setTimeout(ok, 380))]); if (VJ.negativou) avisarComSaldo(sim ? 'Pago' : 'Desmarcado'); } catch (e) { l.pago = sim ? 0 : 1; botao.setAttribute('aria-pressed', !sim); falhou(e); }
 }
 
 /* ---------- categorias ---------- */
@@ -266,7 +296,7 @@ function editarConta(c = {}) {
   if (c.espelho) return daFora(c);
   const v = { tipo: 'corrente', cor: CORES[2], nome: '', saldo: 0, no_total: true, ...c };
   const f = folha(c.id ? 'Conta' : 'Nova conta', html`<form class="forma" autocomplete="off">
-    <div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="saldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo atual" data-solto="1" value="${v.saldo ? num(v.saldo) : ''}"><button type="button" class="redondo" data-sinal aria-label="Trocar sinal" style="font:500 22px Outfit">±</button></div>
+    <div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="saldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo atual" data-solto="1" value="${v.saldo ? num(v.saldo) : ''}"><button type="button" class="redondo" data-sinal aria-label="Trocar sinal" style="font:500 22px Outfit">±</button></div>${c.id && html`<p class="dif-saldo" hidden></p>`}
     ${campo('nome', 'Nome', { valor: v.nome, required: true, maxlength: 60 })}
     <div class="${osDois() && 'dupla'}"><label class="campo"><span>Tipo</span><select name="tipo">${Object.entries(TIPO_CONTA).map(([k, [n]]) => html`<option value="${k}" ${k === v.tipo && new Trecho('selected')}>${n}</option>`)}</select></label>${campoDono(v.dono_id)}</div>
     <div><span class="rotulo">Cor</span><div class="cores">${CORES.map((x) => html`<button type="button" style="--c:${x}" data-cor="${x}" aria-pressed="${x === v.cor}" aria-label="Cor ${x}">${ic('check')}</button>`)}</div></div>
@@ -274,13 +304,19 @@ function editarConta(c = {}) {
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`,
   { botao: c.id && html`<button type="button" class="redondo despesa" data-apagar aria-label="Apagar">${ic('trash')}</button>` });
   const forma = $('form', f.el), i = forma.elements.saldo;
+  let mexeu = false;
   ligarDinheiro(i, { negativo: true });
+  i.addEventListener('input', () => {
+    mexeu = true;
+    const x = $('.dif-saldo', forma), d = lerDin(i.value) - v.saldo;
+    if (x) { x.hidden = !d; por(x, html`Ajuste de ${comSinal(d)}`); }
+  });
   forma.addEventListener('click', (e) => {
     if (e.target.closest('[data-sinal]')) { i.value = /[-−]/.test(i.value) ? i.value.replace(/[-−]/, '') : '−' + (i.value || '0,00'); i.dispatchEvent(new Event('input')); }
     const b = e.target.closest('[data-cor]');
     if (b) { v.cor = b.dataset.cor; $$('[data-cor]', forma).forEach((x) => x.setAttribute('aria-pressed', x === b)); }
   });
-  ligarForma(forma, async (d) => { await mudar('conta_salvar', { ...d, id: c.id, saldo: lerDin(d.saldo), cor: v.cor }); await f.fechar(); avisar('Salvo'); });
+  ligarForma(forma, async (d) => { await mudar('conta_salvar', { ...d, id: c.id, saldo: c.id && !mexeu ? undefined : lerDin(d.saldo), cor: v.cor }); await f.fechar(); avisar('Salvo'); });
   $('[data-apagar]', f.el)?.addEventListener('click', async () => {
     if (await perguntar(`Apagar ${c.nome}?`, [{ nome: 'Apagar', valor: 1, cl: 'leve perigo' }])) mudar('conta_apagar', { id: c.id }).then(() => { f.fechar(); avisar('Conta apagada'); }).catch(falhou);
   });

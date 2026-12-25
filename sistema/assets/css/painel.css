@@ -59,10 +59,6 @@ pre.tecnico{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 14px/1
 /* Pix */
 .recado.mau{background:var(--erro-fundo);box-shadow:none}.recado.mau .ic{color:var(--despesa)}.recado small{font-size:14px;color:var(--tinta2)}
 .papel.vazio>.disco{margin:0 auto}
-.dados-pix{margin:0;display:grid;gap:0;border-radius:18px;box-shadow:0 0 0 1px var(--traco);padding:4px 16px}
-.dados-pix>div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:46px}
-.dados-pix>div+div{border-top:1px solid var(--traco)}
-.dados-pix dt{color:var(--tinta2);font-weight:500}.dados-pix dd{margin:0;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}.dados-pix .bt{padding:0}
 .valor-plano{text-align:center;font-size:34px}.valor-plano .n{font-weight:600}
 .ficha .selo+h2{margin-top:8px}
 .topo-pix{display:contents}

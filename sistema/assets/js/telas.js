@@ -1,11 +1,11 @@
 'use strict';
 /* Telas: resumo, lançamentos, contas e categorias. */
-const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['dois', 'A dois', 'handshake'], ['relatorios', 'Relatórios', 'chart-bar'], ['importar', 'Importar', 'tray-arrow-down'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['proximos', 'Próximos meses', 'chart-line-up'], ['dois', 'A dois', 'handshake'], ['relatorios', 'Relatórios', 'chart-bar'], ['importar', 'Importar', 'tray-arrow-down'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
 /** Quem administra responde o suporte no painel; os outros pedem por aqui. */
 const menuDe = () => MENU.filter(([k]) => k !== 'suporte' || !VJ.e.eu.admin);
-const itemMenu = (k) => MENU.find((m) => m[0] === k);
+const itemMenu = (k) => k === 'fechamento' ? [k, 'Fechamento', 'calendar-check'] : MENU.find((m) => m[0] === k);
 /** No celular, o que não está na barra fica em "Mais"; os cartões acendem Contas. */
-const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', dois: 'mais', relatorios: 'mais', importar: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
+const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', dois: 'mais', relatorios: 'mais', proximos: 'mais', fechamento: 'mais', importar: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
 const TELAS = {};
 
 function montarQuadro() {
@@ -29,7 +29,7 @@ function navegar() {
   VJ.tela = t;
   $$('.trilho [data-ir=dois]').forEach((a) => { a.hidden = !dupla(); });
   $$('[data-ir]').forEach((a) => {
-    const aqui = a.dataset.ir === t || (a.closest('.barra') && NA_BARRA[t] === a.dataset.ir);
+    const aqui = a.dataset.ir === (t === 'fechamento' ? 'relatorios' : t) || (a.closest('.barra') && NA_BARRA[t] === a.dataset.ir);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     const base = itemMenu(a.dataset.ir)[2];
     $('use', a).setAttribute('href', `${BASE}assets/img/icones.svg?v=${VJ.e.v}#${base}${aqui ? '-cheio' : ''}`);
@@ -155,7 +155,7 @@ let linhaDoMes, verRank = 'pago', pedidoAtual = 0;
 TELAS[''] = async (el, _, mudou) => {
   if (mudou || !$('.hero.cheia', el)) {
     por(el, html`<section class="hero cheia">${topo1()}
-      <div class="trio"><div><small>Inicial</small>${contador(0, 'v-ini')}</div><div class="g"><small>Saldo</small>${contador(0, 'v-sal')}</div><div><small>Previsto</small>${contador(0, 'v-pre')}</div></div>
+      <div class="trio"><button type="button" data-saldo><small>Inicial</small>${contador(0, 'v-ini')}</button><button type="button" class="g" data-saldo><small>Saldo${ic('question')}</small>${contador(0, 'v-sal')}</button><button type="button" data-saldo><small>Previsto</small>${contador(0, 'v-pre')}</button></div>
       <div class="grafico-mes"></div></section><div class="pagina duas" id="corpo"></div>`);
     linhaDoMes = new LinhaMes($('.grafico-mes', el));
   }
@@ -179,7 +179,7 @@ function corpoResumo(el, r) {
   const totPend = r.pendentes.reduce((s, l) => s + (l.tipo === 'despesa' ? l.valor : 0), 0), nDesp = r.pendentes.filter((l) => l.tipo === 'despesa').length;
   const cats = r.categorias.map((c) => ({ ...c, v: c[verRank] })).filter((c) => c.v).sort((x, y) => y.v - x.v), totCat = cats.reduce((s, c) => s + c.v, 0);
   const ate = mesa.matches ? 7 : 4, ultimo = r.fluxo.some((f) => f.receitas || f.despesas);
-  por(el, html`${faixaAssinatura()}<div class="folga">${resumoImportar()}
+  por(el, html`${faixaAssinatura()}<div class="folga">${resumoImportar()}${lembreteFecho(r)}
     <section class="papel trio-mov" aria-label="Movimento do mês">
       <button type="button" data-f="receita"><small>Receitas</small>${din(m.rec, 'receita')}${barra(m.rec, m.rec_prev, '--g-receita')}</button>
       <button type="button" data-f="despesa"><small>Despesas</small>${din(m.des, 'despesa')}${barra(m.des, m.des_prev, '--g-despesa')}</button>
@@ -269,7 +269,7 @@ TELAS.contas = (el) => {
   correr($('.v-tot', el), total);
   $('.pagina', el).addEventListener('click', (e) => {
     const c = e.target.closest('[data-c]'), v = e.target.closest('[data-volta]');
-    if (c) editarConta(conta(Number(c.dataset.c)));
+    if (c) abrirSaldo({ conta_id: Number(c.dataset.c), mes: mesDe(hoje()) });
     if (e.target.closest('[data-nova]')) editarConta();
     if (e.target.closest('[data-extrato]')) abrirExtrato();
     if (e.target.closest('[data-novo-cartao]')) editarCartao();

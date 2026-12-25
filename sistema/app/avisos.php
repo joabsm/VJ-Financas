@@ -12,7 +12,8 @@ const AVISO_CASAS = '/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.c
 function lembretes_config(array $u): array
 {
     $c = json_decode((string)($u['lembretes'] ?? ''), true) ?: [];
-    return ['antes' => in_array($c['antes'] ?? 1, LEMBRETE_DIAS, true) ? $c['antes'] ?? 1 : 1, 'receitas' => (bool)($c['receitas'] ?? false), 'valores' => (bool)($c['valores'] ?? true)];
+    return ['antes' => in_array($c['antes'] ?? 1, LEMBRETE_DIAS, true) ? $c['antes'] ?? 1 : 1, 'receitas' => (bool)($c['receitas'] ?? false), 'valores' => (bool)($c['valores'] ?? true),
+        'outra' => (bool)($c['outra'] ?? true), 'orcamento' => (bool)($c['orcamento'] ?? true)];
 }
 /** O que vence dos últimos 3 dias até daqui a $dias, em todos os perfis da pessoa. */
 function lembretes_itens(array $u, int $dias = 35): array
@@ -41,7 +42,9 @@ function r_lembretes(array $d, array $u): array
 }
 function r_lembretes_salvar(array $d, array $u): array
 {
-    $c = lembretes_config(['lembretes' => json_encode(['antes' => numero($d, 'antes'), 'receitas' => !empty($d['receitas']), 'valores' => !empty($d['valores'])])]);
+    $c = lembretes_config(['lembretes' => json_encode(['antes' => numero($d, 'antes'), 'receitas' => !empty($d['receitas']), 'valores' => !empty($d['valores']),
+        // Aplicativo antigo não manda estas duas: fica como estava.
+        'outra' => array_key_exists('outra', $d) ? !empty($d['outra']) : lembretes_config($u)['outra'], 'orcamento' => array_key_exists('orcamento', $d) ? !empty($d['orcamento']) : lembretes_config($u)['orcamento']])]);
     alterar('usuarios', ['lembretes' => $u['lembretes'] = json_encode($c)], 'id=?', [$u['id']]);
     return r_lembretes($d, $u);
 }
@@ -78,6 +81,7 @@ function r_avisos_enviar(array $d, array $u): array
 {
     cobrancas_varrer();
     suporte_avisar();
+    novidades_enviar();
     if (random_int(1, 20) === 1) suporte_faxina();
     return avisos_varrer();
 }

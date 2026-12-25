@@ -91,13 +91,22 @@ function receberInicio(r) {
   if (!VJ.e.perfil || VJ.e.perfil === r.perfil) Object.assign(VJ.e, r, { dentro: true });
 }
 const receberCadastro = (r) => { for (const k of ['contas', 'categorias', 'cartoes', 'objetivos', 'divisao', 'espelho', 'importar']) VJ.e[k] = r[k]; };
+let novidadesT;
+/** A outra pessoa é avisada um pouco depois: vários lançamentos seguidos viram um aviso só. */
+function novidadesDepois() { if (!dupla()) return; clearTimeout(novidadesT); novidadesT = setTimeout(enviarNovidades, 6000); }
+function enviarNovidades() { clearTimeout(novidadesT); novidadesT = 0; pedir('avisos_novos').catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && novidadesT) enviarNovidades(); });
 /** Muda dados do perfil: atualiza cadastros, limpa o que estava guardado e redesenha. */
 async function mudar(rota, dados) {
-  const r = await pedir(rota, dados);
+  const antes = VJ.e.contas, perfil = VJ.e.perfil, r = await pedir(rota, dados);
   if (r.contas) receberCadastro(r);
+  // Esta mudança deixou alguma conta no negativo? Quem chamou conta para a pessoa.
+  VJ.negativou = r.contas && perfil === VJ.e.perfil ? r.contas.find((c) => c.saldo < 0 && !c.espelho && antes.some((a) => a.id === c.id && a.saldo >= 0)) || null : null;
   VJ.cache = {};
   VJ.atualizar?.();
   agendaMudou();
+  if (/^(lancamento_salvar|extrato_salvar|dois_acertar)$/.test(rota)) novidadesDepois();
+  dispatchEvent(new Event('vj-mudou'));
   return r;
 }
 

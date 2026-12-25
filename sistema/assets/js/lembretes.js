@@ -97,7 +97,7 @@ async function abrirLembretes() {
         ${on && !Lembretes.instalado() && VJ.instalar && html`<button type="button" class="item" data-instalar>${disco('device-mobile', '#00A96B', 'p')}<span class="meio"><b>Instalar aplicativo</b></span>${ic('caret-right')}</button>`}
         ${on && html`<button type="button" class="item" data-teste>${disco('bell-ringing', '#64748B', 'p')}<span class="meio"><b>Testar</b></span>${ic('caret-right')}</button>`}</div>
       <label class="campo"><span>Avisar</span><select data-antes>${ANTES.map(([v, n]) => html`<option value="${v}" ${v === c.antes && new Trecho('selected')}>${n}</option>`)}</select></label>
-      <div><label class="marcar"><span>Mostrar o valor</span><input type="checkbox" class="chave" data-op="valores" ${c.valores && new Trecho('checked')}></label><label class="marcar"><span>Receitas a receber</span><input type="checkbox" class="chave" data-op="receitas" ${c.receitas && new Trecho('checked')}></label></div>
+      <div><label class="marcar"><span>Mostrar o valor</span><input type="checkbox" class="chave" data-op="valores" ${c.valores && new Trecho('checked')}></label><label class="marcar"><span>Receitas a receber</span><input type="checkbox" class="chave" data-op="receitas" ${c.receitas && new Trecho('checked')}></label>${dupla() && html`<label class="marcar"><span>Quando ${primeiro(dupla().membros.find((m) => m.id !== VJ.e.eu.id))} lançar</span><input type="checkbox" class="chave" data-op="outra" ${c.outra && new Trecho('checked')}></label><label class="marcar"><span>Orçamento do Conjunto acabando</span><input type="checkbox" class="chave" data-op="orcamento" ${c.orcamento && new Trecho('checked')}></label>`}</div>
       ${prox.length > 0 && html`<section class="bloco"><header><h2>Próximos</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${prox.map((i) => html`<div class="item">${disco(...({ fatura: ['credit-card', '#1F3F8F'], receita: ['hand-coins', '#00A96B'], assinatura: ['crown-simple', '#D9A21B'], teste: ['crown-simple', '#D9A21B'] }[i.t] || ['calendar-blank', '#E8743B']), 'p')}<span class="meio"><b>${i.n}</b><span class="sub"><span class="fixo">${i.d <= somaDia(hoje(), 1) ? nomeDia(i.d) : curta(i.d)}</span>${i.c && html`<span>${i.c}</span>`}</span></span><span class="fim">${i.v > 0 && din(i.v)}</span></div>`)}</div></section>`}</div>`);
   };
   ver();
@@ -107,7 +107,7 @@ async function abrirLembretes() {
       if (t.matches('[data-liga]')) { const ok = t.checked ? await Lembretes.ligar() : (await Lembretes.desligar(), true); avisar(!ok ? 'As notificações ficaram bloqueadas' : t.checked ? 'Lembretes ativados' : 'Lembretes desativados', { ruim: !ok }); ver(); if (VJ.tela === 'ajustes') TELAS.ajustes($('#tela')); }
       if (t.matches('[data-antes]') || t.matches('[data-op]')) {
         const op = (n) => $(`[data-op=${n}]`, f.el).checked;
-        r = await pedir('lembretes_salvar', { antes: Number($('[data-antes]', f.el).value), valores: op('valores'), receitas: op('receitas') });
+        r = await pedir('lembretes_salvar', { antes: Number($('[data-antes]', f.el).value), valores: op('valores'), receitas: op('receitas'), ...(dupla() && { outra: op('outra'), orcamento: op('orcamento') }) });
         ver(); await Lembretes.guardar(r);
       }
     } catch (x) { falhou(x); ver(); }
@@ -131,7 +131,8 @@ async function abrirDoAviso({ id = '', p, pagar: quer }) {
     if (p && p !== VJ.e.perfil && VJ.e.perfis.some((x) => x.id === p)) entrarPerfil(await pedir('perfil_trocar', { id: p }));
     if (id === 'a') { if (VJ.e.assinatura) abrirAssinatura(); return; }
     if (id[0] === 'f') { location.hash = '#/cartoes/' + id.slice(1); return; }
-    if (id[0] !== 'l') { location.hash = '#/'; return; }
+    if (id[0] === 'c') { location.hash = '#/fechamento/' + id.slice(1); return; }
+    if (id[0] !== 'l') { location.hash = '#/' + ({ m: 'lancamentos', d: 'dois', o: 'orcamentos' }[id] || ''); return; }
     const n = Number(id.slice(1)), l = (await pedir('lancamento', { id: n })).lancamento;
     if (quer && !l.pago) {
       await mudar('lancamento_pagar', { id: n, pago: true });

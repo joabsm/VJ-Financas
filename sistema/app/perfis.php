@@ -163,7 +163,7 @@ function r_vinculo_desfazer(array $d, array $u): array
 }
 
 /* ---------- apagar uma conta por inteiro ---------- */
-const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'objetivos', 'cartoes', 'categorias', 'contas', 'desfazer', 'divisoes', 'acertos', 'importacoes', 'importados', 'comprovantes', 'perfil_membros'];
+const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'objetivos', 'cartoes', 'categorias', 'contas', 'desfazer', 'divisoes', 'acertos', 'importacoes', 'importados', 'comprovantes', 'saldos', 'novidades', 'fechamentos', 'perfil_membros'];
 /** O perfil conjunto continua com quem ficou; o resto da pessoa some. */
 function usuario_apagar(int $id): void
 {
@@ -185,7 +185,8 @@ function usuario_apagar(int $id): void
         }
         $prints = array_column(linhas("SELECT DISTINCT c.id FROM chamados c JOIN mensagens m ON m.chamado_id=c.id AND m.anexo<>'' WHERE c.usuario_id=?", [$id]), 'id');
         q('DELETE m FROM mensagens m JOIN chamados c ON c.id=m.chamado_id WHERE c.usuario_id=?', [$id]);
-        foreach (['falha_casos', 'perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas', 'avisos'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
+        foreach (['falha_casos', 'perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas', 'avisos', 'novidades', 'fechamentos'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
+        q('UPDATE saldos SET usuario_id=NULL WHERE usuario_id=?', [$id]);
         q("DELETE FROM pagamentos WHERE usuario_id=? AND situacao IN ('conferir', 'recusado')", [$id]);
         q("UPDATE pagamentos SET nome='Conta apagada' WHERE usuario_id=?", [$id]);
         q("DELETE FROM cobrancas WHERE usuario_id=? AND situacao IN ('vencido', 'cancelado', 'recusado')", [$id]);

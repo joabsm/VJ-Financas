@@ -42,9 +42,10 @@ TELAS.relatorios = async (el, _, mudou) => {
   por($('.cima', el), html`<div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span>${p.nome}${ic('caret-down')}</button><span class="so-largo">${passos}</span><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div><div class="so-estreito">${passos}</div>`);
   por($('.controles-rel .filtros', el), TIPOS_REL.map(([k, n]) => html`<button type="button" class="chip" data-tipo="${k}" aria-pressed="${k === REL.tipo}">${n}</button>`));
   if (!$('.linha-rel .seg', el)) {
-    por($('.linha-rel', el), html`${seg('base', [['tudo', 'Tudo'], ['pago', 'Só pago']], REL.base, 'mini')}<button type="button" class="bt leve curto" data-exportar>${ic('download-simple')}Exportar</button>`);
+    por($('.linha-rel', el), html`${seg('base', [['tudo', 'Tudo'], ['pago', 'Só pago']], REL.base, 'mini')}<a class="bt leve curto so-mes-rel so-largo" href="#/fechamento">${ic('calendar-check')}Fechamento</a><button type="button" class="bt leve curto" data-exportar>${ic('download-simple')}Exportar</button>`);
     ligarSeg($('.linha-rel .seg', el), (v) => { REL.base = v; VJ.atualizar(); });
   }
+  $('.so-mes-rel', el).hidden = REL.tipo !== 'mes';
   $('.hero-rel', el).onclick = $('#corpo-rel', el).onclick = (e) => {
     const x = (s) => e.target.closest(s);
     let b;
