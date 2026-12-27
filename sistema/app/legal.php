@@ -4,8 +4,8 @@ declare(strict_types=1);
  * Termos de uso e privacidade. Páginas abertas a qualquer pessoa, em linguagem simples.
  * Mudou o conteúdo de um jeito que afeta quem usa? Troque TERMOS (até 10 letras) e a data: o aplicativo pede um novo aceite.
  */
-const TERMOS = '26-12-24/2';
-const TERMOS_DATA = '2026-12-24';
+const TERMOS = '26-12-27';
+const TERMOS_DATA = '2026-12-27';
 
 function termos_exigir(array $d): void { if (empty($d['aceite'])) throw new Aviso('Aceite os termos para continuar.', 'aceite'); }
 function r_termos_aceitar(array $d, array $u): array
@@ -23,7 +23,7 @@ function legal_termos(): array
         ['Sua conta', ['Para criar uma conta é preciso ter 18 anos ou mais e informar dados verdadeiros. A conta é pessoal.', 'Guarde bem sua senha, seu PIN e seu código de recuperação. Se achar que alguém entrou na sua conta, troque a senha e desconecte os aparelhos em Ajustes, Segurança.']],
         ['Perfil Conjunto', ['Ao se vincular com outra pessoa, vocês passam a dividir um perfil Conjunto. As duas veem e alteram tudo o que está nele. O perfil Pessoal de cada uma continua só dela.',
             'Se quiser, você pode ligar em Ajustes, Pessoal no Conjunto, o envio dos seus lançamentos. O que você escolher ali (lançamentos, contas, cartões e saldo) passa a aparecer no Conjunto para as duas. O envio começa desligado, só você liga o seu, e dá para desligar e retirar o que foi enviado.',
-            'Quando o vínculo acaba, o perfil Conjunto fica com quem fez o convite, e o que a outra pessoa enviou do Pessoal dela é retirado. Se essa pessoa apagar a conta, ele fica com a outra.']],
+            'O Conjunto só começa do zero com um código de cada pessoa. Passar o seu código é concordar com isso.', 'Quando o vínculo acaba, o perfil Conjunto fica com quem fez o convite, e o que a outra pessoa enviou do Pessoal dela é retirado. Se essa pessoa apagar a conta, ele fica com a outra.']],
         ['Assinatura e pagamento', ['O uso pode ser gratuito ou por assinatura. Quando há cobrança, o preço e o período de cada plano aparecem antes de você pagar.',
             'O pagamento é por Pix. Não existe débito nem renovação automática: cada período é pago por você, se quiser continuar. Pagar antes do vencimento soma os dias.',
             'Uma assinatura vale para você e para a pessoa vinculada a você.', 'Se a assinatura vencer, há alguns dias de tolerância. Depois disso a conta fica só para leitura: você continua vendo e exportando tudo, mas não consegue lançar nem alterar. Nada é apagado por falta de pagamento.',
@@ -32,7 +32,7 @@ function legal_termos(): array
         ['Uso correto', ['Não é permitido:', ['tentar entrar na conta de outra pessoa ou na administração', 'usar o sistema para fraude ou qualquer atividade ilegal', 'enviar arquivos com vírus ou sobrecarregar o serviço de propósito'], 'Uma conta que fizer isso pode ser suspensa. Quem tiver a conta suspensa pode falar com o suporte.']],
         ['Funcionamento', ['O sistema pode ficar fora do ar por manutenção ou por falha da hospedagem. Exporte seus relatórios de vez em quando para ter uma cópia sua.',
             'Os lembretes de vencimento são uma ajuda. Eles dependem do seu aparelho, do navegador e da internet, e podem atrasar ou não chegar. Confira sempre as datas das suas contas.']],
-        ['Fim do uso', ['Você pode apagar sua conta quando quiser, em Ajustes, Seus dados. A exclusão é na hora e não tem volta.', 'Se o serviço for encerrado, você será avisado com pelo menos 30 dias de antecedência para exportar seus dados, e receberá de volta o valor do período pago e não usado.']],
+        ['Começar do zero e fim do uso', ['Em Ajustes, Começar do zero, você apaga tudo o que lançou e cadastrou e continua com a mesma conta. É na hora e não tem volta.', 'Você pode apagar sua conta quando quiser, em Ajustes, Seus dados. A exclusão é na hora e não tem volta.', 'Se o serviço for encerrado, você será avisado com pelo menos 30 dias de antecedência para exportar seus dados, e receberá de volta o valor do período pago e não usado.']],
         ['Mudanças nestes termos', ['Quando estes termos mudarem de um jeito que afete você, o aplicativo mostra a nova versão e pede seu aceite.']],
         ['Lei e direitos', ['Valem as leis do Brasil. Nada aqui tira direitos que a lei garante a você, e qualquer discussão pode ser levada à Justiça da cidade onde você mora.']],
     ];
@@ -43,7 +43,7 @@ function legal_privacidade(): array
         ['Em resumo', [['Seus dados servem só para o VJ Finanças funcionar para você.', 'Não há propaganda, rastreador nem venda de dados.', 'O painel de administração não mostra seus lançamentos, contas nem saldos.', 'Você pode apagar tudo quando quiser, dentro do aplicativo.']]],
         ['O que é guardado', [[
             'Conta: nome, e-mail, foto (se você colocar) e senha. A senha e o PIN ficam embaralhados de um jeito que ninguém consegue ler.',
-            'Finanças: contas, cartões, lançamentos, orçamentos, objetivos, extratos importados e comprovantes que você enviar.',
+            'Finanças: contas, cartões, lançamentos, orçamentos, objetivos, extratos importados, notas, comprovantes e outros arquivos que você enviar.',
             'Acesso: nome do aparelho e do navegador, versão do aplicativo e a data do último uso, para você ver e desconectar em Segurança.',
             'Digital: só uma chave criada pelo seu aparelho. Sua impressão digital nunca sai dele.',
             'Notificações: o endereço de aviso do seu aparelho, se você permitir.',
@@ -62,6 +62,7 @@ function legal_privacidade(): array
         ['No seu aparelho', ['Um cookie mantém você conectado, e a hospedagem usa outro para barrar robôs. O navegador guarda preferências, como o tema e o e-mail de entrada.', 'Com os lembretes ligados, o aparelho guarda nome, data e valor das contas a vencer. Isso é apagado quando você desliga os lembretes ou sai da conta.']],
         ['Por quanto tempo', [[
             'Seus dados ficam enquanto a conta existir.',
+            'Ao começar do zero, tudo o que você lançou e cadastrou no perfil escolhido sai na hora.',
             'Ao apagar a conta, tudo o que é seu sai na hora. O perfil Conjunto continua com a outra pessoa, sem o que você enviou do seu Pessoal.',
             'Registros de falha e prints de conversas resolvidas saem depois de 90 dias.',
             'Cópias de segurança guardadas no servidor são apagadas em até 60 dias.',

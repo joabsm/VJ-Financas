@@ -1,5 +1,16 @@
 [
     {
+        "versao": "1.12.2",
+        "data": "2026-12-27",
+        "itens": [
+            "Notas: textos e listas de tarefas com cor e arquivos, e você escolhe quais aparecem no Resumo",
+            "No Conjunto, as duas pessoas escrevem e marcam na mesma nota",
+            "Abra o VJ com o PIN, com a digital ou com os dois: a digital não depende mais do PIN (Ajustes, Segurança)",
+            "Começar do zero, em Ajustes: com aceite, senha e código por notificação",
+            "Administração: Sobre com o histórico dela, separado do aplicativo"
+        ]
+    },
+    {
         "versao": "1.12.1",
         "data": "2026-12-27",
         "itens": [
@@ -138,7 +149,7 @@
         "versao": "1.3.1",
         "data": "2026-12-23",
         "itens": [
-            "Correção: a atualização ajusta o banco antes de concluir"
+            "Administração: correção na atualização, que ajusta o banco antes de concluir"
         ]
     },
     {

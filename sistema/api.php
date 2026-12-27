@@ -7,13 +7,14 @@ ob_start();
 const ROTAS = [
     'entrar' => 0, 'recuperar' => 0, 'digital_pedir' => 0, 'digital_entrar' => 0, 'convite_ver' => 0, 'convite_criar_conta' => 0, 'acesso_ver' => 0, 'criar_conta' => 0, 'falha_relatar' => 0,
     'sair' => 1, 'pin_abrir' => 1, 'pin_esqueci' => 1, 'trancar' => 1, 'inicio' => 1, 'pin_salvar' => 1, 'pin_remover' => 1, 'foto_salvar' => 1, 'foto_apagar' => 1, 'eu_salvar' => 1, 'senha_trocar' => 1, 'codigo_novo' => 1, 'seguranca' => 1, 'aparelho_sair' => 1,
-    'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'perfil_trocar' => 1, 'espelho' => 1, 'espelho_salvar' => 1, 'espelho_desligar' => 1, 'espelho_ficar' => 2,
+    'digital_preparar' => 1, 'digital_salvar' => 1, 'digital_apagar' => 1, 'digital_ligar' => 1, 'digital_desligar' => 1, 'perfil_trocar' => 1, 'espelho' => 1, 'espelho_salvar' => 1, 'espelho_desligar' => 1, 'espelho_ficar' => 2,
     'vinculo' => 1, 'vinculo_convidar' => 1, 'vinculo_cancelar' => 1, 'vinculo_desfazer' => 1, 'convite_aceitar' => 1,
-    'apagar_codigo' => 1, 'eu_apagar' => 1, 'termos_aceitar' => 1, 'suporte' => 1, 'suporte_ver' => 1, 'suporte_enviar' => 1, 'suporte_print' => 1, 'avisos_suporte' => 1, 'avisos_novos' => 1, 'assinatura' => 1, 'assinatura_avisar' => 1, 'pix_gerar' => 1, 'pix_ver' => 1,
+    'apagar_codigo' => 1, 'eu_apagar' => 1, 'zerar_ver' => 1, 'zerar_codigo' => 1, 'zerar' => 1, 'termos_aceitar' => 1, 'suporte' => 1, 'suporte_ver' => 1, 'suporte_enviar' => 1, 'suporte_print' => 1, 'avisos_suporte' => 1, 'avisos_novos' => 1, 'assinatura' => 1, 'assinatura_avisar' => 1, 'pix_gerar' => 1, 'pix_ver' => 1,
     'lembretes' => 1, 'lembretes_salvar' => 1, 'pendentes' => 1, 'pendentes_ocultar' => 1, 'historico' => 1, 'aviso_ligar' => 1, 'aviso_desligar' => 1, 'avisos_enviar' => 1,
     'resumo' => 2, 'lancamentos' => 2, 'lancamento' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_valor' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
     'extrato' => 2, 'extrato_ler' => 2, 'extrato_salvar' => 2, 'extrato_desfazer' => 2, 'extrato_saldo' => 2,
     'comprovantes' => 2, 'comprovante_salvar' => 2, 'comprovante_ver' => 2, 'comprovante_apagar' => 2,
+    'notas' => 2, 'nota_salvar' => 2, 'nota_marcar' => 2, 'nota_resumo' => 2, 'nota_apagar' => 2, 'nota_voltar' => 2,
     'dois' => 2, 'dois_regra' => 2, 'dois_regra_apagar' => 2, 'dois_item' => 2, 'dois_acertar' => 2, 'dois_acerto_apagar' => 2,
     'relatorio' => 2, 'relatorio_itens' => 2, 'relatorio_exportar' => 2,
     'orcamentos' => 2, 'orcamento_salvar' => 2, 'orcamentos_montar' => 2, 'orcamento_apagar' => 2,
@@ -22,10 +23,10 @@ const ROTAS = [
     'conta_salvar' => 2, 'conta_saldo' => 2, 'saldo' => 2, 'previsao' => 2, 'fechamento' => 2, 'fechamento_conferir' => 2, 'frase' => 2, 'conta_apagar' => 2, 'conta_reativar' => 2, 'categorias_meses' => 2, 'categoria_salvar' => 2, 'categoria_apagar' => 2, 'categoria_reativar' => 2,
     'sistema' => 3, 'sistema_buscar' => 3, 'sistema_baixar' => 3, 'sistema_copiar' => 3, 'sistema_instalar' => 3, 'sistema_concluir' => 3,
 ];
-// As únicas que respondem com o aplicativo trancado pelo PIN
+// As únicas que respondem com o aplicativo trancado
 const TRANCADO_PODE = ['sair', 'pin_abrir', 'pin_esqueci', 'trancar'];
 // Com a assinatura vencida a pessoa continua vendo tudo, só não muda
-const SO_LEITURA = ['resumo', 'saldo', 'previsao', 'fechamento', 'frase', 'lancamentos', 'lancamento', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'extrato', 'comprovantes', 'comprovante_ver', 'relatorio', 'relatorio_itens', 'relatorio_exportar', 'categorias_meses'];
+const SO_LEITURA = ['resumo', 'saldo', 'previsao', 'fechamento', 'frase', 'lancamentos', 'lancamento', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'extrato', 'notas', 'comprovantes', 'comprovante_ver', 'relatorio', 'relatorio_itens', 'relatorio_exportar', 'categorias_meses'];
 
 try {
     require __DIR__ . '/app/tudo.php';
@@ -42,7 +43,7 @@ try {
     $args = [$d];
     if ($nivel > 0) {
         $u = sessao_usuario() ?? throw new Aviso('Entre de novo.', tipo: 'entrar');
-        if (!in_array($rota, TRANCADO_PODE, true) && !passe_ok($u)) throw new Aviso('Informe o PIN.', tipo: 'pin');
+        if (!in_array($rota, TRANCADO_PODE, true) && !passe_ok($u)) throw new Aviso($u['pin'] !== '' ? 'Informe o PIN.' : 'Use a digital.', tipo: 'pin');
         if ($nivel === 3 && !$u['admin']) throw new Aviso('Só quem instalou o sistema pode fazer isso.');
         $args[] = $u;
         if ($nivel === 2) {
@@ -52,7 +53,7 @@ try {
     }
     $r = $rota === 'inicio' ? inicio($u) : ('r_' . $rota)(...$args);
     // Mudou algo no Pessoal: a cópia no Conjunto acompanha.
-    if ($nivel === 2 && !in_array($rota, SO_LEITURA, true)) espelho_depois($args[2]);
+    if ($nivel === 2 && !in_array($rota, SO_LEITURA, true) && !str_starts_with($rota, 'nota_')) espelho_depois($args[2]);
     ob_end_clean();
     responder(['ok' => true] + $r);
 } catch (Aviso $e) {

@@ -32,6 +32,12 @@ function perfil_criar(string $nome, string $tipo, int $dono, array $membros): in
 {
     $id = inserir('perfis', ['nome' => $nome, 'tipo' => $tipo, 'dono_id' => $dono, 'criado_em' => agora()]);
     foreach (array_unique($membros) as $m) inserir('perfil_membros', ['perfil_id' => $id, 'usuario_id' => $m, 'desde' => agora()]);
+    perfil_base($id, $tipo);
+    return $id;
+}
+/** Contas e categorias com que todo perfil começa. */
+function perfil_base(int $id, string $tipo): void
+{
     $contas = $tipo === 'pessoal' ? [['Conta principal', 'corrente', '#1F3F8F'], ['Carteira', 'carteira', '#00A96B']] : [['Conta conjunta', 'corrente', '#00805C']];
     foreach ($contas as $i => [$n, $t, $c]) inserir('contas', ['perfil_id' => $id, 'nome' => $n, 'tipo' => $t, 'cor' => $c, 'ordem' => $i, 'criado_em' => agora()]);
     foreach (categorias_iniciais() as $t => $lista) {
@@ -40,7 +46,6 @@ function perfil_criar(string $nome, string $tipo, int $dono, array $membros): in
             foreach ($filhas as $f) inserir('categorias', ['perfil_id' => $id, 'pai_id' => $pai, 'tipo' => $t, 'nome' => $f, 'icone' => $ic, 'cor' => $cor]);
         }
     }
-    return $id;
 }
 
 function perfis_de(int $usuario): array
@@ -68,7 +73,7 @@ function inicio(array $u): array
         alterar('usuarios', ['perfil_id' => $ids[0]], 'id=?', [$u['id']]);
     }
     return [
-        'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'admin' => (bool)$u['admin'], 'pin' => $u['pin'] !== ''],
+        'eu' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'cor' => $u['cor'], 'foto' => $u['foto'], 'tema' => $u['tema'], 'admin' => (bool)$u['admin'], 'pin' => $u['pin'] !== '', 'digital' => ($u['digital'] ?? sessao_digital()) > 0],
         'aceitar' => !$u['admin'] && $u['termos'] !== TERMOS,
         'perfis' => $perfis, 'perfil' => (int)$u['perfil_id'], 'hoje' => hoje(), 'versao' => versao_info()['versao'],
         'assinatura' => assinatura_resumo($u), 'suporte' => (int)um('SELECT COUNT(*) FROM chamados WHERE usuario_id=? AND novo_pessoa=1', [$u['id']]), 'fila' => $u['admin'] ? fila_total() : 0, 'envia' => (bool)um('SELECT 1 FROM espelhos WHERE usuario_id=? AND ligado=1 LIMIT 1', [$u['id']]),
@@ -163,7 +168,7 @@ function r_vinculo_desfazer(array $d, array $u): array
 }
 
 /* ---------- apagar uma conta por inteiro ---------- */
-const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'objetivos', 'cartoes', 'categorias', 'contas', 'desfazer', 'divisoes', 'acertos', 'importacoes', 'importados', 'comprovantes', 'saldos', 'novidades', 'fechamentos', 'perfil_membros'];
+const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'objetivos', 'cartoes', 'categorias', 'contas', 'desfazer', 'divisoes', 'acertos', 'importacoes', 'importados', 'comprovantes', 'notas', 'nota_itens', 'saldos', 'novidades', 'fechamentos', 'perfil_membros'];
 /** O perfil conjunto continua com quem ficou; o resto da pessoa some. */
 function usuario_apagar(int $id): void
 {

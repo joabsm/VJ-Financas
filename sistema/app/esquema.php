@@ -242,6 +242,21 @@ function esquema_passos(): array
             "CREATE TABLE IF NOT EXISTS pendentes_ocultos (
                 usuario_id INT UNSIGNED NOT NULL, chave VARCHAR(24) NOT NULL, ate DATETIME NULL, PRIMARY KEY (usuario_id, chave)) $fim",
         ],
+        // 1.12.2: notas com lista de tarefas e entrada só com digital
+        13 => [
+            // Digital que abre este aparelho. Zero: a digital não é pedida.
+            esquema_coluna('sessoes', 'digital', 'INT UNSIGNED NOT NULL DEFAULT 0'),
+            "CREATE TABLE IF NOT EXISTS notas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, titulo VARCHAR(120) NOT NULL DEFAULT '', texto TEXT NOT NULL, cor VARCHAR(7) NOT NULL DEFAULT '', no_resumo TINYINT NOT NULL DEFAULT 0,
+                criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, mexido_por INT UNSIGNED NOT NULL, mexido_em DATETIME NOT NULL, apagado_em DATETIME NULL, KEY perfil (perfil_id, apagado_em, mexido_em)) $fim",
+            "CREATE TABLE IF NOT EXISTS nota_itens (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, nota_id INT UNSIGNED NOT NULL, texto VARCHAR(200) NOT NULL, feito TINYINT NOT NULL DEFAULT 0, ordem SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+                KEY nota (nota_id, ordem), KEY perfil (perfil_id)) $fim",
+            esquema_coluna('comprovantes', 'nota_id', 'INT UNSIGNED NULL'),
+            function (PDO $pdo) {
+                if (!$pdo->query("SHOW INDEX FROM comprovantes WHERE Key_name='nota'")->fetch()) $pdo->exec('ALTER TABLE comprovantes ADD KEY nota (nota_id)');
+            },
+        ],
     ];
 }
 

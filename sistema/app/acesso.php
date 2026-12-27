@@ -38,11 +38,12 @@ function sessao_criar(int $usuario, bool $lembrar): void
     inserir('sessoes', ['id' => $id, 'usuario_id' => $usuario, 'segredo' => hash('sha256', $seg), 'lembrar' => (int)$lembrar, 'aparelho' => aparelho_nome(),
         'criado_em' => agora(), 'visto_em' => agora(), 'expira_em' => date('Y-m-d H:i:s', time() + $dur)]);
     cookie_gravar("$id.$seg", $lembrar ? time() + $dur : 0);
+    $_COOKIE[COOKIE] = "$id.$seg";
     passe_novo($id);
 }
 function sessao_id(): string { return explode('.', (string)($_COOKIE[COOKIE] ?? ''))[0]; }
 
-/* ---------- passe: prova de que o PIN foi digitado nesta abertura ---------- */
+/* ---------- passe: prova de que o PIN ou a digital abriu desta vez ---------- */
 const PASSE_MINUTOS = 15;
 /** Sem argumento, devolve o passe criado neste pedido (vai na resposta). */
 function passe_novo(?string $sessao = null): string
@@ -54,9 +55,12 @@ function passe_novo(?string $sessao = null): string
     }
     return $passe;
 }
+/** O PIN vale para a conta toda; a digital, só para o aparelho em que foi ligada. */
+function sessao_digital(): int { return (int)um('SELECT digital FROM sessoes WHERE id=?', [sessao_id()]); }
+function tranca(array $u): bool { return ($u['pin'] ?? '') !== '' || ($u['digital'] ?? sessao_digital()) > 0; }
 function passe_ok(array $u): bool
 {
-    if (($u['pin'] ?? '') === '') return true;
+    if (!tranca($u)) return true;
     $s = linha('SELECT passe, passe_ate FROM sessoes WHERE id=?', [sessao_id()]);
     $veio = (string)($_SERVER['HTTP_X_VJ_PASSE'] ?? '');
     if (!$s || $s['passe'] === '' || $veio === '' || !hash_equals($s['passe'], hash('sha256', $veio)) || $s['passe_ate'] < agora()) return false;
@@ -78,7 +82,8 @@ function sessao_usuario(): ?array
     $app = pedido_app();
     if ($app['versao'] !== '' && isset($s['versao']) && ($s['versao'] !== $app['versao'] || $s['modo'] !== $app['modo'])) alterar('sessoes', ['versao' => $app['versao'], 'modo' => $app['modo'], 'aparelho' => aparelho_nome()], 'id=?', [$s['id']]);
     pedido_de((int)$s['usuario_id']);
-    return linha("SELECT * FROM usuarios WHERE id=? AND situacao='ativo'", [$s['usuario_id']]);
+    $u = linha("SELECT * FROM usuarios WHERE id=? AND situacao='ativo'", [$s['usuario_id']]);
+    return $u ? $u + ['digital' => (int)($s['digital'] ?? 0)] : null;
 }
 function sessao_sair(): void
 {
@@ -254,36 +259,50 @@ function r_criar_conta(array $d): array
     sessao_criar($id, true);
     return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$id])) + ['codigo' => $cod];
 }
-/* ---------- apagar a própria conta: senha e código que chega por notificação ---------- */
-function apagar_marca(int $usuario, string $codigo): string { return hash_hmac('sha256', "$usuario|$codigo", cofre_chave('apagar')); }
-/** Manda o código para todos os aparelhos da pessoa: se não foi ela, ela fica sabendo. */
+/* ---------- senha e código que chega por notificação: apagar a conta e começar do zero ---------- */
+/** O código só serve para o que foi pedido: o de começar do zero não apaga a conta. */
+function codigo_marca(string $tipo, int $usuario, string $codigo): string { return hash_hmac('sha256', "$tipo|$usuario|$codigo", cofre_chave('apagar')); }
+/** Manda o código para todos os aparelhos de alguém. $de: de quem é o pedido. Devolve [código, sessões que receberam]. */
+function codigo_mandar(string $tipo, int $de, int $para, string $texto): array
+{
+    $c = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    q('DELETE FROM desafios WHERE usuario_id=? AND tipo=?', [$de, explode(':', $tipo)[0]]);
+    inserir('desafios', ['id' => sorteio(18), 'valor' => codigo_marca($tipo, $de, $c), 'tipo' => explode(':', $tipo)[0], 'usuario_id' => $de, 'expira_em' => date('Y-m-d H:i:s', time() + 600)]);
+    return [$c, aviso_mandar($para, ['titulo' => 'Código: ' . substr($c, 0, 3) . ' ' . substr($c, 3), 'texto' => $texto, 'tag' => 'vj-codigo', 'id' => ''], 600)];
+}
+/** Se o serviço de avisos não alcançou este aparelho, ele mesmo mostra a notificação. */
+function codigo_resposta(array $d, string $c, array $foi): array
+{
+    $aqui = in_array(sessao_id(), $foi, true);
+    return ['chegou' => $aqui, 'outros' => count($foi) > 0, 'codigo' => !empty($d['mostra']) && !$aqui ? $c : null];
+}
+function codigo_limpo(array $d, string $k = 'codigo'): string { return strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', txt($d, $k, 40))); }
+/** Sem notificação no aparelho, vale o código de recuperação da conta. */
+function codigo_certo(string $tipo, array $u, string $c): bool
+{
+    if (strlen($c) !== 6) return $u['recuperacao'] !== '' && hash_equals($u['recuperacao'], hash('sha256', $c));
+    return (bool)um('SELECT 1 FROM desafios WHERE usuario_id=? AND tipo=? AND valor=? AND expira_em > ?', [$u['id'], explode(':', $tipo)[0], codigo_marca($tipo, (int)$u['id'], $c), agora()]);
+}
+function codigo_errado(array $u, string $campo = 'codigo'): never
+{
+    freio_marcar('apagar|' . $u['id']);
+    throw new Aviso('Código incorreto.', $campo);
+}
 function r_apagar_codigo(array $d, array $u): array
 {
     if ($u['admin']) throw new Aviso('Quem administra não pode apagar a própria conta.');
     senha_repetir($d, $u);
     freio('codigo-apagar|' . $u['id'], 6, 30);
     freio_marcar('codigo-apagar|' . $u['id']);
-    $c = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    q("DELETE FROM desafios WHERE usuario_id=? AND tipo='apagar'", [$u['id']]);
-    inserir('desafios', ['id' => sorteio(18), 'valor' => apagar_marca((int)$u['id'], $c), 'tipo' => 'apagar', 'usuario_id' => $u['id'], 'expira_em' => date('Y-m-d H:i:s', time() + 600)]);
-    $foi = aviso_mandar((int)$u['id'], ['titulo' => 'Código: ' . substr($c, 0, 3) . ' ' . substr($c, 3), 'texto' => 'Para apagar sua conta do VJ Finanças. Vale por 10 minutos. Se não foi você, troque a senha.', 'tag' => 'vj-codigo', 'id' => ''], 600);
-    // Se o serviço de avisos não alcançou este aparelho, ele mesmo mostra a notificação.
-    return ['chegou' => in_array(sessao_id(), $foi, true), 'outros' => count($foi) > 0, 'codigo' => !empty($d['mostra']) && !in_array(sessao_id(), $foi, true) ? $c : null];
+    [$c, $foi] = codigo_mandar('apagar', (int)$u['id'], (int)$u['id'], 'Para apagar sua conta do VJ Finanças. Vale por 10 minutos. Se não foi você, troque a senha.');
+    return codigo_resposta($d, $c, $foi);
 }
-/** Sem notificação no aparelho, vale o código de recuperação da conta. */
 function r_eu_apagar(array $d, array $u): array
 {
     if ($u['admin']) throw new Aviso('Quem administra não pode apagar a própria conta.');
     senha_repetir($d, $u);
     freio('apagar|' . $u['id'], 6, 15);
-    $c = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', txt($d, 'codigo', 40)));
-    $certo = strlen($c) === 6
-        ? q("DELETE FROM desafios WHERE usuario_id=? AND tipo='apagar' AND valor=? AND expira_em > ?", [$u['id'], apagar_marca((int)$u['id'], $c), agora()])->rowCount() === 1
-        : $u['recuperacao'] !== '' && hash_equals($u['recuperacao'], hash('sha256', $c));
-    if (!$certo) {
-        freio_marcar('apagar|' . $u['id']);
-        throw new Aviso('Código incorreto.', 'codigo');
-    }
+    if (!codigo_certo('apagar', $u, codigo_limpo($d))) codigo_errado($u);
     cobrancas_encerrar((int)$u['id']);
     usuario_apagar((int)$u['id']);
     cookie_gravar('', time() - 86400);
@@ -308,7 +327,7 @@ function r_seguranca(array $d, array $u): array
     return [
         'aparelhos' => array_map(fn($s) => ['id' => $s['id'], 'nome' => $s['aparelho'], 'visto' => $s['visto_em'], 'atual' => $s['id'] === sessao_id()],
             linhas('SELECT id, aparelho, visto_em FROM sessoes WHERE usuario_id=? AND expira_em > ? ORDER BY visto_em DESC', [$u['id'], agora()])),
-        'digitais' => linhas('SELECT id, aparelho nome, criado_em FROM digitais WHERE usuario_id=? ORDER BY id DESC', [$u['id']]),
+        'digitais' => array_map(fn($g) => $g + ['esta' => (int)$g['id'] === sessao_digital()], linhas('SELECT id, aparelho nome, criado_em FROM digitais WHERE usuario_id=? ORDER BY id DESC', [$u['id']])),
     ];
 }
 function r_aparelho_sair(array $d, array $u): array
@@ -344,6 +363,7 @@ function pin_conferir(array $u, string $pin): void
 function r_pin_abrir(array $d, array $u): array
 {
     if ($u['pin'] !== '') pin_conferir($u, (string)($d['pin'] ?? ''));
+    elseif (tranca($u)) throw new Aviso('O PIN está desligado. Use a digital ou a senha.', 'pin');
     passe_novo(sessao_id());
     return inicio($u);
 }
@@ -362,11 +382,14 @@ function r_pin_remover(array $d, array $u): array
     alterar('usuarios', ['pin' => $u['pin'] = ''], 'id=?', [$u['id']]);
     return inicio($u);
 }
-/** Esqueceu o PIN: a senha da conta abre e desativa. */
+/** A senha da conta abre. O PIN esquecido é desativado; a digital continua ligada. */
 function r_pin_esqueci(array $d, array $u): array
 {
     senha_repetir($d, $u);
-    alterar('usuarios', ['pin' => $u['pin'] = ''], 'id=?', [$u['id']]);
+    if ($u['pin'] !== '') alterar('usuarios', ['pin' => $u['pin'] = ''], 'id=?', [$u['id']]);
+    // A digital que abria este aparelho foi removida em outro: não há mais o que pedir.
+    if ($u['digital'] && !um('SELECT 1 FROM digitais WHERE id=? AND usuario_id=?', [$u['digital'], $u['id']])) alterar('sessoes', ['digital' => $u['digital'] = 0], 'id=?', [sessao_id()]);
+    passe_novo(sessao_id());
     return inicio($u);
 }
 function r_trancar(array $d, array $u): array
@@ -444,20 +467,46 @@ function r_digital_salvar(array $d, array $u): array
     $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode(b64u_ler((string)($d['chave'] ?? ''))), 64, "\n") . "-----END PUBLIC KEY-----\n";
     if (!openssl_pkey_get_public($pem)) throw new Aviso('Este aparelho não é compatível.');
     q('DELETE FROM digitais WHERE credencial=? AND usuario_id=?', [$cred, $u['id']]);
-    inserir('digitais', ['usuario_id' => $u['id'], 'credencial' => $cred, 'chave' => $pem, 'contador' => unpack('N', substr($auth, 33, 4))[1], 'aparelho' => aparelho_nome(), 'criado_em' => agora()]);
-    return r_seguranca($d, $u);
+    $id = inserir('digitais', ['usuario_id' => $u['id'], 'credencial' => $cred, 'chave' => $pem, 'contador' => unpack('N', substr($auth, 33, 4))[1], 'aparelho' => aparelho_nome(), 'criado_em' => agora()]);
+    return digital_ligada($id, $u);
+}
+/** Este aparelho passa a abrir com esta digital. */
+function digital_ligada(int $id, array $u): array
+{
+    alterar('sessoes', ['digital' => $u['digital'] = $id], 'id=?', [sessao_id()]);
+    passe_novo(sessao_id());
+    return inicio($u) + ['digital_id' => $id];
+}
+/** Entrou de novo com a senha neste aparelho: a escolha que ele guardou volta a valer. */
+function r_digital_ligar(array $d, array $u): array
+{
+    $id = (int)um('SELECT id FROM digitais WHERE id=? AND usuario_id=?', [numero($d, 'id'), $u['id']]);
+    return $id ? digital_ligada($id, $u) : inicio($u) + ['sumiu' => !um('SELECT 1 FROM digitais WHERE id=?', [numero($d, 'id')])];
+}
+/** Para parar de pedir a digital é preciso a própria digital ou a senha da conta. */
+function r_digital_desligar(array $d, array $u): array
+{
+    if (isset($d['senha'])) senha_repetir($d, $u);
+    elseif ((int)digital_provar($d)['usuario_id'] !== (int)$u['id']) throw new Aviso('Esta digital é de outra conta.');
+    alterar('sessoes', ['digital' => $u['digital'] = 0], 'id=?', [sessao_id()]);
+    return inicio($u);
 }
 function r_digital_apagar(array $d, array $u): array
 {
+    if ($u['digital'] && $u['digital'] === numero($d, 'id')) throw new Aviso('Esta digital abre este aparelho. Desligue antes.');
     q('DELETE FROM digitais WHERE id=? AND usuario_id=?', [numero($d, 'id'), $u['id']]);
     return r_seguranca($d, $u);
 }
 function r_digital_pedir(): array
 {
     $des = desafio_criar('entrada', null);
-    return ['desafio' => $des['id'], 'valor' => $des['valor'], 'dominio' => dominio()];
+    // Com alguém já dentro, o celular recebe quais digitais valem e pede o dedo direto, sem perguntar a conta.
+    $u = sessao_usuario();
+    $c = $u ? array_column(linhas('SELECT credencial FROM digitais WHERE usuario_id=?' . ($u['digital'] ? ' AND id=' . (int)$u['digital'] : ''), [$u['id']]), 'credencial') : [];
+    return ['desafio' => $des['id'], 'valor' => $des['valor'], 'dominio' => dominio(), 'credenciais' => $c];
 }
-function r_digital_entrar(array $d): array
+/** Confere a assinatura do aparelho e devolve a digital cadastrada. */
+function digital_provar(array $d): array
 {
     freio('digital|' . ip(), 20, 15);
     [$auth, $cliente] = digital_conferir($d, 'entrada', 'webauthn.get', null);
@@ -466,12 +515,18 @@ function r_digital_entrar(array $d): array
     if (!$g || openssl_verify($auth . hash('sha256', $cliente, true), b64u_ler((string)($d['assinatura'] ?? '')), $g['chave'], OPENSSL_ALGO_SHA256) !== 1
         || ($g['contador'] > 0 && $cont <= $g['contador'])) {
         freio_marcar('digital|' . ip());
-        throw new Aviso('Digital não reconhecida. Entre com a senha.');
+        throw new Aviso('Digital não reconhecida. Entre com a senha.', tipo: 'digital');
     }
     alterar('digitais', ['contador' => $cont], 'id=?', [$g['id']]);
+    return $g;
+}
+function r_digital_entrar(array $d): array
+{
+    $g = digital_provar($d);
     // No desbloqueio a sessão já existe: basta um passe novo.
     $atual = sessao_usuario();
     if ($atual && (int)$atual['id'] === (int)$g['usuario_id']) passe_novo(sessao_id());
     else sessao_criar($g['usuario_id'], true);
-    return inicio(linha('SELECT * FROM usuarios WHERE id=?', [$g['usuario_id']]));
+    $u = linha('SELECT * FROM usuarios WHERE id=?', [$g['usuario_id']]);
+    return !empty($d['ligar']) ? digital_ligada((int)$g['id'], $u) : inicio($u);
 }

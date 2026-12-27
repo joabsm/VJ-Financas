@@ -197,33 +197,39 @@ function apagarMinhaConta() {
     <p style="font-weight:500">Some na hora e não volta.${par && ` O perfil Conjunto fica com ${par.nome.split(' ')[0]}.`}</p>
     <input type="email" autocomplete="username" value="${eu.email}" hidden>${senhaCampo('senha', 'Senha', 'current-password')}<button class="bt cheio" type="submit">Receber código</button></form>`, { classe: 'pequena' });
   ligarForma($('form', f.el), async (d) => {
-    // O pedido de permissão precisa nascer do toque no botão.
-    let pode = Lembretes.pode() && Notification.permission === 'granted';
-    if (Lembretes.pode() && Notification.permission === 'default') pode = await Notification.requestPermission() === 'granted';
-    if (pode) try { const reg = await Lembretes.registro(); await Promise.race([Lembretes.assinar(reg, (await pedir('lembretes')).chave), new Promise((ok) => setTimeout(ok, 5000))]); } catch { /* o próprio aparelho mostra */ }
-    const r = await pedirCodigo(d.senha, pode);
-    digitarCodigo(f, d.senha, pode, r);
+    const pode = await prepararCodigo();
+    const mandar = () => pedirCodigo('apagar_codigo', { senha: d.senha, mostra: pode }, 'Para apagar sua conta do VJ Finanças. Vale por 10 minutos.');
+    digitarCodigo(f, { pode, r: await mandar(), mandar, botao: 'Apagar para sempre', fazer: async (c) => {
+      await pedir('eu_apagar', { senha: d.senha, ...c });
+      await limparAparelho();
+      VJ.e.dentro = false;
+      location.replace('index.php');
+    } });
   });
 }
-async function pedirCodigo(senha, pode) {
-  const r = await pedir('apagar_codigo', { senha, mostra: pode });
-  if (r.codigo) await Lembretes.falar({ tipo: 'recado', msg: { titulo: `Código: ${r.codigo.slice(0, 3)} ${r.codigo.slice(3)}`, texto: 'Para apagar sua conta do VJ Finanças. Vale por 10 minutos.', tag: 'vj-codigo' } });
+/** O pedido de permissão precisa nascer do toque no botão. Diz se este aparelho mostra notificação. */
+async function prepararCodigo() {
+  let pode = Lembretes.pode() && Notification.permission === 'granted';
+  if (Lembretes.pode() && Notification.permission === 'default') pode = await Notification.requestPermission() === 'granted';
+  if (pode) try { const reg = await Lembretes.registro(); await Promise.race([Lembretes.assinar(reg, (await pedir('lembretes')).chave), new Promise((ok) => setTimeout(ok, 5000))]); } catch { /* o próprio aparelho mostra */ }
+  return pode;
+}
+async function pedirCodigo(rota, dados, texto) {
+  const r = await pedir(rota, dados);
+  if (r.codigo) await Lembretes.falar({ tipo: 'recado', msg: { titulo: `Código: ${r.codigo.slice(0, 3)} ${r.codigo.slice(3)}`, texto, tag: 'vj-codigo' } });
   delete r.codigo;
   return r;
 }
-function digitarCodigo(f, senha, pode, r) {
+/** Segunda parte: digitar o código que chegou. Com r.par, a outra pessoa também passa o dela. */
+function digitarCodigo(f, { pode, r, mandar, botao, fazer }) {
   const veio = pode || r.outros;
   const ver = () => {
     por($('.rolagem', f.el), html`<form class="forma"><div class="recado">${ic(veio ? 'bell-ringing' : 'key')}<span><b>${veio ? 'Veja a notificação' : 'Notificações bloqueadas'}</b>${veio ? (pode ? 'O código chegou neste aparelho.' : 'O código foi para o seu outro aparelho.') : 'Use o código de recuperação da conta.'}</span></div>
       ${campo('codigo', veio ? 'Código' : 'Código de recuperação', { required: true, autocomplete: 'one-time-code', inputmode: veio ? 'numeric' : 'text', autocapitalize: 'characters', maxlength: veio ? 7 : 19, placeholder: veio ? '000 000' : 'XXXX-XXXX-XXXX-XXXX', class: veio ? 'numeros' : '' })}
-      <button class="bt cheio" style="background:var(--g-despesa);color:#fff" type="submit">Apagar para sempre</button>${veio && html`<button type="button" class="bt texto" data-de-novo style="justify-self:center">Enviar outro código</button>`}</form>`);
-    ligarForma($('form', f.el), async (d) => {
-      await pedir('eu_apagar', { senha, codigo: d.codigo });
-      await limparAparelho();
-      VJ.e.dentro = false;
-      location.replace('index.php');
-    });
-    $('[data-de-novo]', f.el)?.addEventListener('click', (e) => comBotao(e.currentTarget, async () => { await pedirCodigo(senha, pode); avisar('Código enviado'); }));
+      ${r.par && campo('codigo2', `Código de ${r.par}`, { required: true, autocomplete: 'off', inputmode: 'numeric', maxlength: 7, placeholder: '000 000', class: 'numeros' })}
+      <button class="bt cheio" style="background:var(--g-despesa);color:#fff" type="submit">${botao}</button>${veio && html`<button type="button" class="bt texto" data-de-novo style="justify-self:center">Enviar outro código</button>`}</form>`);
+    ligarForma($('form', f.el), fazer);
+    $('[data-de-novo]', f.el)?.addEventListener('click', (e) => comBotao(e.currentTarget, async () => { await mandar(); avisar('Código enviado'); }));
     if (veio) setTimeout(() => $('[name=codigo]', f.el)?.focus(), 350);
   };
   ver();

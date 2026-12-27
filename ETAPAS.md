@@ -108,3 +108,10 @@
 - Conta fixa mostra as últimas vezes em barras
 - Sobre, em Ajustes: versão e histórico de alterações
 - Versões: o segundo e o terceiro número vão até 15 e passam para o anterior (1.12.15, 1.13.0 ... 1.15.15, 2.0.0)
+
+## 15. Notas, entrada por digital e começar do zero (1.12.2): pronta
+- Notas no Pessoal e no Conjunto: texto, lista de tarefas, cor, arquivos e a chave "Mostrar no Resumo", onde já dá para marcar
+- No Conjunto, as duas pessoas escrevem e marcam na mesma nota; o que uma faz aparece para a outra em até 20 segundos
+- Abrir o VJ com PIN, com a digital ou com os dois; a digital não depende mais do PIN, e a senha da conta sempre abre
+- Começar do zero, em Ajustes: escolhe Pessoal, Conjunto ou os dois, aceita, confirma com a senha e com o código da notificação. A conta de acesso, o vínculo e a assinatura continuam; o Conjunto pede também o código da outra pessoa
+- Sobre do aplicativo sem nada da Administração, que ganhou o próprio Sobre em Sistema

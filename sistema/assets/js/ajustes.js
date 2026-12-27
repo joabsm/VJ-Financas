@@ -13,12 +13,13 @@ TELAS.ajustes = (el) => {
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
       ${linhaAj('shield-check', 'Administração', 'painel', VJ.e.fila > 0 && html`<span class="selo cheio">${VJ.e.fila}</span>`, '#6B4BD8')}</div>`}
     <div class="papel">${linhaAj('info', 'Sobre', 'sobre', html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#64748B')}</div>
+    <div class="papel">${linhaAj('broom', 'Começar do zero', 'zerar', '', '#D6456B')}</div>
     <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button></div>`);
   ligarSeg($('.seg', el), (t) => { aplicarTema(t); eu.tema = t; pedir('eu_salvar', { tema: t }).catch(falhou); });
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
-    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, espelho: abrirEspelho, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: abrirPainel, sobre: abrirSobre,
+    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, espelho: abrirEspelho, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: abrirPainel, sobre: abrirSobre, zerar: comecarDoZero,
       sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.sair(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = 'index.php'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
@@ -26,20 +27,6 @@ TELAS.ajustes = (el) => {
 
 /** A administração é outro aplicativo: com o VJ instalado, ela abre fora dele. */
 function abrirPainel() { if (Lembretes.instalado()) open('painel/', '_blank'); else location.href = 'painel/'; }
-
-/* ---------- sobre ---------- */
-function abrirSobre() {
-  const f = folha('Sobre', html`<div class="sobre"><div class="logo-s">${marca()}<b><i>VJ</i> Finanças</b></div><button type="button" class="chip" data-historico>${VJ.e.versao}</button>
-    <div class="papel" style="box-shadow:0 0 0 1px var(--traco)"><button type="button" class="item" data-historico>${disco('clock-counter-clockwise', '#3B6FE0', 'p')}<span class="meio"><b>Histórico de alterações</b></span>${ic('caret-right')}</button>
-      <a class="item" href="termos.php">${disco('file-text', '#64748B', 'p')}<span class="meio"><b>Termos de uso</b></span>${ic('caret-right')}</a><a class="item" href="privacidade.php">${disco('lock-key', '#6B4BD8', 'p')}<span class="meio"><b>Privacidade</b></span>${ic('caret-right')}</a></div>
-    <small>© ${hoje().slice(0, 4)} VJ Finanças</small></div>`, { classe: 'pequena' });
-  f.el.addEventListener('click', (e) => { const b = e.target.closest('[data-historico]'); if (b) comBotao(b, abrirHistorico); });
-}
-async function abrirHistorico() {
-  const r = await pedir('historico');
-  folha('Histórico de alterações', html`<div class="historico">${r.lista.map((v) => html`<section><h3>Versão ${v.versao}${v.versao === r.versao && html`<span class="selo">Atual</span>`}</h3><small>${v.data.split('-').reverse().join('/')}</small><ul>${v.itens.map((i) => html`<li>${i}</li>`)}</ul></section>`)}</div>
-    <div class="pe"><button type="button" class="bt cheio largo" data-fechar>OK</button></div>`, { classe: 'pequena centro' });
-}
 
 function abrirEu() {
   const eu = VJ.e.eu;
@@ -116,32 +103,40 @@ async function abrirSeguranca() {
   let r;
   try { r = await pedir('seguranca'); } catch (e) { return falhou(e); }
   const pode = await Digital.pode();
-  const f = folha('Segurança', '');
-  const ver = () => por($('.rolagem', f.el), html`<div class="forma" style="gap:22px">
-    <div class="papel" style="box-shadow:0 0 0 1px var(--traco)"><label class="item" style="cursor:pointer">${disco('password', '#00A96B', 'p')}<span class="meio"><b>PIN ao abrir</b></span><input type="checkbox" class="chave" data-pin ${VJ.e.eu.pin && new Trecho('checked')}></label>${VJ.e.eu.pin && linhaAj('password', 'Trocar PIN', 'pin', '', '#00A96B')}${linhaAj('key', 'Trocar senha', 'senha', '', '#6B4BD8')}${linhaAj('note-pencil', 'Novo código de recuperação', 'codigo', '', '#E8743B')}</div>
-    ${(pode || r.digitais.length > 0) && html`<section class="bloco"><header><h2>Digital</h2>${pode && html`<button type="button" class="bt texto" data-digital>${ic('plus')}Adicionar</button>`}</header>${r.digitais.length > 0 && html`<div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${r.digitais.map((d) => html`<div class="item">${disco('fingerprint', '#00A96B', 'p')}<span class="meio"><b>${d.nome}</b><span class="sub">${quando(d.criado_em)}</span></span><button type="button" class="redondo" data-xd="${d.id}" aria-label="Remover">${ic('trash')}</button></div>`)}</div>`}</section>`}
-    <section class="bloco"><header><h2>Aparelhos</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${r.aparelhos.map((a) => html`<div class="item">${disco('devices', a.atual ? '#00A96B' : '#64748B', 'p')}<span class="meio"><b>${a.nome}</b><span class="sub">${a.atual ? 'Este aparelho' : quando(a.visto)}</span></span>${!a.atual && html`<button type="button" class="redondo" data-xa="${a.id}" aria-label="Desconectar">${ic('sign-out')}</button>`}</div>`)}</div></section></div>`);
+  const f = folha('Segurança', ''), fina = new Trecho('style="box-shadow:0 0 0 1px var(--traco)"');
+  const modo = (icone, nome, onde, qual, ligado) => html`<label class="item" style="cursor:pointer">${disco(icone, '#00A96B', 'p')}<span class="meio"><b>${nome}</b><span class="sub">${onde}</span></span><input type="checkbox" class="chave" data-modo-entrar="${qual}" ${ligado && new Trecho('checked')}></label>`;
+  const ver = () => { const pin = VJ.e.eu.pin, dedo = Digital.ligada(); por($('.rolagem', f.el), html`<div class="forma" style="gap:22px">
+    <section class="bloco"><header><h2>Abrir o VJ com</h2></header><div class="papel" ${fina}>${modo('password', 'PIN', 'Em todos os aparelhos', 'pin', pin)}${pin && linhaAj('arrows-clockwise', 'Trocar PIN', 'pin', '', '#00A96B')}${(pode || dedo) && modo('fingerprint', 'Digital', 'Neste aparelho', 'digital', dedo)}</div></section>
+    <div class="papel" ${fina}>${linhaAj('key', 'Trocar senha', 'senha', '', '#6B4BD8')}${linhaAj('note-pencil', 'Novo código de recuperação', 'codigo', '', '#E8743B')}</div>
+    ${r.digitais.length > 0 && html`<section class="bloco"><header><h2>Digitais salvas</h2></header><div class="papel" ${fina}>${r.digitais.map((d) => html`<div class="item">${disco('fingerprint', d.esta ? '#00A96B' : '#64748B', 'p')}<span class="meio"><b>${d.nome}</b><span class="sub">${d.esta ? 'Este aparelho' : quando(d.criado_em)}</span></span><button type="button" class="redondo" data-xd="${d.id}" aria-label="Remover">${ic('trash')}</button></div>`)}</div></section>`}
+    <section class="bloco"><header><h2>Aparelhos</h2></header><div class="papel" ${fina}>${r.aparelhos.map((a) => html`<div class="item">${disco('devices', a.atual ? '#00A96B' : '#64748B', 'p')}<span class="meio"><b>${a.nome}</b><span class="sub">${a.atual ? 'Este aparelho' : quando(a.visto)}</span></span>${!a.atual && html`<button type="button" class="redondo" data-xa="${a.id}" aria-label="Desconectar">${ic('sign-out')}</button>`}</div>`)}</div></section></div>`); };
   ver();
-  f.el.addEventListener('change', (e) => { if (e.target.matches('[data-pin]')) ligarPin(e.target, ver); });
+  const trocarModo = async (qual, ligar) => {
+    try {
+      const n = await (qual === 'pin' ? ligar ? criarPin() : desligarPin() : ligar ? Digital.ligar(r.digitais.length) : Digital.desligar());
+      if (!n) return false;
+      if (n.perfis) receberInicio(n);
+      if (qual === 'digital') r = await pedir('seguranca');
+      avisar(`${qual === 'pin' ? 'PIN' : 'Digital'} ${ligar ? qual === 'pin' ? 'ativado' : 'ativada' : qual === 'pin' ? 'desativado' : 'desativada'}`);
+      return true;
+    } catch (x) { falhou(x); return false; } finally { ver(); }
+  };
+  f.el.addEventListener('change', (e) => { const c = e.target.closest('[data-modo-entrar]'); if (c) trocarModo(c.dataset.modoEntrar, c.checked); });
   f.el.addEventListener('click', async (e) => {
-    const aj = e.target.closest('[data-aj]')?.dataset.aj, dg = e.target.closest('[data-digital]'), xd = e.target.closest('[data-xd]'), xa = e.target.closest('[data-xa]');
+    const aj = e.target.closest('[data-aj]')?.dataset.aj, xd = e.target.closest('[data-xd]'), xa = e.target.closest('[data-xa]');
     try {
       if (aj === 'pin') { const n = await trocarPin(); if (n) { receberInicio(n); avisar('PIN trocado'); } }
       if (aj === 'senha') trocarSenha();
       if (aj === 'codigo') { const n = await comSenha('Novo código', (senha) => pedir('codigo_novo', { senha })); if (n) mostrarCodigo(n.codigo); }
-      if (dg) await comBotao(dg, async () => { r = await Digital.cadastrar(); ver(); avisar('Digital cadastrada'); });
-      if (xd) { r = await pedir('digital_apagar', { id: Number(xd.dataset.xd) }); ver(); }
+      if (xd) {
+        const id = Number(xd.dataset.xd);
+        // A que abre este aparelho é desligada antes, com a prova de quem é.
+        if (r.digitais.find((d) => d.id === id)?.esta && !await trocarModo('digital', false)) return;
+        r = await pedir('digital_apagar', { id }); ver();
+      }
       if (xa) { r = await pedir('aparelho_sair', { id: xa.dataset.xa }); ver(); }
     } catch (x) { falhou(x); }
   });
-}
-async function ligarPin(c, ver) {
-  const querer = c.checked;
-  try {
-    const r = await (querer ? criarPin() : desligarPin());
-    if (r) { receberInicio(r); avisar(querer ? 'PIN ativado' : 'PIN desativado'); }
-  } catch (x) { falhou(x); }
-  ver();
 }
 /** Pede a senha da conta, só fecha quando ela estiver certa e devolve a resposta. Desistir devolve null. */
 function comSenha(titulo, fazer) {

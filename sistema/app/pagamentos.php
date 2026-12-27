@@ -197,14 +197,16 @@ function r_pendentes_ocultar(array $d, array $u): array
 }
 
 /* ---------- histórico de versões ---------- */
-function r_historico(array $d, array $u): array
+/** O que é da Administração aparece só no Sobre dela, e o resto só no do aplicativo. */
+function historico(bool $adm): array
 {
-    $l = json_decode((string)@file_get_contents(__DIR__ . '/historico.json'), true) ?: [];
+    $marca = 'Administração: ';
     $r = [];
-    foreach ($l as $v) {
-        // O que é só da Administração aparece para quem administra.
-        $i = array_values(array_filter($v['itens'], fn($t) => $u['admin'] || !str_starts_with($t, 'Administração:')));
-        if ($i) $r[] = ['versao' => $v['versao'], 'data' => $v['data'], 'itens' => $i];
+    foreach (json_decode((string)@file_get_contents(__DIR__ . '/historico.json'), true) ?: [] as $v) {
+        $i = array_filter($v['itens'], fn($t) => str_starts_with($t, $marca) === $adm);
+        if ($adm) $i = array_map(fn($t) => mb_strtoupper(mb_substr($t, mb_strlen($marca), 1)) . mb_substr($t, mb_strlen($marca) + 1), $i);
+        if ($i) $r[] = ['versao' => $v['versao'], 'data' => $v['data'], 'itens' => array_values($i)];
     }
     return ['lista' => $r, 'versao' => versao_info()['versao']];
 }
+function r_historico(array $d, array $u): array { return historico(false); }

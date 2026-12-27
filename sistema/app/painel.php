@@ -458,6 +458,7 @@ function p_seguranca(array $d, array $u): array
         'integro' => $antes === PHP_INT_MAX ? registro_integro() : null, 'copias' => $antes === PHP_INT_MAX ? at_copias() : null,
         'registro' => linhas('SELECT id, quando, acao, alvo, ip, aparelho FROM painel_registro WHERE id<? ORDER BY id DESC LIMIT 15', [$antes])];
 }
+function p_historico(array $d, array $u): array { return historico(true); }
 function p_backup(array $d, array $u): array
 {
     $b = desafio_criar('backup', (int)$u['id']);

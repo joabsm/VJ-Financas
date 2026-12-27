@@ -1,5 +1,5 @@
 'use strict';
-/* Comprovantes: foto, imagem ou PDF preso ao lançamento. */
+/* Comprovantes: foto, imagem ou PDF preso ao lançamento ou à nota. */
 const ANEXO_MAX = 5000000;
 const lerBase64 = (arq) => new Promise((ok, no) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1] || ''); l.onerror = () => no(new Recusa('Não consegui abrir este arquivo.')); l.readAsDataURL(arq); });
 /** A foto sai do aparelho já reduzida, sem perder a leitura; o PDF vai como está. */
@@ -15,22 +15,23 @@ async function prepararAnexo(arq) {
   m.getContext('2d').drawImage(c, (c.width - l) / 2, 0, l, l, 0, 0, 132, 132);
   return { nome: arq.name || 'Comprovante', tipo: 'jpg', arquivo: c.toDataURL('image/jpeg', .84).split(',')[1], mini: m.toDataURL('image/jpeg', .7).split(',')[1] };
 }
-/** Bloco de comprovantes da folha de lançamento. No lançamento novo os arquivos esperam o Salvar. */
-function montarAnexos(el, l) {
+/** Bloco de arquivos do lançamento ou da nota. No que ainda é novo, os arquivos esperam o Salvar. */
+function montarAnexos(el, l, nota = false) {
+  const de = (id) => nota ? { nota: id } : { id };
   let lista = [], novos = [], indo = 0;
   const quadro = (a, i, novo) => html`<button type="button" class="anexo ${a.tipo}" data-${new Trecho(novo ? 'novo' : 'ver')}="${novo ? i : a.id}" aria-label="${novo ? 'Tirar' : 'Abrir'} ${a.nome}">${a.mini ? html`<img src="data:image/jpeg;base64,${a.mini}" alt="">` : ic('file-pdf')}${novo && html`<i>${ic('x')}</i>`}</button>`;
-  const ver = () => por(el, html`<span class="rotulo">Comprovante</span><div class="anexos">${lista.map((a) => quadro(a))}${novos.map((a, i) => quadro(a, i, true))}${indo > 0 && html`<span class="anexo gira-anexo"></span>`}${lista.length + novos.length < 6 && html`<button type="button" class="anexo mais-anexo" data-add aria-label="Adicionar comprovante">${ic('paperclip')}</button>`}</div>`);
+  const ver = () => por(el, html`<span class="rotulo">${nota ? 'Arquivos' : 'Comprovante'}</span><div class="anexos">${lista.map((a) => quadro(a))}${novos.map((a, i) => quadro(a, i, true))}${indo > 0 && html`<span class="anexo gira-anexo"></span>`}${lista.length + novos.length < 6 && html`<button type="button" class="anexo mais-anexo" data-add aria-label="Adicionar ${nota ? 'arquivo' : 'comprovante'}">${ic('paperclip')}</button>`}</div>`);
   const receber = async (arqs) => {
     for (const arq of arqs.slice(0, 6 - lista.length - novos.length)) {
       indo++; ver();
       try {
         const a = await prepararAnexo(arq);
-        if (l.id) { lista = (await pedir('comprovante_salvar', { id: l.id, nome: a.nome, arquivo: a.arquivo })).lista; l.anexos = lista.length; VJ.cache = {}; VJ.atualizar?.(); } else novos.push(a);
+        if (l.id) { lista = (await pedir('comprovante_salvar', { ...de(l.id), nome: a.nome, arquivo: a.arquivo })).lista; l.anexos = lista.length; VJ.cache = {}; VJ.atualizar?.(); } else novos.push(a);
       } catch (e) { falhou(e); } finally { indo--; ver(); }
     }
   };
   ver();
-  if (l.id && l.anexos) pedir('comprovantes', { id: l.id }).then((r) => { lista = r.lista; ver(); }).catch(() => {});
+  if (l.id && l.anexos) pedir('comprovantes', de(l.id)).then((r) => { lista = r.lista; ver(); }).catch(() => {});
   el.addEventListener('click', async (e) => {
     const n = e.target.closest('[data-novo]'), v = e.target.closest('[data-ver]');
     if (e.target.closest('[data-add]')) receber(await escolherArquivo('image/*,application/pdf', true));
@@ -39,11 +40,12 @@ function montarAnexos(el, l) {
   });
   return {
     receber,
+    tem: () => novos.length + indo > 0,
     /** Depois de salvar o lançamento novo. */
     async enviar(id) {
       while (indo) await new Promise((ok) => setTimeout(ok, 120));
       let ruim = 0;
-      for (const a of novos) try { await pedir('comprovante_salvar', { id, nome: a.nome, arquivo: a.arquivo }); } catch { ruim++; }
+      for (const a of novos) try { await pedir('comprovante_salvar', { ...de(id), nome: a.nome, arquivo: a.arquivo }); } catch { ruim++; }
       if (novos.length) { VJ.cache = {}; VJ.atualizar?.(); }
       novos = [];
       return ruim;
@@ -65,15 +67,15 @@ async function verAnexo(a, aoMudar) {
   $('.folha-pdf', f.el)?.addEventListener('click', (e) => { jaVolto(); const el = e.currentTarget; abrir().then((u) => { el.href = u; }).catch(() => {}); });
   $('[data-mandar]', f.el).addEventListener('click', (e) => comBotao(e.currentTarget, async () => {
     const r = await fetch(await abrir(), { credentials: 'same-origin' });
-    if (!r.ok) throw new Recusa('Não consegui abrir o comprovante.');
+    if (!r.ok) throw new Recusa('Não consegui abrir o arquivo.');
     const arq = new File([await r.blob()], nome, { type: a.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
     jaVolto();
     if (navigator.canShare?.({ files: [arq] })) await navigator.share({ files: [arq] }).catch(() => {});
     else { const l = document.createElement('a'); l.href = URL.createObjectURL(arq); l.download = nome; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 9000); }
   }));
   $('[data-tirar]', f.el).addEventListener('click', async () => {
-    if (!await perguntar('Apagar o comprovante?', [{ nome: 'Apagar', valor: 1, cl: 'leve perigo' }])) return;
-    try { const r = await pedir('comprovante_apagar', { id: a.id }); await f.fechar(); aoMudar(r.lista); avisar('Comprovante apagado'); } catch (e) { falhou(e); }
+    if (!await perguntar('Apagar o arquivo?', [{ nome: 'Apagar', valor: 1, cl: 'leve perigo' }])) return;
+    try { const r = await pedir('comprovante_apagar', { id: a.id }); await f.fechar(); aoMudar(r.lista); avisar('Arquivo apagado'); } catch (e) { falhou(e); }
   });
 }
 

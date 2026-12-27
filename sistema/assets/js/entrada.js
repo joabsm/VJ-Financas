@@ -95,15 +95,13 @@ function ligarEntrada() {
       }
       return depoisDeEntrar(await pedir({ recuperar: 'recuperar', criar: 'criar_conta' }[f.dataset.f] || 'convite_criar_conta', { ...d, convite, acesso: acesso || '' }));
     });
-    let usa = false;
-    try { usa = localStorage.vjDigital === '1'; } catch { /* segue */ }
     const b = $('[data-digital]', p);
-    if (b && usa && await Digital.pode()) b.hidden = false;
+    if (b && Digital.tem() && await Digital.pode()) b.hidden = false;
   };
   p.addEventListener('click', (e) => {
     const v = e.target.closest('[data-ir-para]'), d = e.target.closest('[data-digital]');
     if (v) { trocarPainel({ recuperar: miRecuperar, criar: miCriar }[v.dataset.irPara]?.() || miEntrar()); ligar(); }
-    if (d) comBotao(d, async () => depoisDeEntrar(await Digital.entrar()));
+    if (d) comBotao(d, async () => depoisDeEntrar(await Digital.entrar(!!Digital.ler('vjTrava'))));
   });
   ligar();
 }
@@ -136,6 +134,7 @@ function aoAbrir() {
   if (calma) { Pendentes.em = Date.now(); Pendentes.dia = hoje(); }
   setTimeout(async () => { if (!pilha.length) await pedirAceite(); Lembretes.abrir(calma ? null : Pendentes.ver()).catch(() => {}); }, calma ? 9000 : VJ.e.aceitar ? 900 : 1500);
   setTimeout(conferirPixAberto, 1200);
+  Digital.voltar().catch(() => {});
   setTimeout(buscarEmSilencio, 2500);
 }
 
