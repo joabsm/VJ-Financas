@@ -99,3 +99,12 @@
 - Bolinha pede confirmação: hoje, no vencimento ou outro dia, com o saldo da conta antes e depois; desmarcar também confirma
 - Tocar em um lançamento abre para ver; o lápis, ao lado da lixeira, é que edita
 - Tocar no valor abre uma calculadora pequena, sem o teclado do celular; em fixos e parcelados pergunta onde aplicar
+
+## 14. Pagar com o valor real (1.12.1): pronta
+- Ao abrir, um modal mostra o que vence hoje e o que está atrasado, com Pagar, Depois (volta em 3 horas) e Não mostrar; chave em Ajustes, Lembretes, já ligada
+- Pagamento parcial: a parte paga sai da conta e o que falta continua pendente, com a data que você escolher
+- O valor pode subir ou baixar na confirmação; em fixo e parcelado, escolhe se as próximas mudam
+- Previsto x realizado no relatório, no PDF e no Excel: quanto era para ser, quanto foi, o que aumentou e o que baixou
+- Conta fixa mostra as últimas vezes em barras
+- Sobre, em Ajustes: versão e histórico de alterações
+- Versões: o segundo e o terceiro número vão até 15 e passam para o anterior (1.12.15, 1.13.0 ... 1.15.15, 2.0.0)

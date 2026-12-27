@@ -137,7 +137,7 @@ function espelho_ajustar(int $id): void
             $cartao = espelho_caso('s.cartao_id', $mk);
             $cat = espelho_caso('s.categoria_id', $cats);
             $iguais = ['tipo' => 's.tipo', 'descricao' => 's.descricao', 'valor' => 's.valor', 'data' => 's.data', 'pago' => 's.pago', 'pago_em' => 's.pago_em', 'ref' => 's.ref', 'conta_id' => $conta, 'conta_destino_id' => $destino,
-                'categoria_id' => $cat, 'cartao_id' => $cartao, 'fatura' => 's.fatura', 'especie' => 's.especie', 'numero' => 's.numero', 'obs' => 's.obs', 'pago_por' => 's.pago_por', 'espelho_serie' => 's.serie_id'];
+                'categoria_id' => $cat, 'cartao_id' => $cartao, 'fatura' => 's.fatura', 'especie' => 's.especie', 'numero' => 's.numero', 'obs' => 's.obs', 'pago_por' => 's.pago_por', 'espelho_serie' => 's.serie_id', 'previsto' => 's.previsto'];
             $difere = 'm.excluido=1';
             foreach ($iguais as $k => $v) $difere .= in_array($k, ['descricao', 'obs'], true) ? " OR BINARY m.$k<>BINARY $v" : " OR NOT (m.$k<=>$v)";
             $agora = agora();
@@ -149,8 +149,10 @@ function espelho_ajustar(int $id): void
             $txtDivide = "'{$o['divide']}'";
             if ($div['divide']) $txtDivide = 'CASE s.serie_id' . implode('', array_map(fn($s, $v) => " WHEN $s THEN " . db()->quote((string)$v), array_keys($div['divide']), $div['divide'])) . " ELSE $txtDivide END";
             q('INSERT IGNORE INTO lancamentos (perfil_id, espelho_id, espelho_de, criado_por, criado_em, alterado_em, ' . implode(', ', array_keys($iguais)) . ", divide, pagou_id, parte_id, parte)
-                SELECT $para, $id, s.id, s.criado_por, s.criado_em, '$agora', " . implode(', ', $iguais) . ", CASE WHEN s.tipo='despesa' THEN $txtDivide ELSE '' END, " . espelho_caso('s.serie_id', $div['pagou_id']) . ', ' . espelho_caso('s.serie_id', $div['parte_id']) . ', ' . espelho_caso('s.serie_id', $div['parte']) . "
-                FROM lancamentos s LEFT JOIN lancamentos m ON m.perfil_id=$para AND m.espelho_de=s.id WHERE m.id IS NULL AND $onde ORDER BY s.id");
+                SELECT $para, $id, s.id, s.criado_por, s.criado_em, '$agora', " . implode(', ', $iguais) . ", CASE WHEN mr.id IS NOT NULL THEN mr.divide WHEN s.tipo='despesa' THEN $txtDivide ELSE '' END, " . implode(', ', array_map(fn($k) => "CASE WHEN mr.id IS NOT NULL THEN mr.$k ELSE " . espelho_caso('s.serie_id', $div[$k]) . ' END', ['pagou_id', 'parte_id', 'parte'])) . "
+                FROM lancamentos s LEFT JOIN lancamentos m ON m.perfil_id=$para AND m.espelho_de=s.id LEFT JOIN lancamentos mr ON mr.perfil_id=$para AND mr.espelho_de=s.parte_de WHERE m.id IS NULL AND $onde ORDER BY s.id");
+            // Pagamento parcial: a cópia da parte aponta para a cópia do lançamento de origem e segue a divisão dela.
+            q('UPDATE lancamentos m JOIN lancamentos s ON s.id=m.espelho_de LEFT JOIN lancamentos mr ON mr.perfil_id=m.perfil_id AND mr.espelho_de=s.parte_de SET m.parte_de=mr.id WHERE m.espelho_id=? AND NOT (m.parte_de<=>mr.id)', [$id]);
 
             // Saldo igual ao do Pessoal, mesmo quando uma parte dos lançamentos não vai.
             foreach ($saldos as $g => $saldo) {

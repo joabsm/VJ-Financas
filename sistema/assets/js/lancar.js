@@ -215,8 +215,10 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
 async function apagarLancamento(l) {
   const escopo = l.repeticao ? await perguntar('Apagar', ESCOPOS.map((o) => ({ ...o, cl: 'leve perigo' }))) : 'este';
   if (!escopo) return false;
+  const partes = l.parcial && escopo === 'este' ? await perguntar('Apagar', [{ nome: html`Só o que falta, ${din(l.valor)}`, valor: 'falta', cl: 'leve perigo' }, { nome: 'Tudo, com o que já foi pago', valor: 'tudo', cl: 'leve perigo' }]) : 'falta';
+  if (!partes) return false;
   try {
-    const r = await mudar('lancamento_apagar', { id: l.id, escopo });
+    const r = await mudar('lancamento_apagar', { id: l.id, escopo, partes: partes === 'tudo' });
     // O saldo desta conta foi acertado com este lançamento já dentro: sem ele, a diferença apareceria em todos os meses.
     for (const a of r.ajustadas || []) {
       const manter = await perguntar(`Saldo de ${a.nome}`, [{ nome: html`Manter em ${din(a.antes)}`, valor: 'manter', cl: 'cheio' }, { nome: html`Mudar para ${din(a.depois)}`, valor: 'mudar' }]);

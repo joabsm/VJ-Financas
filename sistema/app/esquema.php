@@ -231,6 +231,17 @@ function esquema_passos(): array
             "CREATE TABLE IF NOT EXISTS fechamentos (
                 perfil_id INT UNSIGNED NOT NULL, mes CHAR(7) NOT NULL, usuario_id INT UNSIGNED NOT NULL, quando DATETIME NOT NULL, entrou BIGINT NOT NULL, saiu BIGINT NOT NULL, PRIMARY KEY (perfil_id, mes, usuario_id)) $fim",
         ],
+        // 1.12.1: previsto x realizado, pagamento parcial e pendentes ao abrir
+        12 => [
+            esquema_coluna('lancamentos', 'previsto', 'BIGINT NULL'),
+            esquema_coluna('lancamentos', 'valor_antes', 'BIGINT NULL'),
+            esquema_coluna('lancamentos', 'parte_de', 'INT UNSIGNED NULL'),
+            function (PDO $pdo) {
+                if (!$pdo->query("SHOW INDEX FROM lancamentos WHERE Key_name='parte'")->fetch()) $pdo->exec('ALTER TABLE lancamentos ADD KEY parte (parte_de)');
+            },
+            "CREATE TABLE IF NOT EXISTS pendentes_ocultos (
+                usuario_id INT UNSIGNED NOT NULL, chave VARCHAR(24) NOT NULL, ate DATETIME NULL, PRIMARY KEY (usuario_id, chave)) $fim",
+        ],
     ];
 }
 

@@ -198,6 +198,7 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$
     $freq = in_array($d['frequencia'] ?? '', FREQUENCIAS, true) ? $d['frequencia'] : 'mensal';
     $antigo = !empty($d['id']) ? lanc_do_perfil($perfil, $d['id']) : null;
     if ($antigo) { acerto_travar($antigo); espelho_travar($antigo); }
+    if ($antigo && $antigo['parte_de'] && $rep !== 'unica') throw new Aviso('Este é um pagamento parcial e não repete. Mude pelo lançamento de origem.');
 
     if ($antigo && $antigo['objetivo_id']) $extra = ['objetivo_id' => $antigo['objetivo_id'], 'objetivo_sinal' => $antigo['objetivo_sinal']];
 
@@ -208,7 +209,11 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$
             $escopo = $antigo['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
             $sit = situacao($campos, $d, $data, $perfil, $antigo);
             $sit += quem_marcou($sit, $antigo, $u);
-            alterar('lancamentos', $sit + $campos + ['data' => $data] + $novo, 'id=?', [$antigo['id']]);
+            $novoValor = $campos['valor'] !== $antigo['valor'];
+            if ($novoValor) parte_acertar($antigo, $campos['valor']);
+            // Mudou só este (ou daqui em diante): é reajuste, e o relatório mostra. Sem repetição, é correção.
+            $prev = $novoValor && ($antigo['serie_id'] || $antigo['previsto'] !== null) ? previsto_novo($antigo, $campos['valor'], $escopo) : [];
+            alterar('lancamentos', $sit + $campos + $prev + ['data' => $data] + $novo, 'id=?', [$antigo['id']]);
             if ($escopo === 'este') return;
             $s = linha('SELECT * FROM series WHERE id=?', [$antigo['serie_id']]);
             $n = $antigo['numero'];
@@ -218,6 +223,7 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$
             $remarcar = $data !== $antigo['data'] || $campos['cartao_id'] !== $antigo['cartao_id'];
             foreach (linhas('SELECT id, numero, data, pago, cartao_id FROM lancamentos WHERE serie_id=? AND excluido=0 AND id<>?' . ($escopo === 'proximos' ? ' AND numero>' . (int)$n : ''), [$s['id'], $antigo['id']]) as $o) {
                 // O que já foi pago guarda a data e de onde saiu o dinheiro.
+                if ($novoValor) $novo['previsto'] = null;
                 if ($o['pago']) {
                     $so = array_diff_key($campos, ['pagou_id' => 1] + ($o['cartao_id'] || $c ? ['conta_id' => 1, 'cartao_id' => 1] : []));
                     alterar('lancamentos', $so + $novo, 'id=?', [$o['id']]);
@@ -276,7 +282,7 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$
 function lanc_no_lugar(int $novo, ?array $antigo): int
 {
     if ($antigo) foreach (['comprovantes', 'importados'] as $t) alterar($t, ['lancamento_id' => $novo], 'lancamento_id=?', [$antigo['id']]);
-    if ($antigo) alterar('lancamentos', ['espelho_de' => $novo], 'espelho_de=?', [$antigo['id']]);
+    if ($antigo) foreach (['espelho_de', 'parte_de'] as $k) alterar('lancamentos', [$k => $novo], "$k=?", [$antigo['id']]);
     return $novo;
 }
 /** Muda só o valor. A data, a conta e o que já foi pago continuam como estão. */
@@ -290,32 +296,17 @@ function r_lancamento_valor(array $d, array $u, int $perfil): array
     if ($l['valor'] < 0) $valor = -$valor;   // devolução na fatura continua devolução
     $escopo = $l['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
     transacao(function () use ($l, $valor, $escopo) {
+        parte_acertar($l, $valor);
         $novo = ['valor' => $valor, 'alterado_em' => agora()];
-        alterar('lancamentos', $novo, 'id=?', [$l['id']]);
+        alterar('lancamentos', $novo + ($l['serie_id'] || $l['previsto'] !== null ? previsto_novo($l, $valor, $escopo) : []), 'id=?', [$l['id']]);
         if ($escopo === 'este') return;
-        alterar('lancamentos', $novo, 'serie_id=? AND excluido=0' . ($escopo === 'proximos' ? ' AND numero>' . (int)$l['numero'] : ''), [$l['serie_id']]);
+        alterar('lancamentos', $novo + ['previsto' => null], 'serie_id=? AND excluido=0' . ($escopo === 'proximos' ? ' AND numero>' . (int)$l['numero'] : ' AND numero<>' . (int)$l['numero']), [$l['serie_id']]);
         alterar('series', ['valor' => $valor], 'id=?', [$l['serie_id']]);
     });
     $mes = substr($l['ref'], 0, 7);
     $alerta = $l['tipo'] === 'despesa' && $l['categoria_id'] ? orcamento_alerta($perfil, (int)$l['categoria_id'], $mes) : null;
     novidade_orcamento($perfil, (int)$u['id'], $alerta, $mes);
     return cadastro($perfil) + ['alerta' => $alerta];
-}
-function r_lancamento_pagar(array $d, array $u, int $perfil): array
-{
-    $l = lanc_do_perfil($perfil, $d['id'] ?? 0);
-    acerto_travar($l);
-    if ($l['espelho_id']) {   // o dono marca pelo Conjunto e vale no Pessoal
-        $o = espelho_origem($l, $u);
-        r_lancamento_pagar(['id' => $o['id']] + $d, $u, $o['perfil_id']);
-        espelho_ajustar((int)$l['espelho_id']);
-        return cadastro($perfil);
-    }
-    if ($l['cartao_id']) throw new Aviso('Compra no cartão é paga pela fatura.');
-    $pago = !empty($d['pago']);
-    // Marcar pago hoje; ao desmarcar, volta para o vencimento.
-    alterar('lancamentos', pagamento(['pago' => $pago, 'pago_em' => $d['pago_em'] ?? hoje()], $l['data']) + ['pago_por' => $pago ? $u['id'] : null, 'alterado_em' => agora()], 'id=?', [$l['id']]);
-    return cadastro($perfil);
 }
 function r_lancamento_apagar(array $d, array $u, int $perfil): array
 {
@@ -325,12 +316,18 @@ function r_lancamento_apagar(array $d, array $u, int $perfil): array
     $escopo = $l['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
     $lote = sorteio(12);
     $guardar = ['ids' => [$l['id']]];
-    transacao(function () use ($l, $escopo, $lote, &$guardar, $perfil) {
+    transacao(function () use ($l, $d, $escopo, $lote, &$guardar, $perfil) {
         if ($escopo !== 'este') {
             $s = linha('SELECT * FROM series WHERE id=?', [$l['serie_id']]);
             $guardar = ['serie' => $s['id'], 'fim' => $s['fim'], 'proxima' => $s['proxima'],
                 'ids' => array_column(linhas('SELECT id FROM lancamentos WHERE serie_id=? AND excluido=0' . ($escopo === 'proximos' ? ' AND numero>=' . (int)$l['numero'] : ''), [$s['id']]), 'id')];
             alterar('series', ['proxima' => null], 'id=?', [$s['id']]);
+        }
+        // Pagamentos parciais: vão junto quando a pessoa apaga tudo. Apagar só uma parte devolve o valor para o que falta.
+        if ($escopo !== 'este' || !empty($d['partes'])) array_push($guardar['ids'], ...array_column(linhas('SELECT id FROM lancamentos WHERE excluido=0 AND parte_de IN (' . implode(',', array_map('intval', $guardar['ids'])) . ')'), 'id'));
+        if ($l['pago'] && ($o = parte_origem($l))) {
+            $guardar['parte'] = ['id' => $o['id'], 'valor' => $l['valor']];
+            alterar('lancamentos', ['valor' => $o['valor'] + $l['valor'], 'alterado_em' => agora()], 'id=?', [$o['id']]);
         }
         q('UPDATE lancamentos SET excluido=1 WHERE id IN (' . implode(',', array_map('intval', $guardar['ids'])) . ') AND perfil_id=?', [$perfil]);
         q('DELETE FROM desfazer WHERE criado_em < ?', [date('Y-m-d H:i:s', time() - 7 * 86400)]);
@@ -343,6 +340,11 @@ function r_lancamento_desfazer(array $d, array $u, int $perfil): array
     $r = linha('SELECT * FROM desfazer WHERE id=? AND perfil_id=?', [(string)($d['lote'] ?? ''), $perfil]) ?? throw new Aviso('Não dá mais para desfazer.');
     $g = json_decode($r['dados'], true);
     transacao(function () use ($g, $r, $perfil) {
+        if (!empty($g['parte'])) {
+            $o = linha('SELECT * FROM lancamentos WHERE id=? AND perfil_id=? AND excluido=0 AND pago=0', [$g['parte']['id'], $perfil]);
+            if (!$o || $o['valor'] <= $g['parte']['valor']) throw new Aviso('O que faltava já mudou. Confirme o pagamento de novo.');
+            alterar('lancamentos', ['valor' => $o['valor'] - $g['parte']['valor'], 'alterado_em' => agora()], 'id=?', [$o['id']]);
+        }
         q('UPDATE lancamentos SET excluido=0 WHERE id IN (' . implode(',', array_map('intval', $g['ids'])) . ') AND perfil_id=?', [$perfil]);
         if (!empty($g['saldo'])) saldo_desfazer($perfil, (int)$g['saldo']);
         if (!empty($g['serie'])) alterar('series', ['fim' => $g['fim'], 'proxima' => $g['proxima']], 'id=? AND perfil_id=?', [$g['serie'], $perfil]);
@@ -351,7 +353,7 @@ function r_lancamento_desfazer(array $d, array $u, int $perfil): array
     return cadastro($perfil);
 }
 
-const LANC_SELECT = "SELECT l.id, l.tipo, l.descricao, l.valor, l.data, l.pago, l.pago_em, l.ref, l.conta_id, l.conta_destino_id, l.categoria_id, l.cartao_id, l.fatura, l.especie, l.objetivo_id, l.numero, l.obs, l.criado_por, l.pago_por, l.pagou_id, l.divide, l.parte_id, l.parte, l.so_pessoal, l.espelho_de, (SELECT x.usuario_id FROM espelhos x WHERE x.id=l.espelho_id) AS espelho, (SELECT COUNT(*) FROM comprovantes k WHERE k.lancamento_id=l.id) anexos,
+const LANC_SELECT = "SELECT l.id, l.tipo, l.descricao, l.valor, l.data, l.pago, l.pago_em, l.ref, l.conta_id, l.conta_destino_id, l.categoria_id, l.cartao_id, l.fatura, l.especie, l.objetivo_id, l.numero, l.obs, l.criado_por, l.pago_por, l.pagou_id, l.divide, l.parte_id, l.parte, l.so_pessoal, l.espelho_de, l.previsto, l.parte_de, (SELECT CAST(SUM(pp.valor) AS SIGNED) FROM lancamentos pp WHERE pp.parte_de=l.id AND pp.excluido=0) AS parcial, (SELECT x.usuario_id FROM espelhos x WHERE x.id=l.espelho_id) AS espelho, (SELECT COUNT(*) FROM comprovantes k WHERE k.lancamento_id=l.id) anexos,
     s.repeticao, s.frequencia, s.total FROM lancamentos l LEFT JOIN series s ON s.id=COALESCE(l.serie_id, l.espelho_serie) WHERE l.perfil_id=? AND l.excluido=0";
 
 function mes_limites(array $d): array
@@ -379,10 +381,6 @@ function r_categorias_meses(array $d, array $u, int $perfil): array
         $r[$x['id']][array_search($x['m'], $meses, true)] = (int)$x['v'];
     }
     return ['meses' => $meses, 'somas' => (object)$r];
-}
-function r_lancamento(array $d, array $u, int $perfil): array
-{
-    return ['lancamento' => linha(LANC_SELECT . ' AND l.id=?', [$perfil, numero($d, 'id')]) ?? throw new Aviso('Este lançamento não existe mais.')];
 }
 function r_buscar(array $d, array $u, int $perfil): array
 {

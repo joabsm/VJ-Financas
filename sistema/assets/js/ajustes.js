@@ -12,13 +12,13 @@ TELAS.ajustes = (el) => {
       <div class="item">${disco('circle-half', '#64748B', 'p')}<span class="meio"><b>Tema</b></span>${seg('tema', [['auto', 'Auto'], ['claro', 'Claro'], ['escuro', 'Escuro']], eu.tema, 'mini')}</div></div>
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
       ${linhaAj('shield-check', 'Administração', 'painel', VJ.e.fila > 0 && html`<span class="selo cheio">${VJ.e.fila}</span>`, '#6B4BD8')}</div>`}
-    <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button>
-    <div class="legais"><a href="termos.php">Termos de uso</a><a href="privacidade.php">Privacidade</a></div></div>`);
+    <div class="papel">${linhaAj('info', 'Sobre', 'sobre', html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#64748B')}</div>
+    <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button></div>`);
   ligarSeg($('.seg', el), (t) => { aplicarTema(t); eu.tema = t; pedir('eu_salvar', { tema: t }).catch(falhou); });
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
-    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, espelho: abrirEspelho, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: abrirPainel,
+    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, espelho: abrirEspelho, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: abrirPainel, sobre: abrirSobre,
       sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.sair(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = 'index.php'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
@@ -26,6 +26,20 @@ TELAS.ajustes = (el) => {
 
 /** A administração é outro aplicativo: com o VJ instalado, ela abre fora dele. */
 function abrirPainel() { if (Lembretes.instalado()) open('painel/', '_blank'); else location.href = 'painel/'; }
+
+/* ---------- sobre ---------- */
+function abrirSobre() {
+  const f = folha('Sobre', html`<div class="sobre"><div class="logo-s">${marca()}<b><i>VJ</i> Finanças</b></div><button type="button" class="chip" data-historico>${VJ.e.versao}</button>
+    <div class="papel" style="box-shadow:0 0 0 1px var(--traco)"><button type="button" class="item" data-historico>${disco('clock-counter-clockwise', '#3B6FE0', 'p')}<span class="meio"><b>Histórico de alterações</b></span>${ic('caret-right')}</button>
+      <a class="item" href="termos.php">${disco('file-text', '#64748B', 'p')}<span class="meio"><b>Termos de uso</b></span>${ic('caret-right')}</a><a class="item" href="privacidade.php">${disco('lock-key', '#6B4BD8', 'p')}<span class="meio"><b>Privacidade</b></span>${ic('caret-right')}</a></div>
+    <small>© ${hoje().slice(0, 4)} VJ Finanças</small></div>`, { classe: 'pequena' });
+  f.el.addEventListener('click', (e) => { const b = e.target.closest('[data-historico]'); if (b) comBotao(b, abrirHistorico); });
+}
+async function abrirHistorico() {
+  const r = await pedir('historico');
+  folha('Histórico de alterações', html`<div class="historico">${r.lista.map((v) => html`<section><h3>Versão ${v.versao}${v.versao === r.versao && html`<span class="selo">Atual</span>`}</h3><small>${v.data.split('-').reverse().join('/')}</small><ul>${v.itens.map((i) => html`<li>${i}</li>`)}</ul></section>`)}</div>
+    <div class="pe"><button type="button" class="bt cheio largo" data-fechar>OK</button></div>`, { classe: 'pequena centro' });
+}
 
 function abrirEu() {
   const eu = VJ.e.eu;

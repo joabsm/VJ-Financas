@@ -132,7 +132,9 @@ function aoAbrir() {
   if (url.searchParams.has('recebido')) setTimeout(() => abrirRecebidos().catch(falhou), 500);
   if (url.searchParams.has('aviso')) setTimeout(() => abrirDoAviso({ id: url.searchParams.get('aviso'), p: url.searchParams.get('p'), pagar: url.searchParams.has('pagar') }), 400);
   const calma = novo || url.searchParams.has('recebido') || url.searchParams.has('aviso');
-  setTimeout(async () => { if (!pilha.length) await pedirAceite(); Lembretes.abrir().catch(() => {}); }, calma ? 9000 : VJ.e.aceitar ? 900 : 1700);
+  // Veio de uma notificação ou de um compartilhamento: vai direto ao assunto, e os pendentes ficam para a próxima.
+  if (calma) { Pendentes.em = Date.now(); Pendentes.dia = hoje(); }
+  setTimeout(async () => { if (!pilha.length) await pedirAceite(); Lembretes.abrir(calma ? null : Pendentes.ver()).catch(() => {}); }, calma ? 9000 : VJ.e.aceitar ? 900 : 1500);
   setTimeout(conferirPixAberto, 1200);
   setTimeout(buscarEmSilencio, 2500);
 }

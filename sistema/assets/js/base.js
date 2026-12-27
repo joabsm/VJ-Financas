@@ -105,7 +105,7 @@ async function mudar(rota, dados) {
   VJ.cache = {};
   VJ.atualizar?.();
   agendaMudou();
-  if (/^(lancamento_salvar|lancamento_valor|extrato_salvar|dois_acertar)$/.test(rota)) novidadesDepois();
+  if (/^(lancamento_salvar|lancamento_valor|extrato_salvar|dois_acertar)$/.test(rota) || r.alerta) novidadesDepois();
   dispatchEvent(new Event('vj-mudou'));
   return r;
 }
@@ -120,7 +120,8 @@ function avisar(msg, { ruim = false, acao, aoTocar, tempo } = {}) {
   b.setAttribute('role', 'status');
   por(b, html`<div>${ic(ruim ? 'warning-circle' : 'check-circle-cheio')}<span class="${acao ? '' : 'solto'}">${msg}</span>${acao && html`<button type="button">${acao}</button>`}</div>`);
   if (b.showPopover) b.popover = 'manual';
-  document.body.append(b);
+  // Com uma folha aberta, o que está fora dela não recebe toque: o aviso mora dentro e sai para a página quando ela fecha.
+  ([...pilha].reverse().find((f) => !f.saindo)?.el || document.body).append(b);
   b.showPopover?.();
   const sair = () => gsap.to(b, { y: 24, opacity: 0, duration: .22, ease: 'power2.in', onComplete: () => b.remove() });
   $('button', b)?.addEventListener('click', () => { sair(); aoTocar(); });
@@ -210,7 +211,7 @@ function folha(titulo, conteudo, { classe = '', botao, aoFechar } = {}) {
   const fora = lado ? { x: 60, opacity: 0 } : centro ? { scale: .94, opacity: 0 } : { yPercent: 100 };
   f.sair = () => new Promise((ok) => {
     gsap.to(d, { '--v': 0, duration: .2 });
-    gsap.to(corpo, { ...fora, duration: calmo ? 0 : .22, ease: 'power2.in', onComplete: () => { d.close(); d.remove(); aoFechar?.(); ok(); } });
+    gsap.to(corpo, { ...fora, duration: calmo ? 0 : .22, ease: 'power2.in', onComplete: () => { const b = $('.balao', d); if (b) { (pilha.at(-1)?.el || document.body).append(b); b.showPopover?.(); } d.close(); d.remove(); aoFechar?.(); ok(); } });
   });
   f.fechar = () => f.saindo ||= new Promise((ok) => { f.ok = ok; pilha.at(-1) === f ? history.back() : ok(); });
   pilha.push(f);
@@ -327,6 +328,8 @@ function ligarSeg(el, ao) {
     mover(true);
     ao?.(b.dataset.v);
   });
+  /** Escolhe por fora, sem avisar. */
+  return (v) => { $$('button', el).forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === v)); el.dataset.valor = v; mover(true); };
 }
 
 /* Número que corre até o novo valor */

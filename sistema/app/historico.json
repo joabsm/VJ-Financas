@@ -1,0 +1,224 @@
+[
+    {
+        "versao": "1.12.1",
+        "data": "2026-12-27",
+        "itens": [
+            "Pendentes do dia ao abrir o VJ: pagar, lembrar depois ou não mostrar mais (Ajustes, Lembretes)",
+            "Pagamento parcial: o que falta continua pendente, com a data que você escolher",
+            "Na confirmação, mude o valor para mais ou para menos e escolha se as próximas também mudam",
+            "Previsto x realizado no relatório, no PDF e no Excel: o que aumentou e o que baixou",
+            "Conta fixa mostra as últimas vezes em barras",
+            "Sobre, em Ajustes: versão e histórico de alterações"
+        ]
+    },
+    {
+        "versao": "1.12.0",
+        "data": "2026-12-27",
+        "itens": [
+            "Toque no valor de um lançamento e mude numa calculadora, sem o teclado do celular",
+            "A bolinha pede confirmação e deixa escolher o dia do pagamento",
+            "Tocar em um lançamento abre para ver; o lápis ao lado da lixeira edita",
+            "Listas de escolha refeitas, com ícone, cor, saldo e busca"
+        ]
+    },
+    {
+        "versao": "1.11.0",
+        "data": "2026-12-25",
+        "itens": [
+            "Toque no saldo e veja de onde ele vem: abertura, saldo alterado e cada movimento",
+            "Quando fica negativo, mostra o dia, o lançamento que causou e como acertar",
+            "Correção: apagar um lançamento deixava o saldo inicial errado",
+            "Próximos meses: saldo previsto para 6 ou 12 meses e a pergunta \"E se eu comprar?\"",
+            "Lançar numa frase: \"mercado 120 no Nubank ontem\"",
+            "Fechamento do mês, com quem pagou o quê e o que subiu",
+            "Notificação quando a outra pessoa lança e quando o orçamento está acabando"
+        ]
+    },
+    {
+        "versao": "1.10.1",
+        "data": "2026-12-24",
+        "itens": [
+            "Correção: fotos de perfil voltaram a aparecer"
+        ]
+    },
+    {
+        "versao": "1.10.0",
+        "data": "2026-12-24",
+        "itens": [
+            "Suporte: cada erro mostra um código e um botão para avisar, já com a tela, a hora e o aparelho",
+            "Print na conversa, com partes cobertas antes de enviar",
+            "Notificação quando o suporte responde e quando a correção sai",
+            "Administração: página Falhas, andamento das conversas, respostas prontas e situação técnica de cada usuário"
+        ]
+    },
+    {
+        "versao": "1.9.1",
+        "data": "2026-12-24",
+        "itens": [
+            "Correção: o aplicativo instalado acompanha a mudança de endereço"
+        ]
+    },
+    {
+        "versao": "1.9.0",
+        "data": "2026-12-24",
+        "itens": [
+            "Pessoal no Conjunto: seus lançamentos vão sozinhos para o Conjunto, do jeito que você escolher",
+            "Chave em cada lançamento para enviar ou não",
+            "Administração: aplicativo separado, com ícone próprio"
+        ]
+    },
+    {
+        "versao": "1.8.0",
+        "data": "2026-12-24",
+        "itens": [
+            "Telas novas para o computador, usando a tela toda",
+            "Lançamentos em tabela, com calendário, filtros e totais",
+            "Montar o orçamento pela média de 3 meses",
+            "Histórico de 6 meses em cada categoria",
+            "Atalhos: N lança, / busca, setas trocam o mês"
+        ]
+    },
+    {
+        "versao": "1.7.1",
+        "data": "2026-12-23",
+        "itens": [
+            "Correção: apagar a conta dava erro",
+            "Correção: lembretes enviados pelo servidor",
+            "Administração: gerar Pix pelo painel e lista de falhas"
+        ]
+    },
+    {
+        "versao": "1.7.0",
+        "data": "2026-12-23",
+        "itens": [
+            "Pix pelo Mercado Pago com confirmação automática",
+            "Aviso de renovação da assinatura por notificação",
+            "Termos de uso e privacidade, com aceite",
+            "Apagar a conta por completo, com código por notificação",
+            "Administração: página Pix com cobranças, conferir, enviar, cancelar e devolver"
+        ]
+    },
+    {
+        "versao": "1.6.0",
+        "data": "2026-12-23",
+        "itens": [
+            "Importar extrato do banco em OFX ou CSV, com lista para conferir",
+            "Comprovantes em cada lançamento: foto, imagem ou PDF",
+            "Lembretes de vencimento com notificação",
+            "Compartilhar comprovante ou extrato de outro aplicativo direto para o VJ"
+        ]
+    },
+    {
+        "versao": "1.5.0",
+        "data": "2026-12-23",
+        "itens": [
+            "A dois: quem pagou, a parte de cada um e quem paga a quem",
+            "Divisão pela renda, meio a meio ou por porcentagem",
+            "Acerto entre vocês, total ou parcial, com transferência entre contas",
+            "Contas e cartões podem ter dono"
+        ]
+    },
+    {
+        "versao": "1.4.0",
+        "data": "2026-12-23",
+        "itens": [
+            "Relatórios por mês, 3 meses, 6 meses, ano ou datas escolhidas",
+            "Comparação entre dois meses, categoria por categoria",
+            "Exportar em PDF e Excel"
+        ]
+    },
+    {
+        "versao": "1.3.2",
+        "data": "2026-12-23",
+        "itens": [
+            "Administração: a ativação mostra qual campo está errado e permite criar nova senha"
+        ]
+    },
+    {
+        "versao": "1.3.1",
+        "data": "2026-12-23",
+        "itens": [
+            "Correção: a atualização ajusta o banco antes de concluir"
+        ]
+    },
+    {
+        "versao": "1.3.0",
+        "data": "2026-12-23",
+        "itens": [
+            "Suporte com conversa dentro do aplicativo",
+            "Assinatura com Pix",
+            "Administração: usuários, suporte, planos e assinaturas, com senha e código do celular"
+        ]
+    },
+    {
+        "versao": "1.2.0",
+        "data": "2026-12-22",
+        "itens": [
+            "Orçamento por categoria, com aviso ao chegar perto do limite",
+            "Objetivos com prazo e previsão de chegada",
+            "Guardar e retirar dinheiro, uma vez ou todo mês",
+            "Menu Mais no celular"
+        ]
+    },
+    {
+        "versao": "1.1.1",
+        "data": "2026-12-22",
+        "itens": [
+            "Correção: botão Salvar ficava com texto por cima"
+        ]
+    },
+    {
+        "versao": "1.1.0",
+        "data": "2026-12-22",
+        "itens": [
+            "Cartões de crédito com limite, fatura e parcelas",
+            "Pagar a fatura inteira ou uma parte"
+        ]
+    },
+    {
+        "versao": "1.0.5",
+        "data": "2026-12-22",
+        "itens": [
+            "PIN de 4 números ao abrir",
+            "Foto de perfil"
+        ]
+    },
+    {
+        "versao": "1.0.4",
+        "data": "2026-12-22",
+        "itens": [
+            "Correção: lançamentos em datas futuras voltaram a salvar",
+            "O aviso mostra em que mês foi salvo"
+        ]
+    },
+    {
+        "versao": "1.0.3",
+        "data": "2026-12-22",
+        "itens": [
+            "Número de parcelas centralizado"
+        ]
+    },
+    {
+        "versao": "1.0.2",
+        "data": "2026-12-22",
+        "itens": [
+            "Recarregamento mais estável depois de atualizar",
+            "Ajustes de espaço em telas pequenas e no tablet"
+        ]
+    },
+    {
+        "versao": "1.0.1",
+        "data": "2026-12-22",
+        "itens": [
+            "Lançamentos de hoje aparecem primeiro na lista",
+            "Próximos lançamentos ficam separados no fim"
+        ]
+    },
+    {
+        "versao": "1.0.0",
+        "data": "2026-12-22",
+        "itens": [
+            "Primeira versão: perfis Pessoal e Conjunto, contas, categorias, lançamentos e resumo do mês"
+        ]
+    }
+]

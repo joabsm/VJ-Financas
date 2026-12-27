@@ -289,6 +289,37 @@ function relatorio_pdf(array $r, array $x, array $lista): string
         $p->y += 24;
     }
 
+    // Previsto x realizado: só quando algum valor mudou
+    $z = $r['realizado'];
+    if ($z['mudou']) {
+        $c = [$E + 230, $E + 320, $E + 415, $D];
+        $secao('Previsto x realizado', 70);
+        $cab([[$E, '', 'e'], [$c[0], 'Previsto', 'd'], [$c[1], 'Realizado', 'd'], [$c[2], 'Falta', 'd'], [$c[3], 'Diferença', 'd']]);
+        $sinal = fn(int $v) => ($v > 0 ? '+' : '') . $din($v);
+        foreach (['despesa' => ['Despesas', -1], 'receita' => ['Receitas', 1]] as $k => [$nome, $bom]) {
+            $i = $z[$k];
+            $dif = $i['feito'] + $i['falta'] - $i['previsto'];
+            $p->texto($E, $p->y + 12, $nome, 'forte');
+            foreach ([$i['previsto'], $i['feito'], $i['falta']] as $n => $v) $p->texto($c[$n], $p->y + 12, $din($v), 'texto', 9.5, $T, 'd');
+            $p->texto($c[3], $p->y + 12, $dif ? $sinal($dif) : '', 'forte', 9.5, $dif * $bom > 0 ? '#007A53' : $R, 'd');
+            $p->y += 17;
+            $p->linha([[$E, $p->y], [$D, $p->y]], $F, .4);
+        }
+        $p->y += 8;
+        $topoP = fn() => $cab([[$E, 'O que mudou', 'e'], [$c[1], 'Previsto', 'd'], [$c[2], 'Realizado', 'd'], [$c[3], 'Diferença', 'd']]);
+        $topoP();
+        foreach (array_slice($z['mudou'], 0, 15) as $i) {
+            if ($falta(17)) { $nova(); $topoP(); }
+            $p->texto($E, $p->y + 12, $i['descricao'], 'texto', 9.5, $T, 'e', 200);
+            $p->texto($c[1], $p->y + 12, $din($i['valor'] - $i['dif']), 'texto', 9.5, $S, 'd');
+            $p->texto($c[2], $p->y + 12, $din($i['valor']), 'texto', 9.5, $T, 'd');
+            $p->texto($c[3], $p->y + 12, $sinal($i['dif']), 'forte', 9.5, ($i['dif'] > 0) === ($i['tipo'] === 'receita') ? '#007A53' : $R, 'd');
+            $p->y += 17;
+            $p->linha([[$E, $p->y], [$D, $p->y]], $F, .4);
+        }
+        $p->y += 24;
+    }
+
     // De onde saiu
     if ($r['origens']) {
         $secao('De onde saiu', 40);

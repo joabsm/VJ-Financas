@@ -71,7 +71,7 @@ function r_previsao(array $d, array $u, int $perfil): array
 /** Média mensal do que se gasta fora de fixos e parcelas: até 3 meses fechados, ou o mês atual depois de uma semana de uso. */
 function previsao_media(int $perfil, string $in): int
 {
-    $q = "FROM lancamentos WHERE perfil_id=? AND excluido=0 AND tipo='despesa' AND especie='' AND serie_id IS NULL AND espelho_serie IS NULL AND conta_id IN ($in)";
+    $q = "FROM lancamentos WHERE perfil_id=? AND excluido=0 AND tipo='despesa' AND especie='' AND serie_id IS NULL AND espelho_serie IS NULL AND NOT EXISTS (SELECT 1 FROM lancamentos o WHERE o.id=lancamentos.parte_de AND (o.serie_id IS NOT NULL OR o.espelho_serie IS NOT NULL)) AND conta_id IN ($in)";
     $primeiro = (string)um("SELECT MIN(data) FROM lancamentos WHERE perfil_id=? AND excluido=0 AND tipo<>'transferencia'", [$perfil]);
     if ($primeiro === '') return 0;
     $atual = date('Y-m');

@@ -127,6 +127,7 @@ function r_relatorio(array $d, array $u, int $perfil): array
         'totais' => ['receitas' => $soma($cat, 'receita'), 'despesas' => $soma($cat, 'despesa'), 'saldo_inicial' => $saldos[0], 'saldo' => end($saldos)],
         'antes' => ['receitas' => $soma($ant, 'receita'), 'despesas' => $soma($ant, 'despesa')],
         'meses' => $meses,
+        'realizado' => realizado($perfil, $de, $ate),
         // Um mês só: a curva do gasto contra a do período de comparação.
         'dias' => $n === 1 ? ['agora' => rel_acumulado($perfil, $de, $pago ? max($de, min($ate, hoje())) : $ate, $pago), 'antes' => rel_acumulado($perfil, $ade, $aate, $pago)] : null,
         'categorias' => ['despesa' => rel_juntar($cat['despesa'], $ant['despesa']), 'receita' => rel_juntar($cat['receita'], $ant['receita'])],

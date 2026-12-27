@@ -136,7 +136,7 @@ function relatorio_planilha(array $r, array $x, array $lista): string
     $p->folha('Categorias', [12, 26, 24, 17, 11, 22, 17], $l, 1, true);
 
     // Lançamentos
-    $l = [[['cab', 'Data'], ['cab', 'Tipo'], ['cab', 'Descrição'], ['cab', 'Categoria'], ['cab', 'Subcategoria'], ['cab', 'Conta ou cartão'], ['cab_d', 'Valor'], ['cab', 'Situação'], ['cab', 'Lançado para'], ['cab', 'Parcela'], ['cab', 'Observação']]];
+    $l = [[['cab', 'Data'], ['cab', 'Tipo'], ['cab', 'Descrição'], ['cab', 'Categoria'], ['cab', 'Subcategoria'], ['cab', 'Conta ou cartão'], ['cab_d', 'Valor'], ['cab', 'Situação'], ['cab', 'Lançado para'], ['cab', 'Parcela'], ['cab', 'Observação'], ['cab_d', 'Previsto'], ['cab_d', 'Diferença']]];
     $pes = $x['dois']['pessoas'] ?? [];
     $nome = fn(int $id) => explode(' ', array_column($pes, 'nome', 'id')[$id] ?? 'Os dois')[0];
     if ($pes) array_push($l[0], ['cab', 'Quem pagou'], ['cab_d', 'Parte de ' . $nome($pes[0]['id'])], ['cab_d', 'Parte de ' . $nome($pes[1]['id'])]);
@@ -147,12 +147,13 @@ function relatorio_planilha(array $r, array $x, array $lista): string
         $tr = $i['tipo'] === 'transferencia';
         $l[] = [['data', Planilha::data($i['ref'])], ['texto', ['receita' => 'Receita', 'despesa' => 'Despesa', 'transferencia' => 'Transferência'][$i['tipo']]], ['texto', $i['descricao']], ['texto', $tr ? '' : ($pai['nome'] ?? $c['nome'])], ['texto', $pai ? $c['nome'] : ''],
             ['texto', $conta . ($tr ? ' para ' . ($x['nomes']['contas'][$i['conta_destino_id']]['nome'] ?? '') : '')], ['din', $v((int)$i['valor'])], ['texto', $i['pago'] ? ($i['tipo'] === 'receita' ? 'Recebido' : 'Pago') : 'Pendente'], ['data', Planilha::data($i['data'])],
-            ['texto', $i['repeticao'] === 'parcelada' ? "{$i['numero']} de {$i['total']}" : ($i['repeticao'] === 'fixa' ? 'Fixa' : '')], ['texto', (string)$i['obs']]];
+            ['texto', $i['repeticao'] === 'parcelada' ? "{$i['numero']} de {$i['total']}" : ($i['repeticao'] === 'fixa' ? 'Fixa' : '')], ['texto', (string)$i['obs']],
+            ...($tr || $i['especie'] !== '' ? [['texto', ''], ['texto', '']] : [['din', $v($pv = $i['previsto'] === null ? (int)$i['valor'] : $i['previsto'] - (int)$i['parcial'])], ['din', $v((int)$i['valor'] - $pv), 'G' . ($n = count($l) + 1) . "-L$n"]])];
         if ($pes) {
             [$q, $pt] = $x['dois']['linhas'][$i['id']] ?? [null, null];
             array_push($l[array_key_last($l)], ['texto', $q === null ? '' : $nome($q)], ['din', $pt ? $v($pt[0]) : ''], ['din', $pt ? $v($pt[1]) : '']);
         }
     }
-    $p->folha('Lançamentos', [12, 14, 38, 22, 20, 28, 16, 12, 14, 11, 34, ...($pes ? [14, 17, 17] : [])], $l, 1, true);
+    $p->folha('Lançamentos', [12, 14, 38, 22, 20, 28, 16, 12, 14, 11, 34, 16, 14, ...($pes ? [14, 17, 17] : [])], $l, 1, true);
     return $p->gerar();
 }

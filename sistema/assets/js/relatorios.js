@@ -54,6 +54,8 @@ TELAS.relatorios = async (el, _, mudou) => {
     else if (x('[data-rotulo]')) { if (REL.tipo === 'datas') escolherDatas(); else pegarMes(VJ.mes, (m) => { VJ.mes = m; VJ.atualizar(); }); }
     else if ((b = x('[data-lado]'))) pegarMes(REL[b.dataset.lado], (m) => { REL[b.dataset.lado] = m; VJ.atualizar(); });
     else if (x('[data-exportar]')) exportar();
+    else if (x('[data-realizado]')) abrirRealizado();
+    else if ((b = x('[data-mudou]'))) abrirPorId(Number(b.dataset.mudou));
     else if ((b = x('[data-g]'))) abrirGrupo(b.dataset.t, Number(b.dataset.g));
     else if ((b = x('[data-ver-mes]'))) { VJ.mes = b.dataset.verMes; REL.tipo = 'mes'; scrollTo({ top: 0, behavior: calmo ? 'auto' : 'smooth' }); VJ.atualizar(); }
   };
@@ -97,6 +99,7 @@ function corpoRel(el, r, comp) {
   por(el, html`<div class="folga">
       ${varios && html`<section class="bloco"><header><h2>Receitas e despesas</h2><div class="legenda lado"><div style="--c:var(--g-receita)">Receitas</div><div style="--c:var(--g-despesa)">Despesas</div></div></header><div class="papel graf" data-graf="pares"></div></section>`}
       ${r.dias && r.dias.agora.concat(r.dias.antes).some((v) => v > 0) && html`<section class="bloco"><header><h2>Gasto acumulado</h2><div class="legenda lado"><div style="--c:var(--g-despesa)">${comp ? B : mesCurto(r.de)}</div><div style="--c:var(--cinza)">${comp ? A : mesCurto(r.antes_de)}</div></div></header><div class="papel graf" data-graf="dias"></div></section>`}
+      ${!comp && blocoRealizado(r.realizado)}
       ${grupo('despesa', comp ? 'Despesas' : 'Despesas por categoria')}${mesesTab}</div>
     <div class="folga">
       ${varios && html`<section class="bloco"><header><h2>Saldo</h2></header><div class="papel graf" data-graf="saldo"></div></section>`}
@@ -108,6 +111,40 @@ function corpoRel(el, r, comp) {
   if (g('dias')) graficoLinhas(g('dias'), [{ nome: comp ? A : mesCurto(r.antes_de), v: r.dias.antes, cor: 'var(--cinza)' }, { nome: comp ? B : mesCurto(r.de), v: r.dias.agora, cor: 'var(--g-despesa)', forte: true }], { zero: true, marca: (i) => i + 1, titulo: (i) => `Dia ${i + 1}`, rotulos: [0, 4, 9, 14, 19, 24, Math.max(r.dias.agora.length, r.dias.antes.length) - 1] });
   if (g('saldo')) graficoLinhas(g('saldo'), [{ nome: 'Saldo', v: r.meses.map((m) => m.saldo), cor: 'var(--g1)', forte: true, area: true }], { marca: (i) => mesCurto(r.meses[i].mes), titulo: (i) => nomeMes(r.meses[i].mes) });
   if ($('.maiores', el)) ligarLancs($('.maiores', el), r.maiores);
+}
+
+/* ---------- previsto x realizado ---------- */
+const linhaMudou = (l) => { const c = nomeRel(l.categoria_id || 0); return html`<button type="button" class="item" data-mudou="${l.id}">${disco(c.icone, c.cor)}<span class="meio"><b>${l.descricao}</b><span class="sub"><span class="fixo">${curta(l.data)}</span><span class="n">${num(l.valor - l.dif)} ${new Trecho('&rsaquo;')} ${num(l.valor)}</span></span></span><span class="fim">${seloDif(l.dif, l.tipo)}</span></button>`; };
+const linhaFixa = (x) => { const c = nomeRel(x.categoria_id || 0); return html`<button type="button" class="item" data-mudou="${x.id}">${disco(c.icone, c.cor)}<span class="meio"><b>${x.descricao}</b><span class="sub"><span class="n">${num(x.antes)}</span><span class="fixo">${mesCurto(x.antes_em)}</span>${new Trecho('&rsaquo;')}<span class="n">${num(x.valor)}</span><span class="fixo">${mesCurto(x.em)}</span></span></span><span class="fim">${varia(x.valor, x.antes, x.tipo === 'receita' ? 1 : -1) || seloDif(x.valor - x.antes, x.tipo)}</span></button>`; };
+/** Barra: o que já saiu, o que falta e a marca de onde estava previsto chegar. */
+function quadroRealizado(z) {
+  return [['despesa', 'Despesas'], ['receita', 'Receitas']].filter(([t]) => z[t].previsto > 0 || z[t].feito > 0 || z[t].falta > 0).map(([t, nome]) => {
+    const x = z[t], fim = x.feito + x.falta, max = Math.max(x.previsto, fim, 1), pc = (v) => Math.max(0, v) / max * 100;
+    return html`<div class="real-l" style="--c:var(--g-${t})"><div class="topo-r"><b>${nome}</b>${seloDif(fim - x.previsto, t)}</div>
+      <div class="barra-r"><i style="width:${pc(x.feito)}%"></i><i class="falta" style="width:${pc(x.falta)}%"></i><em style="left:${pc(x.previsto)}%"></em></div>
+      <dl><div><dt><i class="risca"></i>Previsto</dt><dd>${din(x.previsto)}</dd></div><div><dt><i></i>Realizado</dt><dd>${din(x.feito)}</dd></div><div><dt><i class="falta"></i>Falta</dt><dd>${din(x.falta)}</dd></div></dl></div>`;
+  });
+}
+function blocoRealizado(z) {
+  const q = quadroRealizado(z), ls = [...z.mudou.slice(0, 3).map(linhaMudou), ...(z.mudou.length ? [] : z.fixas.slice(0, 3).map(linhaFixa))];
+  if (!q.length) return '';
+  return html`<section class="bloco"><header><h2>Previsto x realizado</h2>${(z.mudou.length > 0 || z.fixas.length > 0) && html`<button type="button" class="bt texto" data-realizado>Ver tudo</button>`}</header><div class="papel real">${q}${ls.length > 0 && html`<div class="mudou-l">${ls}</div>`}</div></section>`;
+}
+function abrirRealizado() {
+  const { dados } = relAberto;
+  let z = relAberto.r.realizado;
+  const f = folha('Previsto x realizado', '', { aoFechar: () => removeEventListener('vj-mudou', refazer) });
+  const ver = () => {
+    const soma = (t, k) => z[t][k], lista = (nome, l, linha) => l.length > 0 && html`<section class="bloco"><header><h2>${nome}</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${l.map(linha)}</div></section>`;
+    por($('.rolagem', f.el), html`<div class="forma" style="gap:20px"><div class="papel real" style="box-shadow:0 0 0 1px var(--traco)">${quadroRealizado(z)}</div>
+      ${(soma('despesa', 'subiu') > 0 || soma('despesa', 'baixou') > 0) && html`<div class="dupla subiu-b"><div><small>${ic('arrow-up', 'despesa')}Aumentou</small>${din(soma('despesa', 'subiu'))}</div><div><small>${ic('arrow-down', 'receita')}Baixou</small>${din(soma('despesa', 'baixou'))}</div></div>`}
+      ${lista('Despesas que mudaram', z.mudou.filter((l) => l.tipo === 'despesa'), linhaMudou)}${lista('Receitas que mudaram', z.mudou.filter((l) => l.tipo === 'receita'), linhaMudou)}${lista('Contas fixas', z.fixas, linhaFixa)}
+      ${!z.mudou.length && !z.fixas.length && html`<div class="vazio">Tudo saiu como previsto</div>`}</div>`);
+  };
+  const refazer = async () => { if (f.saindo) return; try { z = (await pedir('relatorio', dados)).realizado; ver(); } catch { /* fica como estava */ } };
+  ver();
+  addEventListener('vj-mudou', refazer);
+  f.el.addEventListener('click', (e) => { const b = e.target.closest('[data-mudou]'); if (b) abrirPorId(Number(b.dataset.mudou)); });
 }
 
 /* ---------- escolher ---------- */

@@ -13,7 +13,7 @@ function lembretes_config(array $u): array
 {
     $c = json_decode((string)($u['lembretes'] ?? ''), true) ?: [];
     return ['antes' => in_array($c['antes'] ?? 1, LEMBRETE_DIAS, true) ? $c['antes'] ?? 1 : 1, 'receitas' => (bool)($c['receitas'] ?? false), 'valores' => (bool)($c['valores'] ?? true),
-        'outra' => (bool)($c['outra'] ?? true), 'orcamento' => (bool)($c['orcamento'] ?? true)];
+        'outra' => (bool)($c['outra'] ?? true), 'orcamento' => (bool)($c['orcamento'] ?? true), 'abrir' => (bool)($c['abrir'] ?? true)];
 }
 /** O que vence dos últimos 3 dias até daqui a $dias, em todos os perfis da pessoa. */
 function lembretes_itens(array $u, int $dias = 35): array
@@ -42,9 +42,10 @@ function r_lembretes(array $d, array $u): array
 }
 function r_lembretes_salvar(array $d, array $u): array
 {
-    $c = lembretes_config(['lembretes' => json_encode(['antes' => numero($d, 'antes'), 'receitas' => !empty($d['receitas']), 'valores' => !empty($d['valores']),
-        // Aplicativo antigo não manda estas duas: fica como estava.
-        'outra' => array_key_exists('outra', $d) ? !empty($d['outra']) : lembretes_config($u)['outra'], 'orcamento' => array_key_exists('orcamento', $d) ? !empty($d['orcamento']) : lembretes_config($u)['orcamento']])]);
+    $novo = ['antes' => numero($d, 'antes'), 'receitas' => !empty($d['receitas']), 'valores' => !empty($d['valores'])];
+    // Aplicativo antigo não manda estas: fica como estava.
+    foreach (['outra', 'orcamento', 'abrir'] as $k) $novo[$k] = array_key_exists($k, $d) ? !empty($d[$k]) : lembretes_config($u)[$k];
+    $c = lembretes_config(['lembretes' => json_encode($novo)]);
     alterar('usuarios', ['lembretes' => $u['lembretes'] = json_encode($c)], 'id=?', [$u['id']]);
     return r_lembretes($d, $u);
 }

@@ -185,7 +185,7 @@ function usuario_apagar(int $id): void
         }
         $prints = array_column(linhas("SELECT DISTINCT c.id FROM chamados c JOIN mensagens m ON m.chamado_id=c.id AND m.anexo<>'' WHERE c.usuario_id=?", [$id]), 'id');
         q('DELETE m FROM mensagens m JOIN chamados c ON c.id=m.chamado_id WHERE c.usuario_id=?', [$id]);
-        foreach (['falha_casos', 'perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas', 'avisos', 'novidades', 'fechamentos'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
+        foreach (['falha_casos', 'perfil_membros', 'sessoes', 'digitais', 'fotos', 'convites', 'desafios', 'chamados', 'assinaturas', 'avisos', 'novidades', 'fechamentos', 'pendentes_ocultos'] as $t) q("DELETE FROM `$t` WHERE usuario_id=?", [$id]);
         q('UPDATE saldos SET usuario_id=NULL WHERE usuario_id=?', [$id]);
         q("DELETE FROM pagamentos WHERE usuario_id=? AND situacao IN ('conferir', 'recusado')", [$id]);
         q("UPDATE pagamentos SET nome='Conta apagada' WHERE usuario_id=?", [$id]);

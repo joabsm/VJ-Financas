@@ -52,13 +52,13 @@ const Lembretes = {
     try { localStorage.vjAviso = marca; } catch { /* segue */ }
   },
   /** Ao abrir: atualiza a agenda, avisa os outros aparelhos ou pede a permissão. */
-  async abrir() {
+  async abrir(antes) {
     if (!this.pode()) return;
     let quis; try { quis = localStorage.vjLembretes; } catch { /* segue */ }
     if (Notification.permission === 'granted' && !quis) this.marcar(true);
     if (this.ligado()) { try { await this.guardar(); } catch { /* fica a agenda anterior */ } }
-    else if (Notification.permission === 'default') this.convidar();
     pedir('avisos_enviar').catch(() => {});
+    if (Notification.permission === 'default') { await antes; this.convidar(); }
   },
   convidar() {
     let v = {}; try { v = JSON.parse(localStorage.vjConvite || '{}'); } catch { /* segue */ }
@@ -96,6 +96,7 @@ async function abrirLembretes() {
       <div class="papel" style="box-shadow:0 0 0 1px var(--traco)"><label class="item" style="cursor:pointer">${disco('bell', '#E8743B', 'p')}<span class="meio"><b>Neste aparelho</b>${(preso || !pode) && html`<span class="sub"><span>${preso ? 'Bloqueadas no navegador' : 'Este navegador não avisa'}</span></span>`}</span><input type="checkbox" class="chave" data-liga ${on && new Trecho('checked')} ${(preso || !pode) && new Trecho('disabled')}></label>
         ${on && !Lembretes.instalado() && VJ.instalar && html`<button type="button" class="item" data-instalar>${disco('device-mobile', '#00A96B', 'p')}<span class="meio"><b>Instalar aplicativo</b></span>${ic('caret-right')}</button>`}
         ${on && html`<button type="button" class="item" data-teste>${disco('bell-ringing', '#64748B', 'p')}<span class="meio"><b>Testar</b></span>${ic('caret-right')}</button>`}</div>
+      <div class="papel" style="box-shadow:0 0 0 1px var(--traco)"><label class="item" style="cursor:pointer">${disco('clock', '#3B6FE0', 'p')}<span class="meio"><b>Pendentes ao abrir</b></span><input type="checkbox" class="chave" data-op="abrir" ${c.abrir && new Trecho('checked')}></label></div>
       <label class="campo"><span>Avisar</span><select data-antes>${ANTES.map(([v, n]) => html`<option value="${v}" ${v === c.antes && new Trecho('selected')}>${n}</option>`)}</select></label>
       <div><label class="marcar"><span>Mostrar o valor</span><input type="checkbox" class="chave" data-op="valores" ${c.valores && new Trecho('checked')}></label><label class="marcar"><span>Receitas a receber</span><input type="checkbox" class="chave" data-op="receitas" ${c.receitas && new Trecho('checked')}></label>${dupla() && html`<label class="marcar"><span>Quando ${primeiro(dupla().membros.find((m) => m.id !== VJ.e.eu.id))} lançar</span><input type="checkbox" class="chave" data-op="outra" ${c.outra && new Trecho('checked')}></label><label class="marcar"><span>Orçamento do Conjunto acabando</span><input type="checkbox" class="chave" data-op="orcamento" ${c.orcamento && new Trecho('checked')}></label>`}</div>
       ${prox.length > 0 && html`<section class="bloco"><header><h2>Próximos</h2></header><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${prox.map((i) => html`<div class="item">${disco(...({ fatura: ['credit-card', '#1F3F8F'], receita: ['hand-coins', '#00A96B'], assinatura: ['crown-simple', '#D9A21B'], teste: ['crown-simple', '#D9A21B'] }[i.t] || ['calendar-blank', '#E8743B']), 'p')}<span class="meio"><b>${i.n}</b><span class="sub"><span class="fixo">${i.d <= somaDia(hoje(), 1) ? nomeDia(i.d) : curta(i.d)}</span>${i.c && html`<span>${i.c}</span>`}</span></span><span class="fim">${i.v > 0 && din(i.v)}</span></div>`)}</div></section>`}</div>`);
@@ -107,7 +108,7 @@ async function abrirLembretes() {
       if (t.matches('[data-liga]')) { const ok = t.checked ? await Lembretes.ligar() : (await Lembretes.desligar(), true); avisar(!ok ? 'As notificações ficaram bloqueadas' : t.checked ? 'Lembretes ativados' : 'Lembretes desativados', { ruim: !ok }); ver(); if (VJ.tela === 'ajustes') TELAS.ajustes($('#tela')); }
       if (t.matches('[data-antes]') || t.matches('[data-op]')) {
         const op = (n) => $(`[data-op=${n}]`, f.el).checked;
-        r = await pedir('lembretes_salvar', { antes: Number($('[data-antes]', f.el).value), valores: op('valores'), receitas: op('receitas'), ...(dupla() && { outra: op('outra'), orcamento: op('orcamento') }) });
+        r = await pedir('lembretes_salvar', { antes: Number($('[data-antes]', f.el).value), valores: op('valores'), receitas: op('receitas'), abrir: op('abrir'), ...(dupla() && { outra: op('outra'), orcamento: op('orcamento') }) });
         ver(); await Lembretes.guardar(r);
       }
     } catch (x) { falhou(x); ver(); }
