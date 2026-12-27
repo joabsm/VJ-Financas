@@ -11,7 +11,7 @@ const ROTAS = [
     'vinculo' => 1, 'vinculo_convidar' => 1, 'vinculo_cancelar' => 1, 'vinculo_desfazer' => 1, 'convite_aceitar' => 1,
     'apagar_codigo' => 1, 'eu_apagar' => 1, 'termos_aceitar' => 1, 'suporte' => 1, 'suporte_ver' => 1, 'suporte_enviar' => 1, 'suporte_print' => 1, 'avisos_suporte' => 1, 'avisos_novos' => 1, 'assinatura' => 1, 'assinatura_avisar' => 1, 'pix_gerar' => 1, 'pix_ver' => 1,
     'lembretes' => 1, 'lembretes_salvar' => 1, 'aviso_ligar' => 1, 'aviso_desligar' => 1, 'avisos_enviar' => 1,
-    'resumo' => 2, 'lancamentos' => 2, 'lancamento' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
+    'resumo' => 2, 'lancamentos' => 2, 'lancamento' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_valor' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
     'extrato' => 2, 'extrato_ler' => 2, 'extrato_salvar' => 2, 'extrato_desfazer' => 2, 'extrato_saldo' => 2,
     'comprovantes' => 2, 'comprovante_salvar' => 2, 'comprovante_ver' => 2, 'comprovante_apagar' => 2,
     'dois' => 2, 'dois_regra' => 2, 'dois_regra_apagar' => 2, 'dois_item' => 2, 'dois_acertar' => 2, 'dois_acerto_apagar' => 2,

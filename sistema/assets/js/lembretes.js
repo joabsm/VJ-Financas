@@ -123,7 +123,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 /** Resposta do suporte: vai para a conversa, depois do PIN se estiver trancado. */
 async function irDoAviso(hash) { if (destrancando) await destrancando; if (VJ.e.dentro && hash) location.hash = hash; }
 /** Leva ao que venceu; "Já paguei" marca como pago com opção de desfazer. */
-async function abrirDoAviso({ id = '', p, pagar: quer }) {
+async function abrirDoAviso({ id = '', p, pagar: quer, editar }) {
   if (destrancando) await destrancando;
   if (!VJ.e.dentro) return;
   p = Number(p);
@@ -138,6 +138,6 @@ async function abrirDoAviso({ id = '', p, pagar: quer }) {
       await mudar('lancamento_pagar', { id: n, pago: true });
       return avisar(`${l.descricao}: ${l.tipo === 'receita' ? 'recebido' : 'pago'}`, { acao: 'Desfazer', aoTocar: () => mudar('lancamento_pagar', { id: n, pago: false }).catch(falhou) });
     }
-    lancar(l);
+    editar ? lancar(l) : abrirLancamento(l);
   } catch (e) { falhou(e); }
 }

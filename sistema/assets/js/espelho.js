@@ -6,7 +6,7 @@ const meuPessoal = () => VJ.e.perfis.find((p) => p.tipo === 'pessoal');
 const membro = (id) => perfilAtual().membros.find((m) => m.id === id);
 const donoDaqui = (id) => id === VJ.e.eu.id;
 const nomeConta = (c) => { const d = c.espelho && membro(c.dono_id); return d ? `${c.nome} (${primeiro(d)})` : c.nome; };
-const irAoPessoal = (id) => abrirDoAviso({ id, p: meuPessoal().id });
+const irAoPessoal = (id, editar) => abrirDoAviso({ id, p: meuPessoal().id, editar });
 
 /** Este lançamento segue para o Conjunto pelas regras escolhidas? */
 function segue({ tipo, conta_id, conta_destino_id, cartao_id, categoria_id, mes }) {
@@ -41,7 +41,7 @@ function abrirCopia(l) {
     await mudar('dois_item', { id: l.id, escopo, ...m.ler() });
     await f.fechar(); avisar('Salvo');
   });
-  $('[data-la]', forma)?.addEventListener('click', async () => { await f.fechar(); irAoPessoal('l' + l.espelho_de); });
+  $('[data-la]', forma)?.addEventListener('click', async () => { await f.fechar(); irAoPessoal('l' + l.espelho_de, true); });
   $('[data-fica]', forma)?.addEventListener('click', async () => {
     const escopo = l.repeticao ? await perguntar('Tirar do Conjunto', ESCOPOS) : 'este';
     if (!escopo) return;
@@ -63,7 +63,7 @@ async function abrirEspelho() {
       <div class="papel fina">${marca_('despesas', 'Despesas', o.despesas, 'arrow-down', '#C8323E')}${marca_('receitas', 'Receitas', o.receitas, 'arrow-up', '#00A96B')}${marca_('saldo', 'Saldo das contas', o.saldo, 'wallet', '#1F3F8F')}</div>
       <label class="campo"><span>A partir de</span><select name="desde">${meses.map((m) => html`<option value="${m}" ${m === o.desde && new Trecho('selected')}>${nomeMes(m)}</option>`)}<option value="" ${!o.desde && new Trecho('selected')}>Tudo</option></select></label>
       <div><span class="rotulo">Divisão em A dois</span>${seg('divide', [['nao', 'Só minhas'], ['regra', 'Dividir']], o.divide === '' ? 'regra' : 'nao')}</div>
-      <section class="bloco"><header><h2>Contas</h2></header><div class="papel fina">${r.contas.map((c) => html`<label class="item">${disco(TIPO_CONTA[c.tipo][1], c.cor, 'p')}<span class="meio"><b>${c.nome}</b></span><select data-conta="${c.id}" aria-label="${c.nome}"><option value="">Conta igual</option>${r.conjunto.map((x) => html`<option value="${x.id}" ${o.contas[c.id] === x.id && new Trecho('selected')}>Em ${x.nome}</option>`)}<option value="0" ${o.contas[c.id] === 0 && new Trecho('selected')}>Não enviar</option></select></label>`)}</div></section>
+      <section class="bloco"><header><h2>Contas</h2></header><div class="papel fina">${r.contas.map((c) => html`<label class="item">${disco(TIPO_CONTA[c.tipo][1], c.cor, 'p')}<span class="meio"><b>${c.nome}</b></span><select data-conta="${c.id}" aria-label="${c.nome}">${opcao('', 'Conta igual', o.contas[c.id] == null, { ic: 'copy', cor: '#00A96B' })}${r.conjunto.map((x) => opcao(x.id, `Em ${x.nome}`, o.contas[c.id] === x.id, caraConta(x)))}${opcao(0, 'Não enviar', o.contas[c.id] === 0, { ic: 'prohibit' })}</select></label>`)}</div></section>
       ${r.cartoes.length > 0 && html`<section class="bloco so-despesas"><header><h2>Cartões</h2></header><div class="papel fina">${r.cartoes.map((c) => html`<label class="item chave-linha" data-da-conta="${c.conta_id}">${disco('credit-card', c.cor, 'p')}<span class="meio"><b>${c.nome}</b></span><input type="checkbox" class="chave" data-cartao="${c.id}" ${!o.sem_cartoes.includes(c.id) && new Trecho('checked')}></label>`)}</div></section>`}
       <section class="bloco"><header><h2>Ficam só no Pessoal</h2></header><div class="fichas so-despesas">${cats('despesa')}</div><div class="fichas so-receitas">${cats('receita')}</div></section></div></div>
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`);

@@ -27,7 +27,7 @@ async function abrirSaldo({ conta_id: cid = 0, mes: m = VJ.mes || mesDe(hoje()) 
     const lista = [...pagos].reverse(), corte = 25;
 
     por($('.rolagem', f.el), html`<div class="forma" style="gap:20px">
-      <div class="linha-saldo"><label class="campo"><span class="so-leitor">Conta</span><select data-conta-saldo><option value="0">Todas as contas</option>${VJ.e.contas.filter((c) => !c.arquivada || c.id === cid).map((c) => html`<option value="${c.id}" ${c.id === cid && new Trecho('selected')}>${c.nome}</option>`)}</select></label>
+      <div class="linha-saldo"><label class="campo"><span class="so-leitor">Conta</span><select data-conta-saldo>${opcao(0, 'Todas as contas', !cid, { ic: 'stack', cor: '#00A96B' })}${VJ.e.contas.filter((c) => !c.arquivada || c.id === cid).map((c) => opcao(c.id, c.nome, c.id === cid, { ...caraConta(c), din: c.saldo }))}</select></label>
         <div class="mes"><button type="button" class="redondo" data-anda="-1" aria-label="Mês anterior">${ic('caret-left')}</button><b>${nomeMes(m)}</b><button type="button" class="redondo" data-anda="1" aria-label="Próximo mês">${ic('caret-right')}</button></div></div>
       ${ng && html`<section class="por-que"><div class="cab-por">${ic('warning-circle')}<span><b>${ng.quando ? html`${ng.previsto ? 'Vai ficar negativo' : 'Ficou negativo'} em ${curta(ng.quando)}` : 'Já começou negativo'}</b><small>${ng.quando ? html`De ${din(ng.antes)} para ${din(ng.depois)}` : html`Abertura de ${din(ng.abertura)}`}</small></span></div>
         ${ng.itens.map((l) => html`<button type="button" class="item" data-mov="${l.id}">${disco(...((c) => l.tipo === 'transferencia' ? ['arrows-left-right', '#2B59C3'] : [c?.icone || 'tag', c?.cor || '#7A8699'])(categoria(l.categoria_id)), 'p')}<span class="meio"><b>${l.descricao}</b>${l.cartao_id && html`<span class="sub"><span>Fatura ${cartao(l.cartao_id)?.nome}</span></span>`}</span><span class="fim">${comSinal(-l.valor)}</span></button>`)}
@@ -61,7 +61,7 @@ async function abrirSaldo({ conta_id: cid = 0, mes: m = VJ.mes || mesDe(hoje()) 
       const l = f.linhas.find((y) => String(y.id) === mv.dataset.mov);
       if (l.grupo) f.fechar().then(() => { location.hash = `#/cartoes/${l.cartao_id}/${l.fatura}`; });
       else if (l.especie === 'acerto') f.fechar().then(() => { location.hash = '#/dois'; });
-      else lancar(l);
+      else abrirLancamento(l);
     }
   });
   return f;

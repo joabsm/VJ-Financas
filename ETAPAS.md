@@ -93,3 +93,9 @@
 - Lançar numa frase: "mercado 120 no Nubank ontem", feito no próprio aparelho, sem serviço pago
 - Fechamento do mês: entrou, saiu, sobrou, quem pagou o quê, o que subiu e desceu, e a conferência de cada um
 - Notificação quando a outra pessoa lança no Conjunto e quando um orçamento chega a 80% ou passa
+
+## 13. Toques mais rápidos (1.12): pronta
+- Seletores próprios em todas as telas e no painel: ícone e cor de cada conta, cartão e categoria, saldo ou limite livre, busca nas listas longas e dias em grade
+- Bolinha pede confirmação: hoje, no vencimento ou outro dia, com o saldo da conta antes e depois; desmarcar também confirma
+- Tocar em um lançamento abre para ver; o lápis, ao lado da lixeira, é que edita
+- Tocar no valor abre uma calculadora pequena, sem o teclado do celular; em fixos e parcelados pergunta onde aplicar

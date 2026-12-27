@@ -20,7 +20,7 @@ function quemDe(l) {
   return m ? pessoa(m) : id === 0 ? html`<span class="pessoas">${ms.map((x) => pessoa(x))}</span>` : '';
 }
 const donoDe = (c) => { const ms = osDois(); return !ms || c.dono_id == null ? '' : c.dono_id ? pessoa(ms.find((m) => m.id === c.dono_id) || ms[0]) : html`<span class="pessoas">${ms.map((x) => pessoa(x))}</span>`; };
-const campoDono = (v) => osDois() && html`<label class="campo"><span>De quem é</span><select name="dono"><option value="">De quem usar</option>${osDois().map((m) => html`<option value="${m.id}" ${v === m.id && new Trecho('selected')}>${primeiro(m)}</option>`)}<option value="0" ${v === 0 && new Trecho('selected')}>Nós dois</option></select></label>`;
+const campoDono = (v) => osDois() && html`<label class="campo"><span>De quem é</span><select name="dono">${opcao('', 'De quem usar', v == null, { ic: 'user' })}${osDois().map((m) => opcao(m.id, primeiro(m), v === m.id, { pe: m.id }))}${opcao(0, 'Nós dois', v === 0, { pe: '0' })}</select></label>`;
 
 /* ---------- barra das partes: mostra a divisão e, quando é livre, vira o controle ---------- */
 const barraPartes = () => { const [a, b] = osDois(), [ca, cb] = coresDois(); return html`<div class="partes" style="--ca:${ca};--cb:${cb}"><div class="p-lado">${pessoa(a)}<span><b class="pa"></b><span class="n va"></span></span></div><div class="p-lado fim">${pessoa(b)}<span><b class="pb"></b><span class="n vb"></span></span></div><input type="range" name="parte_a" min="0" max="100" aria-label="Parte de ${primeiro(a)}"></div>`; };

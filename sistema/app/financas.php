@@ -128,12 +128,16 @@ function series_garantir(int $perfil, string $ate): void
 }
 
 /* ---------- lançamentos ---------- */
+function valor_ok(int $valor): int
+{
+    if ($valor <= 0) throw new Aviso('Informe o valor.', 'valor');
+    if ($valor > 99_999_999_999) throw new Aviso('Valor alto demais.', 'valor');
+    return $valor;
+}
 function lanc_campos(array $d, int $perfil): array
 {
     $tipo = in_array($d['tipo'] ?? '', ['receita', 'despesa', 'transferencia'], true) ? $d['tipo'] : 'despesa';
-    $valor = numero($d, 'valor');
-    if ($valor <= 0) throw new Aviso('Informe o valor.', 'valor');
-    if ($valor > 99_999_999_999) throw new Aviso('Valor alto demais.', 'valor');
+    $valor = valor_ok(numero($d, 'valor'));
     $cartao = $tipo === 'despesa' && !empty($d['cartao_id']) ? cartao_do_perfil($perfil, $d['cartao_id']) : null;
     $conta = $cartao ? ['id' => $cartao['conta_id']] : conta_do_perfil($perfil, $d['conta_id'] ?? 0);
     if ($cartao && !empty($d['estorno'])) $valor = -$valor;   // devolução na fatura
@@ -274,6 +278,28 @@ function lanc_no_lugar(int $novo, ?array $antigo): int
     if ($antigo) foreach (['comprovantes', 'importados'] as $t) alterar($t, ['lancamento_id' => $novo], 'lancamento_id=?', [$antigo['id']]);
     if ($antigo) alterar('lancamentos', ['espelho_de' => $novo], 'espelho_de=?', [$antigo['id']]);
     return $novo;
+}
+/** Muda só o valor. A data, a conta e o que já foi pago continuam como estão. */
+function r_lancamento_valor(array $d, array $u, int $perfil): array
+{
+    $l = lanc_do_perfil($perfil, $d['id'] ?? 0);
+    acerto_travar($l);
+    espelho_travar($l);
+    if ($l['especie'] !== '') throw new Aviso('O valor deste muda pela fatura.');
+    $valor = valor_ok(numero($d, 'valor'));
+    if ($l['valor'] < 0) $valor = -$valor;   // devolução na fatura continua devolução
+    $escopo = $l['serie_id'] && in_array($d['escopo'] ?? '', ['proximos', 'todos'], true) ? $d['escopo'] : 'este';
+    transacao(function () use ($l, $valor, $escopo) {
+        $novo = ['valor' => $valor, 'alterado_em' => agora()];
+        alterar('lancamentos', $novo, 'id=?', [$l['id']]);
+        if ($escopo === 'este') return;
+        alterar('lancamentos', $novo, 'serie_id=? AND excluido=0' . ($escopo === 'proximos' ? ' AND numero>' . (int)$l['numero'] : ''), [$l['serie_id']]);
+        alterar('series', ['valor' => $valor], 'id=?', [$l['serie_id']]);
+    });
+    $mes = substr($l['ref'], 0, 7);
+    $alerta = $l['tipo'] === 'despesa' && $l['categoria_id'] ? orcamento_alerta($perfil, (int)$l['categoria_id'], $mes) : null;
+    novidade_orcamento($perfil, (int)$u['id'], $alerta, $mes);
+    return cadastro($perfil) + ['alerta' => $alerta];
 }
 function r_lancamento_pagar(array $d, array $u, int $perfil): array
 {

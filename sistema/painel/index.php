@@ -50,7 +50,7 @@ header('Cache-Control: no-store');
 <div id="app"></div>
 <noscript>Ative o JavaScript para abrir a administração.</noscript>
 <script type="application/json" id="inicio"><?= json_encode($dados + ['v' => $v], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/conversa', 'js/painel'] as $s): ?>
+<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/escolher', 'js/calculadora', 'js/conversa', 'js/painel'] as $s): ?>
 <script src="../assets/<?= $s ?>.js?v=<?= $v ?>" defer></script>
 <?php endforeach ?>
 </body>

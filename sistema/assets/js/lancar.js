@@ -5,11 +5,12 @@ const FREQ = { semanal: 'Toda semana', quinzenal: 'A cada 2 semanas', mensal: 'T
 const ESCOPOS = [{ nome: 'Só este', valor: 'este' }, { nome: 'Este e os próximos', valor: 'proximos' }, { nome: 'Todos', valor: 'todos' }];
 const CORES = ['#00A96B', '#0F8A7E', '#1F3F8F', '#3B8FE0', '#6B4BD8', '#8A5CD6', '#C2559D', '#D6456B', '#C8323E', '#E8743B', '#F08C2E', '#D9A21B', '#64748B', '#1F2937'];
 const ICONES = 'house shopping-cart fork-knife car heartbeat graduation-cap confetti monitor-play t-shirt user bank briefcase hand-coins storefront chart-line-up piggy-bank gift paw-print baby airplane-tilt game-controller barbell scissors wrench lightning drop flame wifi-high device-mobile coffee beer-bottle pizza hamburger book-open music-notes film-slate bus gas-pump bicycle first-aid pill tooth plant church credit-card receipt percent coins money house-line couch washing-machine paint-roller camera handshake star heart tag dots-three-circle'.split(' ');
-const opcoesConta = (sel) => VJ.e.contas.filter((c) => (!c.arquivada && !c.espelho) || c.id === sel).map((c) => html`<option value="${c.id}" ${c.id === sel && new Trecho('selected')}>${c.nome}</option>`);
+const caraConta = (c) => ({ ic: TIPO_CONTA[c.tipo]?.[1] || 'bank', cor: c.cor });
+const opcoesConta = (sel) => VJ.e.contas.filter((c) => (!c.arquivada && !c.espelho) || c.id === sel).map((c) => opcao(c.id, c.nome, c.id === sel, { ...caraConta(c), din: c.saldo }));
 /** Contas e, para despesa, os cartões. Cartão vai com "c" na frente do número. */
 const opcoesOrigem = (tipo, sel) => {
   const id = Number(sel) || 0, cs = tipo === 'despesa' ? (VJ.e.cartoes || []).filter((c) => (!c.arquivado && !c.espelho) || 'c' + c.id === sel) : [];
-  return cs.length ? html`<optgroup label="Contas">${opcoesConta(id)}</optgroup><optgroup label="Cartões">${cs.map((c) => html`<option value="c${c.id}" ${'c' + c.id === sel && new Trecho('selected')}>${c.nome}</option>`)}</optgroup>` : opcoesConta(id);
+  return cs.length ? html`<optgroup label="Contas">${opcoesConta(id)}</optgroup><optgroup label="Cartões">${cs.map((c) => opcao('c' + c.id, c.nome, 'c' + c.id === sel, { ic: 'credit-card', cor: c.cor, ...(c.limite ? { sub: 'Livre', din: c.limite - c.usado } : {}) }))}</optgroup>` : opcoesConta(id);
 };
 let ultimaConta = {};
 
@@ -225,12 +226,6 @@ async function apagarLancamento(l) {
     return true;
   } catch (e) { falhou(e); return false; }
 }
-async function pagar(l, botao) {
-  const sim = !l.pago;
-  botao.setAttribute('aria-pressed', sim);
-  l.pago = sim ? 1 : 0;
-  try { await Promise.all([mudar('lancamento_pagar', { id: l.id, pago: sim }), new Promise((ok) => setTimeout(ok, 380))]); if (VJ.negativou) avisarComSaldo(sim ? 'Pago' : 'Desmarcado'); } catch (e) { l.pago = sim ? 0 : 1; botao.setAttribute('aria-pressed', !sim); falhou(e); }
-}
 
 /* ---------- categorias ---------- */
 function escolherCategoria(tipo, atual) {
@@ -269,7 +264,7 @@ function editarCategoria(c = {}) {
     const pais = VJ.e.categorias.filter((x) => x.tipo === v.tipo && !x.pai_id && !x.arquivada && x.id !== c.id);
     const f = folha(c.id ? 'Categoria' : 'Nova categoria', html`<form class="forma" autocomplete="off">
       <div style="display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:end"><span class="amostra"></span>${campo('nome', 'Nome', { valor: v.nome, required: true, maxlength: 60 })}</div>
-      ${!temFilhas && html`<label class="campo"><span>Dentro de</span><select name="pai_id"><option value="">Nenhuma</option>${pais.map((p) => html`<option value="${p.id}" ${p.id === v.pai_id && new Trecho('selected')}>${p.nome}</option>`)}</select></label>`}
+      ${!temFilhas && html`<label class="campo"><span>Dentro de</span><select name="pai_id">${opcao('', 'Nenhuma', !v.pai_id, { ic: 'minus' })}${pais.map((p) => opcao(p.id, p.nome, p.id === v.pai_id, { ic: p.icone, cor: p.cor }))}</select></label>`}
       <div class="p-cor"><span class="rotulo">Cor</span><div class="cores">${CORES.map((x) => html`<button type="button" style="--c:${x}" data-cor="${x}" aria-label="Cor ${x}">${ic('check')}</button>`)}</div></div>
       <div><span class="rotulo">Ícone</span><div class="icones">${ICONES.map((x) => html`<button type="button" data-ic="${x}" aria-label="${x}">${ic(x)}</button>`)}</div></div>
       <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`,
@@ -298,7 +293,7 @@ function editarConta(c = {}) {
   const f = folha(c.id ? 'Conta' : 'Nova conta', html`<form class="forma" autocomplete="off">
     <div class="valorzao" style="--cor:var(--tinta)"><span>R$</span><input name="saldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo atual" data-solto="1" value="${v.saldo ? num(v.saldo) : ''}"><button type="button" class="redondo" data-sinal aria-label="Trocar sinal" style="font:500 22px Outfit">±</button></div>${c.id && html`<p class="dif-saldo" hidden></p>`}
     ${campo('nome', 'Nome', { valor: v.nome, required: true, maxlength: 60 })}
-    <div class="${osDois() && 'dupla'}"><label class="campo"><span>Tipo</span><select name="tipo">${Object.entries(TIPO_CONTA).map(([k, [n]]) => html`<option value="${k}" ${k === v.tipo && new Trecho('selected')}>${n}</option>`)}</select></label>${campoDono(v.dono_id)}</div>
+    <div class="${osDois() && 'dupla'}"><label class="campo"><span>Tipo</span><select name="tipo">${Object.entries(TIPO_CONTA).map(([k, [n, i]]) => opcao(k, n, k === v.tipo, { ic: i, cor: '#3B6FE0' }))}</select></label>${campoDono(v.dono_id)}</div>
     <div><span class="rotulo">Cor</span><div class="cores">${CORES.map((x) => html`<button type="button" style="--c:${x}" data-cor="${x}" aria-pressed="${x === v.cor}" aria-label="Cor ${x}">${ic('check')}</button>`)}</div></div>
     <label class="marcar"><span>Somar no saldo total</span><input type="checkbox" class="chave" name="no_total" ${v.no_total && new Trecho('checked')}></label>
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`,

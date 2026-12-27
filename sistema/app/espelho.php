@@ -235,7 +235,7 @@ function r_espelho(array $d, array $u): array
     if (!$e) $o['desde'] = date('Y-m');
     unset($o['cats'], $o['series']);
     $contas = linhas('SELECT id, nome, tipo, cor FROM contas WHERE perfil_id=? AND arquivada=0 ORDER BY ordem, id', [$de]);
-    $daqui = linhas('SELECT id, nome, dono_id FROM contas WHERE perfil_id=? AND arquivada=0 AND espelho_de IS NULL ORDER BY ordem, id', [$para]);
+    $daqui = linhas('SELECT id, nome, tipo, cor, dono_id FROM contas WHERE perfil_id=? AND arquivada=0 AND espelho_de IS NULL ORDER BY ordem, id', [$para]);
     // Na primeira vez, a conta que já existe lá com o mesmo nome e é da pessoa recebe os lançamentos.
     foreach ($e ? [] : $contas as $c) foreach ($daqui as $x) if ((int)$x['dono_id'] === (int)$u['id'] && mb_strtolower($x['nome']) === mb_strtolower($c['nome'])) $o['contas'][$c['id']] = $x['id'];
     return ['ligado' => (bool)($e['ligado'] ?? false), 'opcoes' => ['contas' => (object)$o['contas']] + $o, 'contas' => $contas, 'conjunto' => $daqui,

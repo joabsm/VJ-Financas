@@ -136,20 +136,23 @@ function escolherDatas() {
 }
 /** Lançamentos que formam uma categoria do relatório. */
 async function abrirGrupo(tipo, id) {
-  const { r, dados } = relAberto, k = nomeRel(id), c = r.categorias[tipo].find((x) => x.id === id);
-  let l;
-  try { l = (await pedir('relatorio_itens', { ...dados, tipo, categoria_id: id })).lista; } catch (e) { return falhou(e); }
-  const max = Math.max(1, ...c.subs.map((s) => s.valor));
-  const f = folha(k.nome, html`<div class="forma" style="gap:20px"><div class="total-grupo">${disco(k.icone, k.cor)}${din(c.valor)}${c.antes > 0 && html`<small>Antes: ${din(c.antes)}</small>`}</div>
+  const { dados } = relAberto, k = nomeRel(id);
+  let { r } = relAberto, l;
+  const itens = async () => { l = (await pedir('relatorio_itens', { ...dados, tipo, categoria_id: id })).lista; };
+  try { await itens(); } catch (e) { return falhou(e); }
+  const f = folha(k.nome, '', { aoFechar: () => removeEventListener('vj-mudou', refazer) });
+  const ver = () => { const c = r.categorias[tipo].find((x) => x.id === id); if (!c) return void f.fechar(); const max = Math.max(1, ...c.subs.map((s) => s.valor)); por($('.rolagem', f.el), html`<div class="forma" style="gap:20px"><div class="total-grupo">${disco(k.icone, k.cor)}${din(c.valor)}${c.antes > 0 && html`<small>Antes: ${din(c.antes)}</small>`}</div>
     ${c.subs.length > 0 && html`<div class="papel rank rel parado" style="box-shadow:0 0 0 1px var(--traco)">${c.subs.map((s) => { const q = nomeRel(s.id); return html`<div>${disco(q.icone, k.cor, 'p')}<b>${s.id === id ? 'Outros' : q.nome}</b>${din(s.valor)}<span class="fio" style="--c:${k.cor}"><i style="width:${Math.max(0, s.valor) / max * 100}%"></i></span><span></span></div>`; })}</div>`}
-    ${l.length ? html`<div class="papel itens" style="box-shadow:0 0 0 1px var(--traco)">${l.map((i) => linhaLanc(i.especie ? { ...i, repeticao: null } : i, { dia: true }))}</div>` : html`<div class="vazio">Nada neste período</div>`}</div>`);
-  $('.itens', f.el)?.addEventListener('click', async (e) => {
+    ${l.length ? html`<div class="papel itens" style="box-shadow:0 0 0 1px var(--traco)">${l.map((i) => linhaLanc(i.especie ? { ...i, repeticao: null } : i, { dia: true }))}</div>` : html`<div class="vazio">Nada neste período</div>`}</div>`); };
+  const refazer = async () => { if (f.saindo) return; try { [r] = await Promise.all([pedir('relatorio', dados), itens()]); ver(); } catch { /* fica como estava */ } };
+  ver();
+  addEventListener('vj-mudou', refazer);
+  f.el.addEventListener('click', (e) => {
     const i = e.target.closest('[data-l]'), ck = e.target.closest('.ck'), x = i && l.find((y) => String(y.id) === i.dataset.l);
     if (!x || x.especie) return;
     if (ck) return pagar(x, ck);
-    if (!e.target.closest('.abrir')) return;
-    await f.fechar();
-    lancar(x);
+    if (e.target.closest('[data-valor]')) editarValor(x);
+    else if (e.target.closest('.abrir')) abrirLancamento(x);
   });
 }
 

@@ -105,7 +105,7 @@ async function mudar(rota, dados) {
   VJ.cache = {};
   VJ.atualizar?.();
   agendaMudou();
-  if (/^(lancamento_salvar|extrato_salvar|dois_acertar)$/.test(rota)) novidadesDepois();
+  if (/^(lancamento_salvar|lancamento_valor|extrato_salvar|dois_acertar)$/.test(rota)) novidadesDepois();
   dispatchEvent(new Event('vj-mudou'));
   return r;
 }
@@ -206,8 +206,8 @@ function folha(titulo, conteudo, { classe = '', botao, aoFechar } = {}) {
   history.pushState({ folha: pilha.length + 1 }, '');
   const corpo = $('.folha-corpo', d);
   const f = { el: d, corpo, fechada: false };
-  const lado = largo() && !d.classList.contains('pequena');
-  const fora = lado ? { x: 60, opacity: 0 } : largo() ? { scale: .94, opacity: 0 } : { yPercent: 100 };
+  const lado = largo() && !d.classList.contains('pequena'), centro = largo() || d.classList.contains('centro');
+  const fora = lado ? { x: 60, opacity: 0 } : centro ? { scale: .94, opacity: 0 } : { yPercent: 100 };
   f.sair = () => new Promise((ok) => {
     gsap.to(d, { '--v': 0, duration: .2 });
     gsap.to(corpo, { ...fora, duration: calmo ? 0 : .22, ease: 'power2.in', onComplete: () => { d.close(); d.remove(); aoFechar?.(); ok(); } });
@@ -228,7 +228,7 @@ addEventListener('popstate', (e) => {
 function arrastar(f) {
   const cab = $('header.cab', f.el);
   let y0 = null, dy = 0, t0;
-  cab.addEventListener('pointerdown', (e) => { if (largo() || e.target.closest('button')) return; y0 = e.clientY; dy = 0; t0 = e.timeStamp; cab.setPointerCapture(e.pointerId); });
+  cab.addEventListener('pointerdown', (e) => { if (largo() || f.el.classList.contains('centro') || e.target.closest('button')) return; y0 = e.clientY; dy = 0; t0 = e.timeStamp; cab.setPointerCapture(e.pointerId); });
   cab.addEventListener('pointermove', (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); gsap.set(f.corpo, { y: dy }); });
   const fim = (e) => { if (y0 === null) return; y0 = null; if (dy > 120 || dy / Math.max(1, e.timeStamp - t0) > .6) f.fechar(); else gsap.to(f.corpo, { y: 0, duration: .35, ease: 'power3.out', clearProps: 'transform' }); };
   cab.addEventListener('pointerup', fim);
@@ -310,6 +310,7 @@ function ligarDinheiro(i, { negativo = false, ao } = {}) {
     ao?.(lerDin(i.value));
   });
   ajustar();
+  if (i.closest('.valorzao')) comCalculadora(i, { negativo });
 }
 
 /* Botões lado a lado com marcador que desliza */
