@@ -54,7 +54,7 @@ TELAS.importar = async (el, _, mudou) => {
   const eu = ++pedidoAtual;
   let r = VJ.cache.imp;
   if (!r) {
-    try { r = VJ.cache.imp = await pedir('extrato'); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+    try { r = await buscar('imp', 'extrato'); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
     if (eu !== pedidoAtual || VJ.tela !== 'importar') return;
   }
   corpoImportar($('#corpo-imp', el), r);
@@ -130,7 +130,7 @@ async function enviarLista(itens, dizer, botao) {
     }
   } catch (e) { falhou(e); }
   if (r?.contas) receberCadastro(r);
-  VJ.cache = {};
+  esquecer();
   VJ.atualizar();
   agendaMudou();
   if (falhas.length) return avisar(`${falhas.length} não ${falhas.length > 1 ? 'entraram' : 'entrou'}. ${falhas[0].erro}`, { ruim: true, tempo: 6000 });

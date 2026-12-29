@@ -123,7 +123,7 @@ function trancar() {
   const p = passe.ler();
   passe.guardar('');
   fetch('api.php?r=trancar', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-VJ': '1', 'X-VJ-Passe': p }, body: '{}' }).catch(() => {});
-  destrancar().then((r) => { if (!r) return; receberInicio(r); VJ.cache = {}; VJ.atualizar?.(); });
+  destrancar().then((r) => { if (!r) return; esquecer(); receberInicio(r); VJ.atualizar?.(); });
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

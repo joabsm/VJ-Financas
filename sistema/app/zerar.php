@@ -61,11 +61,12 @@ function r_zerar(array $d, array $u): array
     foreach ($ps as $p) comprovantes_sumir((int)$p['id']);
     return inicio($u);
 }
-function perfil_zerar(int $id, string $tipo): void
+/** Com $base falso, fica sem contas e categorias: quem chamou põe as dele. */
+function perfil_zerar(int $id, string $tipo, bool $base = true): void
 {
     um('SELECT id FROM perfis WHERE id=? FOR UPDATE', [$id]);
     foreach (linhas('SELECT * FROM espelhos WHERE (de_perfil=? OR para_perfil=?) AND ligado=1', [$id, $id]) as $e) espelho_tirar($e, false);
     q('DELETE FROM espelhos WHERE de_perfil=? OR para_perfil=?', [$id, $id]);
     foreach (TABELAS_DO_PERFIL as $t) if ($t !== 'perfil_membros') q("DELETE FROM `$t` WHERE perfil_id=?", [$id]);
-    perfil_base($id, $tipo);
+    if ($base) perfil_base($id, $tipo);
 }

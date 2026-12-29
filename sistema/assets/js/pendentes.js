@@ -20,7 +20,7 @@ const Pendentes = {
       const valor = (x) => x.l ? x.l.valor : x.valor, tipo = (x) => x.l?.tipo || 'despesa';
       const cartao1 = (x) => {
         const n = Math.round((dataLocal(hoje()) - dataLocal(x.d)) / 86400000), nome = x.l ? x.l.descricao : x.nome;
-        return html`<div class="pend" data-c="${x.chave}"><div class="topo-p">${disco(...x.disco)}<span class="meio"><b>${nome}</b><span class="sub">${n > 0 && html`<span class="selo atraso">${ic('warning-circle')}${n === 1 ? 'Ontem' : `${n} dias`}</span>`}<span>${[x.conta?.nome, x.perfil].filter(Boolean).join(', ')}</span></span></span>${din(valor(x), tipo(x))}</div>
+        return html`<div class="cartao-pend" data-c="${x.chave}"><div class="topo-p">${disco(...x.disco)}<span class="meio"><b>${nome}</b><span class="sub">${n > 0 && html`<span class="selo atraso">${ic('warning-circle')}${n === 1 ? 'Ontem' : `${n} dias`}</span>`}<span>${[x.conta?.nome, x.perfil].filter(Boolean).join(', ')}</span></span></span>${din(valor(x), tipo(x))}</div>
           <div class="acoes-p"><button type="button" class="bt cheio" data-pagar aria-label="${x.l ? tipo(x) === 'receita' ? 'Receber' : 'Pagar' : 'Ver'} ${nome}">${ic(x.l ? 'check' : 'credit-card')}${x.l ? tipo(x) === 'receita' ? 'Receber' : 'Pagar' : 'Ver'}</button><button type="button" class="bt leve" data-depois aria-label="Lembrar depois ${nome}">${ic('clock')}Depois</button><button type="button" class="bt leve" data-nunca aria-label="Não mostrar mais ${nome}">${ic('bell-slash')}Não mostrar</button></div></div>`;
       };
       const ver = () => {
@@ -64,7 +64,7 @@ const Pendentes = {
     const dados = { perfil: x.p, id: l.id, pago: true, ...o };
     if (x.p === VJ.e.perfil) return contarPago(l, o, await mudar('lancamento_pagar', dados));
     const r = await pedir('lancamento_pagar', dados);
-    VJ.negativou = null; VJ.cache = {}; VJ.atualizar?.(); agendaMudou();
+    VJ.negativou = null; esquecer(); VJ.atualizar?.(); agendaMudou();
     contarPago(l, { ...o, parcial: o.parcial }, { ...r, alerta: null });
   },
 };

@@ -137,7 +137,8 @@ self.addEventListener('message', (e) => {
   if (m.tipo === 'recado') e.waitUntil(recado(m.msg));
   if (m.tipo === 'limpar') e.waitUntil(caches.delete(AGENDA));
   if (m.tipo === 'testar') {
-    const i = m.itens[0] || { n: 'Aluguel', v: 120000, d: diaDe(new Date()), t: 'despesa', c: '' };
+    const i = m.itens[0];
+    if (!i) { e.waitUntil(recado({ titulo: 'Lembretes funcionando', texto: 'Nada para vencer nos próximos dias.', tag: 'vj-teste' })); return; }
     const dia = diaDe(new Date()), f = falta(dia, i.d);
     e.waitUntil(figuras().then((fig) => self.registration.showNotification(f > 7 ? `${i.n} vence em ${diaMes(i.d)}` : frase(f ? 'antes' : 'hoje', [i], dia), { body: [m.config.valores ? dinheiro(i.v) : '', i.c].filter(Boolean).join(' - '), ...fig, lang: 'pt-BR', tag: 'vj-teste', renotify: true })));
   }

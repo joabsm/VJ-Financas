@@ -4,11 +4,11 @@ const catFecha = (id) => id === -1 ? { nome: 'Adiantamento de fatura', icone: 'c
 TELAS.fechamento = async (el, resto, mudou) => {
   const alvo = resto?.[0];
   if (/^20\d\d-\d\d$/.test(alvo || '')) { VJ.mes = alvo; history.replaceState(history.state, '', '#/fechamento'); if (!mudou) mudou = true; }
-  if (mudou || !$('.hero-fecha', el)) por(el, html`<section class="hero hero-fecha">${topo1()}<div class="trio"><div><small>Entrou</small>${contador(0, 'v-ent')}</div><div class="g"><small class="r-sobra">Sobrou</small>${contador(0, 'v-sob')}</div><div><small>Saiu</small>${contador(0, 'v-sai')}</div></div></section><div class="pagina duas" id="corpo-fecha"></div>`);
+  if (mudou || !$('.hero-fecha', el)) por(el, html`<section class="hero hero-fecha">${topo1()}<div class="trio"><div><small>Entrou</small>${contador(null, 'v-ent')}</div><div class="g"><small class="r-sobra">Sobrou</small>${contador(null, 'v-sob')}</div><div><small>Saiu</small>${contador(null, 'v-sai')}</div></div></section><div class="pagina duas" id="corpo-fecha"></div>`);
   const eu = ++pedidoAtual, chave = 'fecha' + VJ.mes;
   let r = VJ.cache[chave];
   if (!r) {
-    try { r = VJ.cache[chave] = await pedir('fechamento', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+    try { r = await buscar(chave, 'fechamento', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
     if (eu !== pedidoAtual || VJ.tela !== 'fechamento') return;
   }
   verFechamento(el, r);
@@ -45,7 +45,7 @@ function verFechamento(el, r) {
     if (e.target.closest('[data-pendentes]')) { filtro = { ...FILTRO, tipo: 'pendentes' }; location.hash = '#/lancamentos'; }
     if (c) comBotao(c, async () => {
       const sim = c.dataset.conferir === '1', n = await pedir('fechamento_conferir', { mes: r.mes, desfazer: !sim });
-      VJ.cache = { ['fecha' + r.mes]: n };
+      esquecer(); VJ.cache['fecha' + r.mes] = n;
       if (sim) novidadesDepois();
       verFechamento(el, n);
       if (sim && gente.length > 1 && gente.every((m) => n.conferido.some((x) => x.id === m.id && !x.mudou))) { avisar(`${nomeMes(r.mes)} conferido pelos dois`, { tempo: 5000 }); festa('#00A96B'); }

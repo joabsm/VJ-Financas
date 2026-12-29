@@ -6,7 +6,7 @@ const diaMesN = (d) => `${Number(d.slice(8))} de ${MESES[d.slice(5, 7) - 1]}${d.
 TELAS.proximos = async (el, _, mudou) => {
   if (mudou || !$('.hero-prev', el)) {
     PREV.compra = null;
-    por(el, html`<section class="hero hero-prev" style="padding-bottom:24px">${topoSimples()}<div class="trio" style="grid-template-columns:1fr"><div class="g"><small class="r-menor">Menor saldo</small>${contador(0, 'v-menor')}</div></div></section>
+    por(el, html`<section class="hero hero-prev" style="padding-bottom:24px">${topoSimples()}<div class="trio" style="grid-template-columns:1fr"><div class="g"><small class="r-menor">Menor saldo</small>${contador(null, 'v-menor')}</div></div></section>
       <div class="pagina duas"><div class="folga"><section class="papel graf-prev"><div class="cab-prev">${seg('prev', [['6', '6 meses'], ['12', '12 meses']], String(PREV.meses), 'mini')}</div><div class="graf"></div><label class="marcar dia-a-dia" hidden><span></span><input type="checkbox" class="chave" data-diario ${PREV.diario && new Trecho('checked')}></label></section>
         <section class="papel pad simula"><h2>E se eu comprar?</h2><div class="valorzao"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor da compra" data-solto="1"></div>
           <div class="dupla"><label class="campo"><span>Onde</span><select name="origem"></select></label><div class="campo"><span>Parcelas</span><div class="passo"><button type="button" class="redondo" data-parc="-1" aria-label="Menos">${ic('caret-left')}</button><input name="parcelas" inputmode="numeric" value="1" aria-label="Parcelas"><button type="button" class="redondo" data-parc="1" aria-label="Mais">${ic('caret-right')}</button></div></div></div>
@@ -37,7 +37,7 @@ TELAS.proximos = async (el, _, mudou) => {
 async function verPrevisao(el) {
   const eu = ++pedidoAtual;
   let r;
-  try { r = await pedir('previsao', { meses: PREV.meses, diario: PREV.diario, compra: PREV.compra || undefined }); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+  try { const qual = { meses: PREV.meses, diario: PREV.diario, compra: PREV.compra || undefined }; r = await buscar('prev' + JSON.stringify(qual), 'previsao', qual); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
   if (eu !== pedidoAtual || VJ.tela !== 'proximos') return;
   const c = r.compra, ms = r.meses, p = (m) => c ? m.com : m, pior = ms.reduce((a, m) => p(m).menor < p(a).menor ? m : a), w = p(pior);
   $('.r-menor', el).textContent = `Menor saldo, ${w.menor_dia === hoje() ? 'hoje' : diaMesN(w.menor_dia)}`;

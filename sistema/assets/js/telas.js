@@ -41,8 +41,9 @@ function navegar() {
   por($('.trilho .quem'), html`<span class="pessoas">${p.membros.map((m) => pessoa(m))}</span><span>${p.nome}</span>${ic('caret-down')}`);
   if (mudou) scrollTo(0, 0);
   telaDe(t)($('#tela'), resto, mudou);
+  if (mudou) aquecer();
 }
-VJ.atualizar = () => { if (VJ.tela !== 'ajustes') telaDe(VJ.tela)?.($('#tela'), [], false); };
+VJ.atualizar = (esperar = true) => { if (VJ.tela === 'ajustes') return; VJ.refaz = esperar; try { telaDe(VJ.tela)?.($('#tela'), [], false); } finally { VJ.refaz = false; } };
 
 VJ.irMes = (m) => {
   if (m === VJ.mes) return;
@@ -54,7 +55,8 @@ VJ.irMes = (m) => {
     if (calmo) { por(b, html`<span>${nomeMes(m)}</span>`); return; }
     gsap.to(b.firstChild, { x: -26 * lado, opacity: 0, duration: .14, ease: 'power2.in', onComplete: () => { por(b, html`<span>${nomeMes(m)}</span>`); gsap.from(b.firstChild, { x: 30 * lado, opacity: 0, duration: .34, ease: 'power3.out' }); } });
   });
-  VJ.atualizar();
+  VJ.atualizar(false);
+  aquecer();
 };
 const linhaMes = () => html`<div class="mes"><button type="button" class="redondo" data-mes="-1" aria-label="Mês anterior">${ic('caret-left')}</button><b data-meses role="button" tabindex="0" aria-label="Escolher mês"><span>${nomeMes(VJ.mes)}</span></b><button type="button" class="redondo" data-mes="1" aria-label="Próximo mês">${ic('caret-right')}</button></div>`;
 const topo1 = () => { const p = perfilAtual(); return html`<div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span>${p.nome}${ic('caret-down')}</button>
@@ -104,8 +106,9 @@ function escolherPerfil() {
 }
 /** Recebe os dados de um perfil e redesenha. A cor do topo diz em qual você está. */
 function entrarPerfil(r) {
+  esquecer();
   Object.assign(VJ.e, r, { dentro: true });
-  VJ.cache = {};
+  guardarResumo(VJ.e);
   raiz.dataset.perfil = perfilAtual().tipo;
   corBarra();
   $('#tela').replaceChildren();
@@ -154,7 +157,7 @@ let linhaDoMes, verRank = 'pago', pedidoAtual = 0;
 TELAS[''] = async (el, _, mudou) => {
   if (mudou || !$('.hero.cheia', el)) {
     por(el, html`<section class="hero cheia">${topo1()}
-      <div class="trio"><button type="button" data-saldo><small>Inicial</small>${contador(0, 'v-ini')}</button><button type="button" class="g" data-saldo><small>Saldo${ic('question')}</small>${contador(0, 'v-sal')}</button><button type="button" data-saldo><small>Previsto</small>${contador(0, 'v-pre')}</button></div>
+      <div class="trio"><button type="button" data-saldo><small>Inicial</small>${contador(null, 'v-ini')}</button><button type="button" class="g" data-saldo><small>Saldo${ic('question')}</small>${contador(null, 'v-sal')}</button><button type="button" data-saldo><small>Previsto</small>${contador(null, 'v-pre')}</button></div>
       <div class="grafico-mes"></div></section><div class="pagina duas" id="corpo"></div>`);
     linhaDoMes = new LinhaMes($('.grafico-mes', el));
   }
@@ -167,10 +170,9 @@ TELAS[''] = async (el, _, mudou) => {
   };
   if (VJ.cache[chave]) return ver(VJ.cache[chave]);
   try {
-    const r = await pedir('resumo', { mes: VJ.mes });
-    VJ.cache[chave] = r;
+    const r = await buscar(chave, 'resumo', { mes: VJ.mes });
     if (eu === pedidoAtual && VJ.tela === '') ver(r);
-  } catch (e) { if (eu === pedidoAtual) falhou(e); }
+  } catch (e) { if (eu === pedidoAtual) semDados(e); }
 };
 function corpoResumo(el, r) {
   const m = r.mov, a = r.anterior, temMov = m.rec_prev || m.des_prev || r.pendentes.length;
@@ -236,7 +238,7 @@ TELAS.lancamentos = async (el, _, mudou) => {
   const eu = ++pedidoAtual, busca = filtro.q.trim().length > 1, chave = 'l' + VJ.mes;
   let r = !busca && VJ.cache[chave];
   if (!r) {
-    try { r = busca ? await pedir('buscar', { q: filtro.q.trim() }) : await pedir('lancamentos', { mes: VJ.mes }); if (!busca) VJ.cache[chave] = r; } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+    try { r = busca ? await pedir('buscar', { q: filtro.q.trim() }) : await buscar(chave, 'lancamentos', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
     if (eu !== pedidoAtual || VJ.tela !== 'lancamentos') return;
   }
   const passa = (l) => (filtro.tipo === 'todos' || (filtro.tipo === 'pendentes' ? !l.pago : l.tipo === filtro.tipo)) && (!filtro.conta || l.conta_id === filtro.conta || l.conta_destino_id === filtro.conta)
@@ -261,7 +263,7 @@ TELAS.contas = (el) => {
   const ativas = contasAtivas(), velhas = VJ.e.contas.filter((c) => c.arquivada), total = ativas.reduce((s, c) => s + (c.no_total ? c.saldo : 0), 0);
   const antes = $('.v-tot', el)?.dataset.c, reserva = (id) => objetivosAtivos().reduce((s, o) => s + (o.conta_id === id ? o.guardado : 0), 0);
   por(el, html`<section class="hero" style="padding-bottom:24px">${html`<div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${perfilAtual().membros.map((m) => pessoa(m))}</span>${perfilAtual().nome}${ic('caret-down')}</button><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div>`}
-    <div class="trio" style="grid-template-columns:1fr"><div class="g"><small>Saldo nas contas</small>${contador(Number(antes || 0), 'v-tot')}</div></div></section>
+    <div class="trio" style="grid-template-columns:1fr"><div class="g"><small>Saldo nas contas</small>${contador(antes ? Number(antes) : null, 'v-tot')}</div></div></section>
     <div class="pagina estreita"><section class="bloco"><header><h2>Contas</h2><button type="button" class="bt texto" data-nova>${ic('plus')}Nova</button></header>
       <div class="papel">${ativas.map((c) => html`<button type="button" class="item" data-c="${c.id}"><span class="com-quem">${disco(TIPO_CONTA[c.tipo][1], c.cor)}${donoDe(c)}</span><span class="meio"><b>${c.nome}</b><span class="sub"><span>${TIPO_CONTA[c.tipo][0]}</span>${!c.no_total && html`<span class="selo">Fora do total</span>`}</span>${reserva(c.id) > 0 && html`<span class="sub"><span class="selo ${reserva(c.id) > c.saldo && 'atraso'}" title="Em objetivos">${ic('target')}${din(reserva(c.id))}</span></span>`}</span><span class="fim">${din(c.saldo, c.saldo < 0 && 'despesa')}</span></button>`)}</div></section>
       <section class="bloco"><header><h2>Cartões</h2><button type="button" class="bt texto" data-novo-cartao>${ic('plus')}Novo</button></header>${cartoesAtivos().length > 0 && listaCartoes(cartoesAtivos().map((c) => ({ cartao_id: c.id, ...c.fatura })))}</section>

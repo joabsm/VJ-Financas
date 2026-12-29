@@ -1,6 +1,6 @@
 'use strict';
 /* Base do aplicativo: estado, pedidos ao servidor, desenho de tela, folhas e avisos. */
-const VJ = { e: JSON.parse(document.getElementById('inicio').textContent), mes: '', cache: {}, tela: '', oculto: false };
+const VJ = { e: JSON.parse(document.getElementById('inicio').textContent), mes: '', cache: {}, antes: {}, indo: {}, tela: '', oculto: false };
 try { VJ.oculto = localStorage.vjOculto === '1'; } catch { /* sem armazenamento */ }
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -85,8 +85,53 @@ async function pedir(rota, dados = {}) {
   if (j.passe) passe.guardar(j.passe);
   return j;
 }
+/* O que já foi visto fica em VJ.antes, por perfil. A tela mostra isso na hora e confere com o servidor por trás. */
+const guardarResumo = (r) => { if (r?.resumo) VJ.cache['r' + r.resumo.mes] = r.resumo; delete r?.resumo; };
+function esquecer() {
+  for (const [k, v] of Object.entries(VJ.cache)) VJ.antes[VJ.e.perfil + ':' + k] = v;
+  VJ.cache = {}; VJ.indo = {};
+}
+let buscando = 0;
+const contarBusca = (n) => { buscando += n; clearTimeout(VJ.buscaT); VJ.buscaT = setTimeout(() => { buscando > 0 ? raiz.dataset.buscando = '' : delete raiz.dataset.buscando; }, buscando > 0 ? 350 : 0); };
+/** Dados de uma tela. Só espera quando nunca foram vistos; se mudaram, a tela se refaz. */
+function buscar(chave, rota, dados = {}) {
+  if (VJ.cache[chave]) return Promise.resolve(VJ.cache[chave]);
+  const cache = VJ.cache, tela = VJ.tela, velho = VJ.antes[VJ.e.perfil + ':' + chave], primeira = !VJ.indo[chave];
+  if (primeira) {
+    contarBusca(1);
+    VJ.indo[chave] = pedir(rota, dados).then((r) => { cache[chave] = r; return r; }).finally(() => { contarBusca(-1); if (VJ.cache === cache) delete VJ.indo[chave]; });
+  }
+  // A tela que acabou de mudar algo espera o valor novo: redesenhar o antigo pareceria que nada aconteceu.
+  if (!velho || VJ.refaz) {
+    const el = $('#tela');
+    if (!velho && el?.childElementCount && !$('.sem-valor', el)) { const t = setTimeout(() => el.classList.add('trocando'), 200); VJ.indo[chave].catch(() => {}).finally(() => { clearTimeout(t); el.classList.remove('trocando'); }); }
+    return VJ.indo[chave];
+  }
+  if (primeira) VJ.indo[chave].then((r) => { if (VJ.cache === cache && VJ.tela === tela && JSON.stringify(r) !== JSON.stringify(velho)) VJ.atualizar?.(); }, (e) => { if (VJ.cache === cache) falhou(e); });
+  return Promise.resolve(velho);
+}
+/** Com a primeira tela pronta, traz as próximas em um pedido só. */
+function aquecer() {
+  clearTimeout(VJ.aqueceT);
+  VJ.aqueceT = setTimeout(async () => {
+    const cache = VJ.cache, mes = VJ.mes;
+    if (!VJ.e.dentro || raiz.dataset.trancado || document.hidden || cache['l' + mes]) return;
+    if (Object.keys(VJ.indo).length) return aquecer();
+    try { const r = await pedir('aquecer', { mes }); if (VJ.cache === cache) { cache['l' + mes] ||= r.l; cache['o' + mes] ||= r.o; cache.notas ||= r.notas; } } catch { /* cada tela busca a sua */ }
+  }, 900);
+}
+/** Não veio nada: diz isso no lugar do conteúdo e deixa tentar de novo. */
+function semDados(e) {
+  falhou(e);
+  const v = $$('#tela .pagina, #tela .lista-l, #tela .notas, #tela .corpo').find((x) => !x.childElementCount && !x.textContent.trim());
+  if (v) por(v, html`<div class="papel vazio">${marca()}<span>Não carregou</span><button type="button" class="bt cheio" data-de-novo>${ic('arrows-clockwise')}Tentar de novo</button></div>`);
+}
+guardarResumo(VJ.e);
+document.addEventListener('click', (e) => { if (e.target.closest('[data-de-novo]')) { $('#tela').replaceChildren(); navegar(); } });
+
 /** Dados frescos sem trocar o perfil que está na tela. */
 function receberInicio(r) {
+  VJ.e.perfil && VJ.e.perfil !== r.perfil ? delete r.resumo : guardarResumo(r);
   VJ.e.eu = r.eu; VJ.e.hoje = r.hoje; VJ.e.perfis = r.perfis;
   if (!VJ.e.perfil || VJ.e.perfil === r.perfil) Object.assign(VJ.e, r, { dentro: true });
 }
@@ -102,7 +147,7 @@ async function mudar(rota, dados) {
   if (r.contas) receberCadastro(r);
   // Esta mudança deixou alguma conta no negativo? Quem chamou conta para a pessoa.
   VJ.negativou = r.contas && perfil === VJ.e.perfil ? r.contas.find((c) => c.saldo < 0 && !c.espelho && antes.some((a) => a.id === c.id && a.saldo >= 0)) || null : null;
-  VJ.cache = {};
+  esquecer();
   VJ.atualizar?.();
   agendaMudou();
   if (/^(lancamento_salvar|lancamento_valor|extrato_salvar|dois_acertar)$/.test(rota) || r.alerta) novidadesDepois();
@@ -334,15 +379,17 @@ function ligarSeg(el, ao) {
 
 /* Número que corre até o novo valor */
 function correr(el, para, dur = .7) {
-  const de = Number(el.dataset.c ?? 0);
+  const de = Number(el.dataset.c || 0), alvo = $('.val', el) || el;
   el.dataset.c = para;
-  const alvo = $('.val', el) || el;
+  // Primeiro valor: aparece pronto. Contar a partir do zero mostraria um saldo que não existe.
+  if (el.classList.contains('sem-valor')) { el.classList.remove('sem-valor'); alvo.textContent = num(para); if (!calmo) gsap.fromTo(el, { opacity: .3 }, { opacity: 1, duration: .28, clearProps: 'opacity' }); return; }
   if (calmo || de === para) { alvo.textContent = num(para); return; }
   gsap.killTweensOf(el);
   const o = { v: de };
   gsap.to(o, { v: para, duration: dur, ease: 'power3.out', onUpdate: () => { if (Number(el.dataset.c) === para) alvo.textContent = num(Math.round(o.v)); } });
 }
-const contador = (c, cl = '') => html`<span class="n ${cl}" data-c="${c}"><span class="rs">R$</span><span class="val">${num(c)}</span></span>`;
+/** Valor que corre quando muda. Com null, fica o lugar reservado até o número chegar. */
+const contador = (c, cl = '') => html`<span class="n ${cl} ${c === null && 'sem-valor'}" data-c="${c ?? ''}"><span class="rs">R$</span><span class="val">${c === null ? new Trecho('&nbsp;') : num(c)}</span></span>`;
 
 function aplicarTema(t) {
   raiz.dataset.tema = t;

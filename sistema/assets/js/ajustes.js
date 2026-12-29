@@ -13,13 +13,13 @@ TELAS.ajustes = (el) => {
     ${eu.admin && html`<div class="papel">${linhaAj('cloud-arrow-down', 'Atualização', 'sistema', VJ.novidade ? html`<span class="selo" style="background:var(--alerta-fundo);color:var(--alerta)">${VJ.novidade}</span>` : html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#0F8A7E')}
       ${linhaAj('shield-check', 'Administração', 'painel', VJ.e.fila > 0 && html`<span class="selo cheio">${VJ.e.fila}</span>`, '#6B4BD8')}</div>`}
     <div class="papel">${linhaAj('info', 'Sobre', 'sobre', html`<span style="color:var(--tinta2)">${VJ.e.versao}</span>`, '#64748B')}</div>
-    <div class="papel">${linhaAj('broom', 'Começar do zero', 'zerar', '', '#D6456B')}</div>
+    <div class="papel">${linhaAj('archive', 'Cópia de segurança', 'copia', '', '#0F8A7E')}${linhaAj('broom', 'Começar do zero', 'zerar', '', '#D6456B')}</div>
     <button type="button" class="bt texto perigo" data-aj="sair" style="justify-self:center">${ic('sign-out')}Sair</button></div>`);
   ligarSeg($('.seg', el), (t) => { aplicarTema(t); eu.tema = t; pedir('eu_salvar', { tema: t }).catch(falhou); });
   $('.pagina', el).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-aj]');
     if (!b) return;
-    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, espelho: abrirEspelho, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: abrirPainel, sobre: abrirSobre, zerar: comecarDoZero,
+    const f = { eu: abrirEu, lembretes: abrirLembretes, vinculo: abrirVinculo, espelho: abrirEspelho, seguranca: abrirSeguranca, sistema: abrirSistema, assinatura: abrirAssinatura, painel: abrirPainel, sobre: abrirSobre, zerar: comecarDoZero, copia: abrirSeguro,
       sair: async () => { if (await perguntar('Sair?', [{ nome: 'Sair', valor: 1, cl: 'leve perigo' }])) { try { await Promise.race([Lembretes.sair(), new Promise((ok) => setTimeout(ok, 2500))]); await pedir('sair'); location.href = 'index.php'; } catch (x) { falhou(x); } } } }[b.dataset.aj];
     f();
   });
@@ -130,11 +130,12 @@ async function abrirSeguranca() {
       if (aj === 'codigo') { const n = await comSenha('Novo código', (senha) => pedir('codigo_novo', { senha })); if (n) mostrarCodigo(n.codigo); }
       if (xd) {
         const id = Number(xd.dataset.xd);
+        if (!await perguntar('Remover esta digital?', [{ nome: 'Remover', valor: 1, cl: 'leve perigo' }])) return;
         // A que abre este aparelho é desligada antes, com a prova de quem é.
         if (r.digitais.find((d) => d.id === id)?.esta && !await trocarModo('digital', false)) return;
         r = await pedir('digital_apagar', { id }); ver();
       }
-      if (xa) { r = await pedir('aparelho_sair', { id: xa.dataset.xa }); ver(); }
+      if (xa && await perguntar('Desconectar este aparelho?', [{ nome: 'Desconectar', valor: 1, cl: 'leve perigo' }])) { r = await pedir('aparelho_sair', { id: xa.dataset.xa }); ver(); }
     } catch (x) { falhou(x); }
   });
 }

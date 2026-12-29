@@ -115,3 +115,12 @@
 - Abrir o VJ com PIN, com a digital ou com os dois; a digital não depende mais do PIN, e a senha da conta sempre abre
 - Começar do zero, em Ajustes: escolhe Pessoal, Conjunto ou os dois, aceita, confirma com a senha e com o código da notificação. A conta de acesso, o vínculo e a assinatura continuam; o Conjunto pede também o código da outra pessoa
 - Sobre do aplicativo sem nada da Administração, que ganhou o próprio Sobre em Sistema
+
+## 16. Correções e cópia de segurança (1.12.3): pronta
+- Barra do orçamento sem o bloco claro que sobrava embaixo
+- Lápis à vista em cada nota, também no Resumo
+- Apagar lançamento sempre pergunta, com nome, valor e data
+- A prévia do convite de notificações mostra o próximo vencimento de verdade; sem nenhum, diz que é um exemplo
+- Telas mais rápidas: o Resumo vem junto com a página, as outras são buscadas antes do toque, e o que já foi visto aparece na hora enquanto o servidor confere. Onde ainda não há dado aparece um esqueleto, nunca R$ 0,00
+- Quando o servidor não responde, a tela diz "Não carregou" e deixa tentar de novo
+- Cópia de segurança em Ajustes, para cada pessoa: baixa um zip com tudo (e as fotos e PDFs) e restaura por ele, até em outra instalação

@@ -55,16 +55,21 @@ const Lembretes = {
   async abrir(antes) {
     if (!this.pode()) return;
     let quis; try { quis = localStorage.vjLembretes; } catch { /* segue */ }
+    // A agenda guardada é de outra pessoa que usou este aparelho: sai antes de qualquer aviso.
+    if (quis && quis !== '0' && quis !== String(VJ.e.eu.id)) { quis = ''; try { (await this.registro()).active?.postMessage({ tipo: 'limpar' }); delete localStorage.vjAviso; } catch { /* segue */ } }
     if (Notification.permission === 'granted' && !quis) this.marcar(true);
     if (this.ligado()) { try { await this.guardar(); } catch { /* fica a agenda anterior */ } }
     pedir('avisos_enviar').catch(() => {});
     if (Notification.permission === 'default') { await antes; this.convidar(); }
   },
-  convidar() {
+  /** A prévia mostra o próximo vencimento de verdade; sem nenhum, diz que é um exemplo. */
+  async convidar() {
     let v = {}; try { v = JSON.parse(localStorage.vjConvite || '{}'); } catch { /* segue */ }
     if (v.n >= 3 || (v.em && Date.now() - v.em < 7 * 86400000) || pilha.length || document.querySelector('dialog[open]')) return;
+    let prox; try { prox = (await pedir('lembretes')).itens.find((i) => i.d >= hoje() && /^[lf]/.test(i.id) && i.t !== 'receita'); } catch { /* fica o exemplo */ }
+    if (pilha.length || document.querySelector('dialog[open]')) return;
     const f = folha('Lembretes', html`<div class="forma convite-aviso"><div class="sino">${ic('bell-ringing-cheio')}</div>
-      <div class="previa" aria-hidden="true">${marca()}<span><b>Aluguel vence amanhã</b><small>R$ 1.200,00</small></span></div>
+      <div class="previa" aria-hidden="true">${marca()}<span><b>${prox ? `${prox.n} vence ${prox.d === hoje() ? 'hoje' : prox.d === somaDia(hoje(), 1) ? 'amanhã' : `em ${curta(prox.d)}`}` : 'Aviso de vencimento'}</b><small>${prox?.v ? din(prox.v) : prox ? '' : 'Exemplo'}</small></span></div>
       <h2>Avisar dos vencimentos?</h2><button type="button" class="bt cheio" data-sim>${ic('bell')}Permitir notificações</button><button type="button" class="bt texto" data-fechar style="justify-self:center">Agora não</button></div>`,
     { classe: 'pequena', aoFechar: () => { if (!this.ligado()) try { localStorage.vjConvite = JSON.stringify({ n: (v.n || 0) + 1, em: Date.now() }); } catch { /* segue */ } } });
     if (!calmo) {

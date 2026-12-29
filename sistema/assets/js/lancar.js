@@ -213,7 +213,8 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
 }
 
 async function apagarLancamento(l) {
-  const escopo = l.repeticao ? await perguntar('Apagar', ESCOPOS.map((o) => ({ ...o, cl: 'leve perigo' }))) : 'este';
+  const oque = html`${din(Math.abs(l.valor))}, ${curta(l.data)}`, escopo = l.repeticao ? await perguntar(`Apagar ${l.descricao}`, ESCOPOS.map((o) => ({ ...o, cl: 'leve perigo' })), oque)
+    : l.parcial ? 'este' : await perguntar(`Apagar ${l.descricao}?`, [{ nome: 'Apagar', valor: 'este', cl: 'leve perigo' }], oque);
   if (!escopo) return false;
   const partes = l.parcial && escopo === 'este' ? await perguntar('Apagar', [{ nome: html`Só o que falta, ${din(l.valor)}`, valor: 'falta', cl: 'leve perigo' }, { nome: 'Tudo, com o que já foi pago', valor: 'tudo', cl: 'leve perigo' }]) : 'falta';
   if (!partes) return false;

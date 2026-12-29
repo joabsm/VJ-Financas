@@ -26,7 +26,7 @@ function montarAnexos(el, l, nota = false) {
       indo++; ver();
       try {
         const a = await prepararAnexo(arq);
-        if (l.id) { lista = (await pedir('comprovante_salvar', { ...de(l.id), nome: a.nome, arquivo: a.arquivo })).lista; l.anexos = lista.length; VJ.cache = {}; VJ.atualizar?.(); } else novos.push(a);
+        if (l.id) { lista = (await pedir('comprovante_salvar', { ...de(l.id), nome: a.nome, arquivo: a.arquivo })).lista; l.anexos = lista.length; esquecer(); VJ.atualizar?.(); } else novos.push(a);
       } catch (e) { falhou(e); } finally { indo--; ver(); }
     }
   };
@@ -36,7 +36,7 @@ function montarAnexos(el, l, nota = false) {
     const n = e.target.closest('[data-novo]'), v = e.target.closest('[data-ver]');
     if (e.target.closest('[data-add]')) receber(await escolherArquivo('image/*,application/pdf', true));
     if (n) { novos.splice(Number(n.dataset.novo), 1); ver(); }
-    if (v) verAnexo(lista.find((a) => String(a.id) === v.dataset.ver), (nova) => { lista = nova; l.anexos = nova.length; VJ.cache = {}; VJ.atualizar?.(); ver(); });
+    if (v) verAnexo(lista.find((a) => String(a.id) === v.dataset.ver), (nova) => { lista = nova; l.anexos = nova.length; esquecer(); VJ.atualizar?.(); ver(); });
   });
   return {
     receber,
@@ -46,7 +46,7 @@ function montarAnexos(el, l, nota = false) {
       while (indo) await new Promise((ok) => setTimeout(ok, 120));
       let ruim = 0;
       for (const a of novos) try { await pedir('comprovante_salvar', { ...de(id), nome: a.nome, arquivo: a.arquivo }); } catch { ruim++; }
-      if (novos.length) { VJ.cache = {}; VJ.atualizar?.(); }
+      if (novos.length) { esquecer(); VJ.atualizar?.(); }
       novos = [];
       return ruim;
     },

@@ -54,6 +54,8 @@ async function depoisDeEntrar(r) {
     return trocarPainel(html`<h1>Conta criada</h1><div class="forma"><p style="font-weight:500">Falta a liberação do acesso.</p><button type="button" class="bt cheio" data-ir-para="entrar">Entrar</button></div><div class="rodape">${falarCom()}</div>`);
   }
   const { codigo, ...d } = r;
+  VJ.cache = {}; VJ.antes = {}; VJ.indo = {};
+  guardarResumo(d);
   history.replaceState(null, '', location.pathname);
   if (convite && !d.perfis.some((p) => p.membros.length > 1) && !codigo) { Object.assign(VJ.e, d, { dentro: true }); return aceitarConvite(); }
   Object.assign(VJ.e, d, { dentro: true });
@@ -120,7 +122,7 @@ async function aceitarConvite() {
 /* O aplicativo pode ficar aberto de um dia para o outro: ao voltar, confere a data. */
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !VJ.e.dentro || new Date().toLocaleDateString('sv') === hoje()) return;
-  try { const r = await pedir('inicio'); if (r.hoje !== hoje()) { VJ.e.hoje = r.hoje; VJ.cache = {}; VJ.atualizar(); } } catch { /* tenta na próxima volta */ }
+  try { const r = await pedir('inicio'); if (r.hoje !== hoje()) { VJ.e.hoje = r.hoje; esquecer(); receberInicio(r); VJ.atualizar(); } } catch { /* tenta na próxima volta */ }
 });
 
 function aoAbrir() {
@@ -150,6 +152,7 @@ function aoAbrir() {
     if (passe.ler()) { try { r = await pedir('inicio'); } catch { /* cai no PIN */ } } else { await abriu; r = await destrancar(); }
     if (!r) return location.reload();
     delete VJ.e.trancado;
+    guardarResumo(r);
     Object.assign(VJ.e, r, { dentro: true });
     raiz.dataset.perfil = perfilAtual().tipo;
     corBarra();

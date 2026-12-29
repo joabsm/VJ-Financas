@@ -37,7 +37,7 @@ TELAS.relatorios = async (el, _, mudou) => {
   const passos = comp
     ? html`<div class="mes par-meses"><button type="button" data-lado="a">${nomeMes(REL.a)}</button><span>e</span><button type="button" data-lado="b">${nomeMes(REL.b)}</button></div>`
     : html`<div class="mes"><button type="button" class="redondo ${REL.tipo === 'datas' && 'some'}" data-passo="-1" aria-label="Período anterior">${ic('caret-left')}</button><button type="button" class="rotulo-rel" data-rotulo>${tituloRel()}</button><button type="button" class="redondo ${REL.tipo === 'datas' && 'some'}" data-passo="1" aria-label="Próximo período">${ic('caret-right')}</button></div>`;
-  if (mudou || !$('.hero-rel', el)) por(el, html`<section class="hero hero-rel"><div class="cima"></div><div class="trio"><div><small>Receitas</small>${contador(0, 'v-rec')}<em></em></div><div class="g"><small>Sobra</small>${contador(0, 'v-sob')}<em></em></div><div><small>Despesas</small>${contador(0, 'v-des')}<em></em></div></div></section>
+  if (mudou || !$('.hero-rel', el)) por(el, html`<section class="hero hero-rel"><div class="cima"></div><div class="trio"><div><small>Receitas</small>${contador(null, 'v-rec')}<em></em></div><div class="g"><small>Sobra</small>${contador(null, 'v-sob')}<em></em></div><div><small>Despesas</small>${contador(null, 'v-des')}<em></em></div></div></section>
     <div class="pagina" id="corpo-rel"><div class="controles-rel"><div class="filtros"></div><div class="linha-rel"></div></div><div class="corpo"></div></div>`);
   por($('.cima', el), html`<div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span>${p.nome}${ic('caret-down')}</button><span class="so-largo">${passos}</span><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div><div class="so-estreito">${passos}</div>`);
   por($('.controles-rel .filtros', el), TIPOS_REL.map(([k, n]) => html`<button type="button" class="chip" data-tipo="${k}" aria-pressed="${k === REL.tipo}">${n}</button>`));
@@ -63,7 +63,7 @@ TELAS.relatorios = async (el, _, mudou) => {
   let r = VJ.cache[chave];
   if (!r) {
     $('.corpo', el).classList.add('espera');
-    try { r = VJ.cache[chave] = await pedir('relatorio', dados); } catch (e) { if (eu === pedidoRel) falhou(e); return; }
+    try { r = await buscar(chave, 'relatorio', dados); } catch (e) { if (eu === pedidoRel) semDados(e); return; }
   }
   if (eu !== pedidoRel || VJ.tela !== 'relatorios') return;
   relAberto = { r, dados };

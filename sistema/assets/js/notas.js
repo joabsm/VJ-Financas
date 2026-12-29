@@ -12,7 +12,7 @@ const comLinks = (t) => t.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/).map((
 
 function cartaoNota(n) {
   const itens = emOrdem(n), max = n.texto ? 5 : 7, resta = itens.length - max;
-  return html`<article class="nota ${n.cor && 'com-cor'}" data-nota="${n.id}" ${corNota(n)}><button type="button" class="abrir" aria-label="Abrir ${nomeNota(n)}"></button>
+  return html`<article class="nota ${n.cor && 'com-cor'}" data-nota="${n.id}" ${corNota(n)}><button type="button" class="abrir" aria-label="Abrir ${nomeNota(n)}"></button><button type="button" class="lapis" data-editar-n aria-label="Editar ${nomeNota(n)}">${ic('pencil-simple')}</button>
     ${n.titulo && html`<h3>${n.titulo}</h3>`}${n.texto && html`<p>${n.texto}</p>`}
     ${itens.length > 0 && html`<div class="tiques">${itens.slice(0, resta > 1 ? max : itens.length).map(tique)}${resta > 1 && html`<small>mais ${resta}</small>`}</div><footer class="andou">${andou(n)}</footer>`}
     ${(n.anexos > 0 || (n.no_resumo && VJ.tela === 'notas')) && html`<div class="marcas-n">${n.anexos > 0 && html`<span>${ic('paperclip')}${n.anexos}</span>`}${n.no_resumo && VJ.tela === 'notas' && html`<span aria-label="No Resumo">${ic('house')}</span>`}</div>`}</article>`;
@@ -34,8 +34,8 @@ function colunasNotas(el, lista) {
 }
 
 /* ---------- marcar ---------- */
-let notaAberta = null, refazerNota = null, filaNotas = Promise.resolve(), indoNotas = 0;
-const copiasNotas = () => [notaAberta, ...Object.values(VJ.cache).flatMap((x) => [...(x?.notas || []), ...(Array.isArray(x?.lista) ? x.lista : [])])].filter((n) => n?.itens);
+let notasNaTela = null, notaAberta = null, refazerNota = null, filaNotas = Promise.resolve(), indoNotas = 0;
+const copiasNotas = () => [notaAberta, ...[notasNaTela, ...Object.values(VJ.cache), ...Object.values(VJ.antes)].flatMap((x) => [...(x?.notas || []), ...(Array.isArray(x?.lista) ? x.lista : [])])].filter((n) => n?.itens);
 /** Marca na hora em todo lugar onde a nota aparece; os pedidos vão um de cada vez. */
 function marcarItem(id, feito) {
   const pintar = (v) => {
@@ -49,7 +49,7 @@ function marcarItem(id, feito) {
   };
   pintar(feito);
   indoNotas++;
-  filaNotas = filaNotas.then(() => pedir('nota_marcar', { id, feito })).catch((e) => { pintar(!feito); falhou(e); }).finally(() => { indoNotas--; });
+  filaNotas = filaNotas.then(() => pedir('nota_marcar', { id, feito })).then(() => pintar(feito)).catch((e) => { pintar(!feito); falhou(e); }).finally(() => { indoNotas--; });
 }
 /** Traz o que a outra pessoa escreveu ou marcou, sem mexer em nada quando não mudou. */
 async function frescasNotas() {
@@ -67,8 +67,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 setInterval(() => { if (VJ.e.dentro && osDois()) frescasNotas(); }, 20000);
 function ligarNotas(el, achar) {
   el.addEventListener('click', (e) => {
-    const m = e.target.closest('[data-marca]'), n = e.target.closest('[data-nota]');
-    if (m) { navigator.vibrate?.(12); marcarItem(Number(m.dataset.marca), m.getAttribute('aria-pressed') !== 'true'); } else if (n) { const x = achar(Number(n.dataset.nota)); if (x) abrirNota(x); }
+    const m = e.target.closest('[data-marca]'), n = e.target.closest('[data-nota]'), ed = e.target.closest('[data-editar-n]');
+    if (ed) { const x = achar(Number(n.dataset.nota)); if (x) filaNotas.then(() => editarNota(x)); } else if (m) { navigator.vibrate?.(12); marcarItem(Number(m.dataset.marca), m.getAttribute('aria-pressed') !== 'true'); } else if (n) { const x = achar(Number(n.dataset.nota)); if (x) abrirNota(x); }
   });
 }
 
@@ -81,12 +81,12 @@ TELAS.notas = async (el, _, mudou) => {
     por(el, html`<section class="hero hero-notas"><div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span>${p.nome}${ic('caret-down')}</button><button type="button" class="bt nova-n" data-nova>${ic('plus')}Nova</button></div>
       <div class="titulo-n"><h2>Notas</h2><small></small></div></section><div class="pagina notas-p"><label class="busca" hidden>${ic('magnifying-glass')}<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" autocomplete="off"></label><div class="notas"></div></div>`);
     $('[data-nova]', el).addEventListener('click', () => editarNota());
-    ligarNotas($('.notas-p', el), (id) => VJ.cache.notas?.lista.find((n) => n.id === id));
+    ligarNotas($('.notas-p', el), (id) => notasNaTela?.lista.find((n) => n.id === id));
     $('input[type=search]', el).addEventListener('input', (e) => { buscaNota = achavel(e.target.value); mostrar(); });
   }
-  const contar = () => { const n = VJ.cache.notas?.lista.reduce((s, x) => s + x.itens.filter((i) => !i.feito).length, 0) || 0, s = $('.titulo-n small', el); if (s) s.textContent = n ? `${n} ${n > 1 ? 'tarefas em aberto' : 'tarefa em aberto'}` : ''; };
+  const contar = () => { const n = notasNaTela?.lista.reduce((s, x) => s + x.itens.filter((i) => !i.feito).length, 0) || 0, s = $('.titulo-n small', el); if (s) s.textContent = n ? `${n} ${n > 1 ? 'tarefas em aberto' : 'tarefa em aberto'}` : ''; };
   const mostrar = () => {
-    const todas = VJ.cache.notas.lista, ls = buscaNota ? todas.filter((n) => achavel([n.titulo, n.texto, ...n.itens.map((i) => i.texto)].join(' ')).includes(buscaNota)) : todas;
+    const todas = notasNaTela.lista, ls = buscaNota ? todas.filter((n) => achavel([n.titulo, n.texto, ...n.itens.map((i) => i.texto)].join(' ')).includes(buscaNota)) : todas;
     // A caixa é nova a cada vez: quem mede a largura é ela.
     const cx = document.createElement('div');
     cx.className = 'notas';
@@ -98,9 +98,7 @@ TELAS.notas = async (el, _, mudou) => {
     contar();
   };
   const eu = ++pedidoAtual;
-  if (!VJ.cache.notas) {
-    try { const r = await pedir('notas'); if (eu !== pedidoAtual || VJ.tela !== 'notas') return; VJ.cache.notas = r; } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
-  }
+  try { const r = await buscar('notas', 'notas'); if (eu !== pedidoAtual || VJ.tela !== 'notas') return; notasNaTela = r; } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
   mostrar();
   if (mudou) setTimeout(frescasNotas, 900);
   if (mudou && !calmo) gsap.from($$('.nota', el).slice(0, 12), { y: 18, opacity: 0, duration: .4, stagger: .035, ease: 'power3.out', clearProps: 'transform,opacity' });

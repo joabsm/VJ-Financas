@@ -79,11 +79,24 @@ function inicio(array $u): array
         'assinatura' => assinatura_resumo($u), 'suporte' => (int)um('SELECT COUNT(*) FROM chamados WHERE usuario_id=? AND novo_pessoa=1', [$u['id']]), 'fila' => $u['admin'] ? fila_total() : 0, 'envia' => (bool)um('SELECT 1 FROM espelhos WHERE usuario_id=? AND ligado=1 LIMIT 1', [$u['id']]),
     ] + (passe_novo() !== '' ? ['passe' => passe_novo()] : []) + cadastro((int)$u['perfil_id']);
 }
+/** Ao abrir, o Resumo do mês vai junto: a tela já nasce com os valores, sem um segundo pedido. */
+function inicio_aberto(array $u): array
+{
+    $i = inicio($u);
+    try { $i['resumo'] = r_resumo(['mes' => substr($i['hoje'], 0, 7)], $u, $i['perfil']); } catch (Throwable $e) { if (!$e instanceof Aviso) registrar_falha($e); }
+    return $i;
+}
+/** As telas mais usadas do mês em um pedido só, buscadas antes de a pessoa tocar nelas. */
+function r_aquecer(array $d, array $u, int $perfil): array
+{
+    $m = ['mes' => $d['mes'] ?? substr(hoje(), 0, 7)];
+    return ['l' => r_lancamentos($m, $u, $perfil), 'o' => r_orcamentos($m, $u, $perfil), 'notas' => r_notas([], $u, $perfil)];
+}
 function r_perfil_trocar(array $d, array $u): array
 {
     $u['perfil_id'] = perfil_exigir($u, $d['id'] ?? 0);
     alterar('usuarios', ['perfil_id' => $u['perfil_id']], 'id=?', [$u['id']]);
-    return inicio($u);
+    return inicio_aberto($u);
 }
 
 /* ---------- vínculo entre duas pessoas ---------- */

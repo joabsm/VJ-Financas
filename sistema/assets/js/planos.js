@@ -18,13 +18,13 @@ const linhaOrc = (o, mes) => { const c = categoria(o.categoria_id); return html`
 TELAS.orcamentos = async (el, _, mudou) => {
   if (mudou || !$('.hero-orc', el)) {
     por(el, html`<section class="hero hero-orc">${topo1()}
-      <div class="trio"><div><small>Orçado</small>${contador(0, 'v-orc')}</div><div class="g"><small class="r-resta">Resta</small>${contador(0, 'v-res')}</div><div><small>Gasto</small>${contador(0, 'v-gas')}</div></div>
+      <div class="trio"><div><small>Orçado</small>${contador(null, 'v-orc')}</div><div class="g"><small class="r-resta">Resta</small>${contador(null, 'v-res')}</div><div><small>Gasto</small>${contador(null, 'v-gas')}</div></div>
       <div class="faixa"></div></section><div class="pagina estreita" id="orcs"></div>`);
   }
   const eu = ++pedidoAtual, chave = 'o' + VJ.mes;
   let r = VJ.cache[chave];
   if (!r) {
-    try { r = await pedir('orcamentos', { mes: VJ.mes }); VJ.cache[chave] = r; } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+    try { r = await buscar(chave, 'orcamentos', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
     if (eu !== pedidoAtual || VJ.tela !== 'orcamentos') return;
   }
   const t = r.totais, resta = t.orcado - t.total;
@@ -132,7 +132,7 @@ const cartaoObj = (o) => html`<article class="papel meta" data-o="${o.id}"><butt
 TELAS.objetivos = (el, resto, mudou) => {
   const os = objetivosAtivos(), velhos = (VJ.e.objetivos || []).filter((o) => o.arquivado), antes = $('.v-gua', el)?.dataset.c;
   por(el, html`<section class="hero" style="padding-bottom:24px"><div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${perfilAtual().membros.map((m) => pessoa(m))}</span>${perfilAtual().nome}${ic('caret-down')}</button><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button></div>
-      <div class="trio" style="grid-template-columns:1fr"><div class="g"><small>Guardado</small>${contador(Number(antes || 0), 'v-gua')}</div></div></section>
+      <div class="trio" style="grid-template-columns:1fr"><div class="g"><small>Guardado</small>${contador(antes ? Number(antes) : null, 'v-gua')}</div></div></section>
     <div class="pagina larga-obj"><section class="bloco"><header><h2>Objetivos</h2>${os.length > 0 && html`<button type="button" class="bt texto" data-novo>${ic('plus')}Novo</button>`}</header>
       ${os.length ? html`<div class="metas">${os.map(cartaoObj)}${mesa.matches && html`<button type="button" class="meta-nova" data-novo>${ic('plus')}<b>Novo objetivo</b></button>`}</div>` : html`<div class="papel vazio">${marca()}<span>Nenhum objetivo</span><button type="button" class="bt cheio" data-novo>${ic('plus')}Novo objetivo</button></div>`}</section>
       ${velhos.length > 0 && html`<section class="bloco"><header><h2>Arquivados</h2></header><div class="papel">${velhos.map((o) => html`<div class="item">${disco(o.icone, '#7A8699')}<span class="meio"><b>${o.nome}</b><span class="sub">${din(o.guardado)}</span></span><button type="button" class="bt texto" data-volta-obj="${o.id}">Reativar</button></div>`)}</div></section>`}</div>`);

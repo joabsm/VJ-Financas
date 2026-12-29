@@ -91,7 +91,7 @@ TELAS.dois = async (el, _, mudou) => {
   const eu = ++pedidoAtual, chave = 'dois' + VJ.mes;
   let r = VJ.cache[chave];
   if (!r) {
-    try { r = VJ.cache[chave] = await pedir('dois', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+    try { r = await buscar(chave, 'dois', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
     if (eu !== pedidoAtual || VJ.tela !== 'dois') return;
   }
   cenaDois($('.cena', el), r);
@@ -105,7 +105,7 @@ function cenaDois(el, r) {
   if (mudou) {
     el.dataset.estado = estado;
     por(el, html`<div class="ponte ${!s && 'junta'}"><span class="p-de">${pessoa(de, 'g')}</span>${s ? html`<svg viewBox="0 0 200 64" aria-hidden="true"><path class="arco" d="M6 54Q100-24 192 48"/><path class="seta-arco" d="M176 45l17 4 3-17"/></svg>` : ''}<span class="p-para">${pessoa(para, 'g')}</span>${estado === 'certo' && html`<span class="ok">${ic('check')}</span>`}</div>
-      ${s ? html`<div class="deve">${contador(0, 'v-deve')}</div><p>${primeiro(de)} paga a ${primeiro(para)}</p>` : html`<p class="grande">${r.regra ? 'Tudo certo entre vocês' : 'Como vocês dividem?'}</p>`}<div class="acao-dois"></div>`);
+      ${s ? html`<div class="deve">${contador(null, 'v-deve')}</div><p>${primeiro(de)} paga a ${primeiro(para)}</p>` : html`<p class="grande">${r.regra ? 'Tudo certo entre vocês' : 'Como vocês dividem?'}</p>`}<div class="acao-dois"></div>`);
     if (!calmo) {
       if (s) {
         const arco = $('.arco', el), n = arco.getTotalLength();

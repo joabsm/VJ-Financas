@@ -1,5 +1,17 @@
 [
     {
+        "versao": "1.12.3",
+        "data": "2026-12-28",
+        "itens": [
+            "Orçamentos: corrigida a barra, que mostrava um bloco sobrando por cima dos valores",
+            "Notas com o lápis à vista para editar",
+            "Apagar um lançamento agora sempre pergunta antes",
+            "Cópia de segurança, em Ajustes: baixe tudo em um arquivo e restaure quando precisar",
+            "Telas mais rápidas: o saldo aparece ao abrir, sem passar por R$ 0,00",
+            "O convite para ligar as notificações mostra a sua próxima conta, não uma inventada"
+        ]
+    },
+    {
         "versao": "1.12.2",
         "data": "2026-12-27",
         "itens": [

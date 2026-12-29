@@ -10,11 +10,11 @@ const topoSimples = () => { const p = perfilAtual(); return html`<div class="lin
 /** Números do topo. Quando os nomes são os mesmos, os valores correm; quando mudam, a faixa é refeita. */
 function placar(el, itens) {
   const nomes = itens.map((i) => i[0]).join('|');
-  if (el.dataset.nomes !== nomes) { el.dataset.nomes = nomes; por(el, itens.map(([n, , cl, v], i) => v ? html`<button type="button" class="${cl}" data-v="${v}"><small>${n}</small>${contador(0, 'p' + i)}</button>` : html`<div class="${cl}"><small>${n}</small>${contador(0, 'p' + i)}</div>`)); }
+  if (el.dataset.nomes !== nomes) { el.dataset.nomes = nomes; por(el, itens.map(([n, , cl, v], i) => v ? html`<button type="button" class="${cl}" data-v="${v}"><small>${n}</small>${contador(null, 'p' + i)}</button>` : html`<div class="${cl}"><small>${n}</small>${contador(null, 'p' + i)}</div>`)); }
   itens.forEach(([, v], i) => correr($('.p' + i, el), v, .7));
 }
 /** Guarda a resposta até algo mudar. */
-async function lembrar(chave, rota, dados) { return VJ.cache[chave] ||= await pedir(rota, dados); }
+const lembrar = buscar;
 
 /* ---------- peças ---------- */
 /** Soma por categoria principal, da maior para a menor. */
@@ -109,7 +109,7 @@ MESA.lancamentos = async (el, _, mudou) => {
 
   const eu = ++pedidoAtual, busca = filtro.q.trim().length > 1;
   let r;
-  try { r = busca ? await pedir('buscar', { q: filtro.q.trim() }) : await lembrar('l' + VJ.mes, 'lancamentos', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+  try { r = busca ? await pedir('buscar', { q: filtro.q.trim() }) : await lembrar('l' + VJ.mes, 'lancamentos', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
   if (eu !== pedidoAtual || VJ.tela !== 'lancamentos') return;
   const soltas = busca || filtro.cat !== null || filtro.cartao;
   const arrumar = (ls) => soltas ? ls.filter((l) => passaMesa(l) && !(l.especie === 'pagamento' && l.cartao_id)) : agruparFaturas(ls.filter((l) => passaMesa(l)));
@@ -144,7 +144,7 @@ MESA.contas = async (el, _, mudou) => {
   if (mudou || !$('#contas', el)) por(el, html`<section class="hero">${topoSimples()}<div class="placar"></div></section><div class="pagina com-lado" id="contas"></div>`);
   const eu = ++pedidoAtual, m = mesDe(hoje());
   let r, ls;
-  try { [r, ls] = await Promise.all([lembrar('r' + m, 'resumo', { mes: m }), lembrar('l' + m, 'lancamentos', { mes: m })]); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+  try { [r, ls] = await Promise.all([lembrar('r' + m, 'resumo', { mes: m }), lembrar('l' + m, 'lancamentos', { mes: m })]); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
   if (eu !== pedidoAtual || VJ.tela !== 'contas') return;
   const velhas = VJ.e.contas.filter((c) => c.arquivada), reserva = (id) => objetivosAtivos().reduce((s, o) => s + (o.conta_id === id ? o.guardado : 0), 0), ks = cartoesAtivos();
   placar($('.placar', el), [['Saldo nas contas', r.totais.saldo, 'g'], ['Previsto no fim do mês', r.totais.previsto], ['Faturas em aberto', ks.reduce((s, c) => s + c.aberto, 0)], ['Em objetivos', objetivosAtivos().reduce((s, o) => s + o.guardado, 0)]]);
@@ -194,7 +194,7 @@ MESA.orcamentos = async (el, _, mudou) => {
   if (mudou || !$('#orcs.com-lado', el)) por(el, html`<section class="hero hero-orc">${topo1()}<div class="placar"></div><div class="faixa"></div></section><div class="pagina com-lado" id="orcs"></div>`);
   const eu = ++pedidoAtual;
   let r, s;
-  try { [r, s] = await Promise.all([lembrar('o' + VJ.mes, 'orcamentos', { mes: VJ.mes }), lembrar('r' + VJ.mes, 'resumo', { mes: VJ.mes })]); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+  try { [r, s] = await Promise.all([lembrar('o' + VJ.mes, 'orcamentos', { mes: VJ.mes }), lembrar('r' + VJ.mes, 'resumo', { mes: VJ.mes })]); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
   if (eu !== pedidoAtual || VJ.tela !== 'orcamentos') return;
   const t = r.totais, resta = t.orcado - t.total, tem = r.itens.length > 0, [a, m] = r.mes.split('-').map(Number), ultimo = new Date(a, m, 0).getDate();
   const principais = VJ.e.categorias.filter((c) => c.tipo === 'despesa' && !c.pai_id && !c.arquivada), media = principais.reduce((x, c) => x + (r.medias[c.id] || 0), 0), livre = r.sem.reduce((x, c) => x + c.total, 0);
@@ -244,7 +244,7 @@ MESA.categorias = async (el, _, mudou) => {
   por($('.seg-cat', el), seg('tipo', [['despesa', 'Despesas'], ['receita', 'Receitas']], tipoCat));
   ligarSeg($('.seg', el), (v) => { tipoCat = v; setTimeout(() => MESA.categorias(el, _, false), calmo ? 0 : 220); });
   let r, h;
-  try { r = await lembrar('l' + VJ.mes, 'lancamentos', { mes: VJ.mes }); h = await lembrar('h' + VJ.mes, 'categorias_meses', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) falhou(e); return; }
+  try { r = await lembrar('l' + VJ.mes, 'lancamentos', { mes: VJ.mes }); h = await lembrar('h' + VJ.mes, 'categorias_meses', { mes: VJ.mes }); } catch (e) { if (eu === pedidoAtual) semDados(e); return; }
   if (eu !== pedidoAtual || VJ.tela !== 'categorias') return;
   const todas = VJ.e.categorias.filter((c) => c.tipo === tipoCat), pais = todas.filter((c) => !c.pai_id && !c.arquivada), velhas = todas.filter((c) => c.arquivada && !c.pai_id);
   const soma = new Map(), quantos = new Map();

@@ -174,7 +174,7 @@ function r_entrar(array $d): array
     if (password_needs_rehash($u['senha'], PASSWORD_DEFAULT)) alterar('usuarios', ['senha' => password_hash((string)$d['senha'], PASSWORD_DEFAULT)], 'id=?', [$u['id']]);
     q('DELETE FROM tentativas WHERE chave IN (?, ?)', [hash('sha256', $chave), hash('sha256', 'entrar|' . $email)]);
     sessao_criar($u['id'], !empty($d['lembrar']));
-    return inicio($u);
+    return inicio_aberto($u);
 }
 function r_sair(): array { sessao_sair(); return []; }
 
@@ -365,7 +365,7 @@ function r_pin_abrir(array $d, array $u): array
     if ($u['pin'] !== '') pin_conferir($u, (string)($d['pin'] ?? ''));
     elseif (tranca($u)) throw new Aviso('O PIN está desligado. Use a digital ou a senha.', 'pin');
     passe_novo(sessao_id());
-    return inicio($u);
+    return inicio_aberto($u);
 }
 function r_pin_salvar(array $d, array $u): array
 {
@@ -390,7 +390,7 @@ function r_pin_esqueci(array $d, array $u): array
     // A digital que abria este aparelho foi removida em outro: não há mais o que pedir.
     if ($u['digital'] && !um('SELECT 1 FROM digitais WHERE id=? AND usuario_id=?', [$u['digital'], $u['id']])) alterar('sessoes', ['digital' => $u['digital'] = 0], 'id=?', [sessao_id()]);
     passe_novo(sessao_id());
-    return inicio($u);
+    return inicio_aberto($u);
 }
 function r_trancar(array $d, array $u): array
 {
@@ -475,7 +475,7 @@ function digital_ligada(int $id, array $u): array
 {
     alterar('sessoes', ['digital' => $u['digital'] = $id], 'id=?', [sessao_id()]);
     passe_novo(sessao_id());
-    return inicio($u) + ['digital_id' => $id];
+    return inicio_aberto($u) + ['digital_id' => $id];
 }
 /** Entrou de novo com a senha neste aparelho: a escolha que ele guardou volta a valer. */
 function r_digital_ligar(array $d, array $u): array
@@ -528,5 +528,5 @@ function r_digital_entrar(array $d): array
     if ($atual && (int)$atual['id'] === (int)$g['usuario_id']) passe_novo(sessao_id());
     else sessao_criar($g['usuario_id'], true);
     $u = linha('SELECT * FROM usuarios WHERE id=?', [$g['usuario_id']]);
-    return !empty($d['ligar']) ? digital_ligada((int)$g['id'], $u) : inicio($u);
+    return !empty($d['ligar']) ? digital_ligada((int)$g['id'], $u) : inicio_aberto($u);
 }

@@ -68,7 +68,7 @@ async function verFatura() {
   const el = $('#fatura'), c = cartao(aberto.id), eu = ++pedidoFatura, fat = aberto.fat || c.fatura.mes, chave = `f${c.id}-${fat}`;
   let r = VJ.cache[chave];
   if (!r) {
-    try { r = await pedir('fatura', { cartao_id: c.id, fatura: fat }); VJ.cache[chave] = r; } catch (e) { if (eu === pedidoFatura) falhou(e); return; }
+    try { r = await buscar(chave, 'fatura', { cartao_id: c.id, fatura: fat }); } catch (e) { if (eu === pedidoFatura) semDados(e); return; }
   }
   if (eu !== pedidoFatura || VJ.tela !== 'cartoes' || !el.isConnected) return;
   aberto.fat = fat;
@@ -144,7 +144,7 @@ function editarCartao(c = {}) {
   ligarForma(forma, async (d) => {
     const antes = VJ.e.cartoes.map((x) => x.id), r = await pedir('cartao_salvar', { ...d, id: c.id, limite: Math.abs(lerDin(d.limite)), cor: v.cor });
     Object.assign(VJ.e, { contas: r.contas, categorias: r.categorias, cartoes: r.cartoes });
-    VJ.cache = {};
+    esquecer();
     const novo = r.cartoes.find((x) => !antes.includes(x.id));
     if (novo) aberto = { id: novo.id, fat: '' };
     await f.fechar();
