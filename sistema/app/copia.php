@@ -33,7 +33,7 @@ const COPIA_SO = [
     'contas.tipo' => TIPOS_CONTA, 'categorias.tipo' => ['despesa', 'receita'], 'series.tipo' => ['despesa', 'receita', 'transferencia'], 'lancamentos.tipo' => ['despesa', 'receita', 'transferencia'],
     'lancamentos.especie' => ['', 'pagamento', 'acerto'], 'lancamentos.divide' => ['', 'meio', 'renda', 'pct', 'nao'], 'series.divide' => ['', 'meio', 'renda', 'pct', 'nao'],
     'series.repeticao' => ['fixa', 'parcelada'], 'series.frequencia' => FREQUENCIAS, 'divisoes.modo' => ['meio', 'renda', 'pct'], 'saldos.origem' => ['mao', 'extrato', 'apagar'], 'importados.situacao' => ['novo', 'feito', 'ignorado'],
-    'medidores.tipo' => ['energia'], 'medidores.meta_tipo' => ['kwh', 'rs'], 'medidor_leituras.troca' => [0, 1, 2], 'medidor_tarifas.modo' => ['cheio', 'partes'], 'medidor_tarifas.ilum_modo' => ['fixo', 'faixas'],
+    'medidores.tipo' => ['energia'], 'medidores.meta_tipo' => ['kwh', 'rs'], 'medidor_leituras.troca' => [0, 1, 2], 'medidor_tarifas.modo' => ['cheio', 'partes'], 'medidor_tarifas.ilum_modo' => ['fixo', 'faixas', 'kwh'],
 ];
 
 function copia_marca(string $email): string { return substr(hash('sha256', 'vj|' . mb_strtolower(trim($email))), 0, 20); }

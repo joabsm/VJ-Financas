@@ -1,5 +1,13 @@
 [
     {
+        "versao": "1.12.5",
+        "data": "2026-12-29",
+        "itens": [
+            "Energia: a iluminação pública pode acompanhar o consumo, e o sistema percebe isso sozinho com dois talões",
+            "Energia: a primeira leitura já mostra quanto gastou desde o talão"
+        ]
+    },
+    {
         "versao": "1.12.4",
         "data": "2026-12-29",
         "itens": [

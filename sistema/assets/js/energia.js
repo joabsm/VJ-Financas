@@ -137,12 +137,12 @@ function desenharLuz(el, r, velho) {
     return;
   }
   corpo.hidden = false;
-  const c = r.ciclo, custo = c.custo, antes = $('.mostrador', cena)?.dataset.n, u = r.ultima, prev = c.aberto ? c.previsto : c.custo?.faturado && (r.contas.find((k) => k.id === c.conta)?.consumo ?? c.consumo);
+  const lido = lidasNoTalao(r)[0], c = r.ciclo, custo = c.custo, antes = $('.mostrador', cena)?.dataset.n, u = r.ultima, prev = c.aberto ? c.previsto : c.custo?.faturado && (r.contas.find((k) => k.id === c.conta)?.consumo ?? c.consumo);
   const total = c.conta ? r.contas.find((k) => k.id === c.conta)?.total ?? custo?.total : custo?.total;
   por(cena, html`<div class="topo-luz"><button type="button" class="nome-luz" data-medidores><h2>${r.medidores.length > 1 ? r.m.nome : 'Energia'}</h2>${ic('caret-down')}</button>
       <div class="ciclo-luz"><button type="button" class="redondo ${c.volta + 1 >= c.ha && 'some'}" data-volta="${c.volta + 1}" aria-label="Ciclo anterior">${ic('caret-left')}</button><span>${rotuloCiclo(c)}</span><button type="button" class="redondo ${!c.volta && 'some'}" data-volta="${c.volta - 1}" aria-label="Próximo ciclo">${ic('caret-right')}</button></div></div>
     <div class="trio trio-luz"><div><small>${c.aberto ? 'Até agora' : 'Por dia'}</small>${c.aberto ? c.consumo === null ? html`<span class="n livre">–</span>` : kwh(c.consumo) : kwh(Math.round((prev || 0) / c.dias))}</div><button type="button" class="g" data-conta-prev ${total == null && new Trecho('disabled')}><small>${c.aberto ? 'Conta prevista' : 'Conta'}${total != null && ic('question')}</small>${total == null ? html`<span class="n">–</span>` : din(total)}</button><div><small>${c.aberto ? 'Previsto' : 'Consumo'}</small>${prev ? kwh(prev) : html`<span class="n livre">–</span>`}</div></div>
-    ${!c.volta && html`<div class="anota-luz"><button type="button" class="ver-relogio" data-anotar aria-label="Anotar leitura">${mostrador(u ? u.valor : null)}<span class="un-m">kWh</span></button><div class="sob-luz"><small>${u ? quando(u.quando) : 'Sem leitura'}</small><button type="button" class="bt nova-luz" data-anotar>${ic('lightning-cheio')}Anotar leitura</button></div></div>`}`);
+    ${!c.volta && html`<div class="anota-luz"><button type="button" class="ver-relogio" data-anotar aria-label="Anotar leitura">${mostrador(u ? u.valor : lido ? lido.valor : null, { herda: u ? 0 : 9 })}<span class="un-m">kWh</span></button><div class="sob-luz"><small>${u ? quando(u.quando) : lido ? `Talão, ${curta(lido.quando.slice(0, 10))}` : 'Sem leitura'}</small><button type="button" class="bt nova-luz" data-anotar>${ic('lightning-cheio')}Anotar leitura</button></div></div>`}`);
   const m = $('.mostrador', cena);
   if (m && velho?.m?.id === r.m.id) girar(m, antes);
   corpoLuz(corpo, r);
@@ -170,7 +170,7 @@ function corpoLuz(el, r) {
     ${tem && html`<section class="bloco o-3"><header><h2>Horas de mais consumo</h2></header><div class="papel">${h ? html`${h.pico && html`<div class="pico-luz"><b>${h.pico.h}h às ${(h.pico.h + 3) % 24 || 24}h</b><span><b class="n livre">${numWh(h.pico.w, 2)}</b> kWh por hora</span>${r.preco && html`<span class="v">${din(Math.round(h.pico.w * (r.preco[0] + r.preco[1]) / 1e7))} por hora</span>`}</div>`}${h.fino && html`<div class="graf" data-g-horas></div>`}
         <div class="partes-luz">${PARTES_DIA.map(([n, icone, qd], i) => { const t = h.partes.reduce((s, x) => s + (x || 0), 0), v = h.partes[i], p = v === null || !t ? null : Math.round(v / t * 100); return html`<div class="${v !== null && v === Math.max(...h.partes) && 'mais-luz'}">${ic(icone)}<b>${p === null ? '–' : p + '%'}</b><span>${n}</span><small>${qd}</small></div>`; })}</div>` : html`<div class="espera-luz">${ic('clock')}<span>Faltam leituras em horas diferentes do dia</span></div>`}</div></section>`}
     ${r.semana && html`<section class="bloco o-4"><header><h2>Dias da semana</h2></header><div class="papel graf" data-g-semana></div></section>`}
-    ${r.leituras.length > 0 && html`<section class="bloco o-6"><header><h2>Leituras</h2>${r.leituras.length > 6 && html`<button type="button" class="bt texto" data-leituras>Ver todas</button>`}</header>${diasLeituras(r.leituras.slice(0, 7), 6)}</section>`}
+    ${r.leituras.length > 0 && html`<section class="bloco o-6"><header><h2>Leituras</h2>${r.leituras.length > 6 && html`<button type="button" class="bt texto" data-leituras>Ver todas</button>`}</header>${diasLeituras([...r.leituras.slice(0, 7), ...lidasNoTalao(r).filter((t) => r.leituras.length < 7 && t.quando < r.leituras.at(-1).quando && t.valor <= r.leituras.at(-1).valor).slice(0, 1)], Math.min(6, r.leituras.length))}</section>`}
   </div>`);
   const g = (n) => $(`[data-g-${n}]`, el);
   if (g('ciclo')) graficoCiclo(g('ciclo'), r);
@@ -200,9 +200,10 @@ function metaLuz(r) {
   if (!m.meta || !c.aberto || !c.previsto) return '';
   const rs = m.meta_tipo === 'rs', chega = rs ? c.custo?.total : c.previsto;
   if (rs && !c.custo) return '';
-  // Em reais, a iluminação entra inteira no fim: a barra cheia mostra só a energia já gasta.
-  const foi = rs ? Math.round((c.consumo || 0) * (c.custo.energia + c.custo.adicional) / Math.max(1, c.custo.faturado)) : c.consumo || 0, topo = Math.max(m.meta, chega), v = (x) => rs ? din(x) : kwh(x), dif = chega - m.meta;
-  const sobra = rs ? (m.meta - c.custo.ilum - foi) * Math.max(1, c.custo.faturado) / Math.max(1, c.custo.energia + c.custo.adicional) : m.meta - foi, dias = Math.max(1, c.dias - (c.linha.at(-1)?.[0] || c.passou));
+  // Em reais, a iluminação de valor fixo entra inteira no fim: a barra cheia mostra só o que cresce com o consumo.
+  const fixo = rs && c.custo.ilum_kwh === null ? c.custo.ilum : 0, porWh = rs ? (c.custo.total - fixo) / Math.max(1, c.custo.faturado) : 1;
+  const foi = Math.round((c.consumo || 0) * porWh), topo = Math.max(m.meta, chega), v = (x) => rs ? din(x) : kwh(x), dif = chega - m.meta;
+  const sobra = (m.meta - fixo - foi) / Math.max(1e-9, porWh), dias = Math.max(1, c.dias - (c.linha.at(-1)?.[0] || c.passou));
   return html`<div class="meta-luz ${dif > 0 && 'passa'}"><div class="lm"><span>Meta ${v(m.meta)}</span><b>${v(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'}</b></div><div class="trilho-luz"><i class="vai" style="width:${chega / topo * 100}%"></i><i style="width:${Math.min(100, foi / topo * 100)}%"></i><em style="left:${m.meta / topo * 100}%"></em></div>${sobra > 0 ? html`<small>Até ${kwh(sobra / dias)} por dia para ficar na meta</small>` : html`<small>A meta já passou</small>`}</div>`;
 }
 const linhaTalao = (k) => { const d = Math.abs(k.folga || 0) >= 3000; return html`<div class="item"><button type="button" class="abrir" data-talao="${k.id}" aria-label="Talão de ${nomeMes(k.mes)}"></button>${disco('receipt', '#C77700', 'p')}<span class="meio"><b>${nomeMes(k.mes)}</b><span class="sub">${k.de && k.ate ? html`<span>${curta(k.de)} a ${curta(k.ate)}</span>` : k.preco && k.ilum != null && html`<span>R$ ${precoKwh(k.preco)} por kWh</span>`}${d && html`<span class="selo atraso">Conferir</span>`}</span></span><span class="fim">${kwh(k.consumo)}${k.total != null && html`<small>${din(k.total)}</small>`}</span></div>`; };
@@ -229,6 +230,8 @@ function completarLeitura(txt, base) {
   if (k * 1000 + casas < base) k += pot;
   return { v: k * 1000 + casas, herda: Math.max(5, String(k).length) - int.length };
 }
+/** A leitura do talão também serve de base: a hora da visita não vem, então vale o meio-dia. */
+const lidasNoTalao = (r) => r.contas.filter((c) => c.ate && c.leitura_ate != null).map((c) => ({ id: 0, quando: `${c.ate} 12:00:00`, valor: c.leitura_ate, talao: true }));
 function anotar(r, l = null) {
   let txt = l ? String(Math.floor(l.valor / 1000)).padStart(5, '0') + (l.valor % 1000 ? ',' + String(l.valor % 1000).padStart(3, '0').replace(/0+$/, '') : '') : '', novo = !!l;
   const tecla = (k, x, nome) => html`<button type="button" data-k="${k}" ${nome && new Trecho(`aria-label="${nome}"`)}>${x}</button>`, inicio = l ? l.quando.slice(0, 16).replace(' ', 'T') : agoraLuz();
@@ -242,15 +245,15 @@ function anotar(r, l = null) {
   let mexeu = !!l;
   const quandoE = () => mexeu ? el.quando.value : agoraLuz();
   /** A leitura logo antes da hora escolhida, sem contar a que está aberta. */
-  const base = () => { const q = quandoE().replace('T', ' ') + ':00'; return r.leituras.find((x) => x.id !== l?.id && x.quando <= q) || null; };
+  const base = () => { const q = quandoE().replace('T', ' ') + ':00'; const a = r.leituras.find((x) => x.id !== l?.id && x.quando <= q), t = lidasNoTalao(r).find((x) => x.quando <= q); return a && t ? (t.quando > a.quando && t.valor >= a.valor ? t : a) : a || t || null; };
   const ver = () => {
     const b = base(), { v, herda } = completarLeitura(txt, l ? null : b ? b.valor : null), dec = txt.includes(',') ? txt.split(',')[1] : '';
     por($('.m', f.el), mostrador(v === null ? (b && !l ? b.valor : null) : v, { herda: v === null ? 9 : herda, casas: txt.includes(',') ? dec || ' ' : '', cl: 'g' }));
     const d = $('.dif-luz', f.el);
-    if (v === null) por(d, b ? html`<span>Última ${relogioDe(b.valor)}</span><span>${quando(b.quando)}</span>` : html`<span>O número que está no relógio</span>`);
+    if (v === null) por(d, b ? html`<span>${b.talao ? 'Talão' : 'Última'} ${relogioDe(b.valor)}</span><span>${b.talao ? curta(b.quando.slice(0, 10)) : quando(b.quando)}</span>` : html`<span>O número que está no relógio</span>`);
     else if (!b) por(d, html`<span>Primeira leitura</span>`);
-    else if (v < b.valor) por(d, html`<span class="despesa">Menor que a última, ${relogioDe(b.valor)}</span>`);
-    else { const w = v - b.valor, p = r.preco && Math.round(w * (r.preco[0] + r.preco[1]) / 1e7); por(d, html`<b class="n livre">+${numWh(w)}<span class="un">kWh</span></b>${p > 0 && html`<b>${din(p)}</b>`}<span>desde ${quando(b.quando).toLowerCase()}</span>`); }
+    else if (v < b.valor) por(d, html`<span class="despesa">Menor que ${b.talao ? 'o talão' : 'a última'}, ${relogioDe(b.valor)}</span>`);
+    else { const w = v - b.valor, p = r.preco && Math.round(w * (r.preco[0] + r.preco[1]) / 1e7); por(d, html`<b class="n livre">+${numWh(w)}<span class="un">kWh</span></b>${p > 0 && html`<b>${din(p)}</b>`}<span>desde ${b.talao ? html`o talão, ${curta(b.quando.slice(0, 10))}` : quando(b.quando).toLowerCase()}</span>`); }
     $('[data-hora] span', f.el).textContent = mexeu ? quando(el.quando.value.replace('T', ' ')) : 'Agora';
     $('[data-hora]', f.el).setAttribute('aria-pressed', !hora.hidden);
     $('[data-obs]', f.el).hidden = !obs.hidden;
@@ -285,7 +288,7 @@ function anotar(r, l = null) {
     const { v, b } = ver();
     let troca = l?.troca || 0;
     if (v === null) throw new Recusa('Digite o que está no relógio.');
-    if (b && v < b.valor && !troca) {
+    if (b && !b.talao && v < b.valor && !troca) {
       const perto = b.valor > .9 * 10 ** Math.max(5, String(Math.floor(b.valor / 1000)).length) * 1000;
       troca = await perguntar('Menor que a última', [...(perto ? [{ nome: 'O relógio virou', valor: 2 }] : []), { nome: 'Relógio novo', valor: 1 }, { nome: 'Corrigir', valor: 0, cl: 'texto' }], html`${relogioDe(b.valor)} em ${curta(b.quando.slice(0, 10))}, às ${b.quando.slice(11, 16)}`);
       if (!troca) return;
@@ -293,7 +296,7 @@ function anotar(r, l = null) {
       // Um algarismo trocado vira um consumo impossível: confere antes de estragar os gráficos.
       const h = Math.max(.1, (tempoLuz(quandoE()) - tempoLuz(b.quando)) / 3600000), w = v - b.valor;
       if (w > 20000 && w / 1000 / h > 12) {
-        const s = await perguntar('Confere?', [{ nome: 'Está certo', valor: 9 }, { nome: 'Relógio novo', valor: 1 }, { nome: 'Corrigir', valor: 0, cl: 'texto' }], html`${numWh(w)} kWh desde ${quando(b.quando).toLowerCase()}`);
+        const s = await perguntar('Confere?', [{ nome: 'Está certo', valor: 9 }, { nome: 'Relógio novo', valor: 1 }, { nome: 'Corrigir', valor: 0, cl: 'texto' }], html`${numWh(w)} kWh desde ${b.talao ? curta(b.quando.slice(0, 10)) : quando(b.quando).toLowerCase()}`);
         if (!s) return;
         troca = s === 1 ? 1 : 0;
       }
@@ -322,7 +325,7 @@ function abrirLeituras(r) {
 /* ---------- contas: prevista e do talão ---------- */
 const linhasConta = (r, x) => html`<div class="conta-luz"><div><span>Energia<small>${numWh(x.faturado)} kWh a R$ ${precoKwh(x.preco)}${x.minimo ? ', mínimo da ligação' : ''}</small></span>${din(x.energia)}</div>
   ${x.cores.some((c) => c !== 'verde') ? html`<div><span>Bandeira<small>${x.cores.map((c) => BANDEIRA[c][0].toLowerCase()).join(' e ')}</small></span>${din(x.adicional)}</div>` : html`<div><span>Bandeira<small>verde</small></span>${din(0)}</div>`}
-  <div><span>Iluminação pública</span>${din(x.ilum)}</div><div class="total"><span>Total</span>${din(x.total)}</div></div>`;
+  <div><span>Iluminação pública${x.ilum_kwh !== null && html`<small>R$ ${precoKwh(x.ilum_kwh)} por kWh</small>`}</span>${din(x.ilum)}</div><div class="total"><span>Total</span>${din(x.total)}</div></div>`;
 function abrirContaPrevista(r) {
   const c = r.ciclo, k = r.contas.find((x) => x.id === c.conta);
   if (k) return abrirTalao(r, k);
@@ -469,8 +472,9 @@ function editarTarifa(r, t) {
     <div>${seg('modo', [['cheio', 'Preço com impostos'], ['partes', 'Tarifa e impostos']], modo0)}
       <div class="abre so-cheio ${modo0 === 'cheio' && 'on'}"><div>${campoNum('preco', 'Preço do kWh', modo0 === 'cheio' ? mi(t.preco) : '', { placeholder: '0,00' })}${doTalao && html`<button type="button" class="chip" data-usa="${doTalao.preco}">Do talão de ${nomeMes(doTalao.mes).toLowerCase()}: R$ ${precoKwh(doTalao.preco)}</button>`}</div></div>
       <div class="abre so-partes-luz ${modo0 === 'partes' && 'on'}"><div><div class="dupla">${campoNum('tusd', 'Tarifa ou TUSD', mi(t.tusd), { placeholder: '0,00' })}${campoNum('te', 'TE, se vier separada', mi(t.te))}</div><div class="tres-luz">${campoNum('icms', 'ICMS %', pct(t.icms))}${campoNum('pis', 'PIS %', pct(t.pis))}${campoNum('cofins', 'COFINS %', pct(t.cofins))}</div><div class="preco-luz"><span></span></div></div></div></div>
-    <div><span class="rotulo">Iluminação pública</span>${seg('ilum', [['fixo', 'Valor fixo'], ['faixas', 'Por faixa de consumo']], ilum0)}
+    <div><span class="rotulo">Iluminação pública</span>${seg('ilum', [['fixo', 'Valor fixo'], ['kwh', 'Por kWh'], ['faixas', 'Por faixa']], ilum0)}
       <div class="abre so-fixo ${ilum0 === 'fixo' && 'on'}"><div><label class="campo"><span class="so-leitor">Valor da iluminação</span><input name="ilum" inputmode="numeric" autocomplete="off" value="${ilum0 === 'fixo' && t.id !== undefined ? deCent(t.ilum) : ''}" placeholder="0,00"></label></div></div>
+      <div class="abre so-ikwh ${ilum0 === 'kwh' && 'on'}"><div>${campoNum('ilum_kwh', 'Iluminação por kWh', ilum0 === 'kwh' ? mi(t.ilum) : '', { placeholder: '0,00' })}${r.ilum_kwh && html`<button type="button" class="chip" data-usa-i="${r.ilum_kwh}">Dos talões: R$ ${precoKwh(r.ilum_kwh)}</button>`}</div></div>
       <div class="abre so-faixas ${ilum0 === 'faixas' && 'on'}"><div><div class="faixas-luz"><div class="cab"><span>Até</span><span>R$</span></div><div class="lista-f">${(t.faixas?.length ? t.faixas : [[], []]).map(faixa)}</div></div><button type="button" class="bt texto" data-mais-f>${ic('plus')}Faixa</button></div></div></div>
     <div><span class="rotulo">Bandeira, por 100 kWh</span><div class="tres-luz">${campoNum('amarela', 'Amarela', cem(t.amarela ?? 18850))}${campoNum('vermelha1', 'Vermelha 1', cem(t.vermelha1 ?? 44630))}${campoNum('vermelha2', 'Vermelha 2', cem(t.vermelha2 ?? 78770))}</div></div>
     <div class="pe"><button class="bt cheio largo" type="submit">Salvar</button></div></form>`, { botao: t.id > 0 && r.tarifas.length > 1 && html`<button type="button" class="redondo despesa" data-apagar aria-label="Apagar">${ic('trash')}</button>` });
@@ -481,16 +485,18 @@ function editarTarifa(r, t) {
   const ver = () => { const k = (1 - P('icms') / 1e6) * (1 - (P('pis') + P('cofins')) / 1e6), v = k > .1 ? (M('tusd') + M('te')) / k : 0; por($('.so-partes-luz .preco-luz span', f.el), v > 0 ? html`R$ <b class="n">${precoKwh(v)}</b> por kWh` : ''); };
   ver();
   forma.addEventListener('input', ver);
-  $$('.seg', f.el).forEach((s) => ligarSeg(s, (v) => { if (s.dataset.seg === 'modo') { $('.so-cheio', f.el).classList.toggle('on', v === 'cheio'); $('.so-partes-luz', f.el).classList.toggle('on', v === 'partes'); } else { $('.so-fixo', f.el).classList.toggle('on', v === 'fixo'); $('.so-faixas', f.el).classList.toggle('on', v === 'faixas'); } }));
+  $$('.seg', f.el).forEach((s) => ligarSeg(s, (v) => { if (s.dataset.seg === 'modo') { $('.so-cheio', f.el).classList.toggle('on', v === 'cheio'); $('.so-partes-luz', f.el).classList.toggle('on', v === 'partes'); } else { $('.so-fixo', f.el).classList.toggle('on', v === 'fixo'); $('.so-ikwh', f.el).classList.toggle('on', v === 'kwh'); $('.so-faixas', f.el).classList.toggle('on', v === 'faixas'); } }));
   f.el.addEventListener('click', async (x) => {
     const u = x.target.closest('[data-usa]'), tira = x.target.closest('[data-tira]');
     if (u) e.preco.value = mi(Number(u.dataset.usa));
+    const ui = x.target.closest('[data-usa-i]');
+    if (ui) e.ilum_kwh.value = mi(Number(ui.dataset.usaI));
     if (tira) tira.closest('.faixa-luz').remove();
     if (x.target.closest('[data-mais-f]')) { const m = document.createElement('div'); por(m, faixa()); faixas.append(m.firstElementChild); ligarFaixas(); $$('[name=fa]', faixas).at(-1).focus(); }
     if (x.target.closest('[data-apagar]') && await perguntar('Apagar esta tarifa?', [{ nome: 'Apagar', valor: 1, cl: 'leve perigo' }])) try { await mudar('tarifa_apagar', { id: t.id }); await f.fechar(); avisar('Tarifa apagada'); } catch (y) { falhou(y); }
   });
   ligarForma(forma, async (d) => {
-    await mudar('tarifa_salvar', { medidor: r.m.id, id: t.id || undefined, desde: d.desde, modo: valor('modo'), preco: M('preco'), tusd: M('tusd'), te: M('te'), icms: P('icms'), pis: P('pis'), cofins: P('cofins'), ilum_modo: valor('ilum'), ilum: d.ilum === '' ? 0 : lerDin(d.ilum),
+    await mudar('tarifa_salvar', { medidor: r.m.id, id: t.id || undefined, desde: d.desde, modo: valor('modo'), preco: M('preco'), tusd: M('tusd'), te: M('te'), icms: P('icms'), pis: P('pis'), cofins: P('cofins'), ilum_modo: valor('ilum'), ilum: d.ilum === '' ? 0 : lerDin(d.ilum), ilum_kwh: M('ilum_kwh'),
       faixas: $$('.faixa-luz', faixas).map((l) => [Math.round(lerNum($('[name=fa]', l).value) || 0), lerDin($('[name=fv]', l).value)]).filter(([a]) => a > 0), amarela: Math.round((lerNum(d.amarela) || 0) * 1e4), vermelha1: Math.round((lerNum(d.vermelha1) || 0) * 1e4), vermelha2: Math.round((lerNum(d.vermelha2) || 0) * 1e4) });
     await f.fechar();
     avisar('Salvo');

@@ -134,3 +134,4 @@
 - Consumo por dia, horas de mais consumo, partes do dia, dias da semana e 13 meses
 - Conferência: diz se o talão leu mais do que o relógio marcava e se o valor bate com a tarifa
 - Mais de um medidor por perfil, no Pessoal e no Conjunto; relógio trocado ou que virou não estraga a conta
+- 1.12.5: iluminação pública também "Por kWh", para cidades em que ela acompanha o consumo. Com dois talões de consumo diferente o sistema percebe sozinho. A leitura do talão passou a servir de base para a primeira leitura da pessoa

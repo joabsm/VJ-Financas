@@ -276,6 +276,17 @@ function esquema_passos(): array
                 ilum_modo VARCHAR(6) NOT NULL DEFAULT 'fixo', ilum BIGINT NOT NULL DEFAULT 0, faixas VARCHAR(800) NOT NULL DEFAULT '', amarela INT UNSIGNED NOT NULL, vermelha1 INT UNSIGNED NOT NULL, vermelha2 INT UNSIGNED NOT NULL,
                 UNIQUE KEY desde (medidor_id, desde), KEY perfil (perfil_id)) $fim",
         ],
+        // 1.12.5: iluminação pública que acompanha o consumo. Acerta a tarifa que saiu de um talão quando os talões já mostram isso.
+        15 => [
+            function (PDO $pdo): void {
+                $ts = $pdo->query("SELECT t.id, t.medidor_id, c.mes FROM medidor_tarifas t JOIN medidor_contas c ON c.medidor_id = t.medidor_id AND c.ilum = t.ilum AND t.desde = DATE_ADD(c.de, INTERVAL 1 DAY) WHERE t.modo = 'cheio' AND t.ilum_modo = 'fixo' AND t.ilum > 0")->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($ts as $t) {
+                    $q = $pdo->prepare('SELECT mes, consumo, ilum FROM medidor_contas WHERE medidor_id = ? AND mes <= ?');
+                    $q->execute([$t['medidor_id'], $t['mes']]);
+                    if ($k = luz_ilum_kwh($q->fetchAll(PDO::FETCH_ASSOC))) $pdo->prepare("UPDATE medidor_tarifas SET ilum_modo = 'kwh', ilum = ? WHERE id = ?")->execute([$k, $t['id']]);
+                }
+            },
+        ],
     ];
 }
 

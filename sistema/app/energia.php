@@ -96,10 +96,25 @@ function luz_custo(array $m, array $ts, int $wh, string $de, string $ate): ?arra
         // A última faixa vale também para o que passa dela.
         $ilum = $fs ? $fs[array_key_last($fs)][1] : 0;
         foreach ($fs as [$teto, $v]) if ($wh <= $teto * 1000) { $ilum = $v; break; }
-    }
+    } elseif ($t['ilum_modo'] === 'kwh') $ilum = (int)round($wh * $t['ilum'] / 1e7);
     $energia = (int)round($faturado * ($preco / $n) / 1e7);
     $adicional = (int)round($faturado * ($extra / $n) / 1e7);
-    return ['energia' => $energia, 'adicional' => $adicional, 'ilum' => $ilum, 'total' => $energia + $adicional + $ilum, 'preco' => (int)round($preco / $n), 'faturado' => $faturado, 'minimo' => $faturado > $wh, 'cores' => array_keys($cores)];
+    return ['energia' => $energia, 'adicional' => $adicional, 'ilum' => $ilum, 'total' => $energia + $adicional + $ilum, 'preco' => (int)round($preco / $n), 'faturado' => $faturado, 'minimo' => $faturado > $wh, 'cores' => array_keys($cores), 'ilum_kwh' => $t['ilum_modo'] === 'kwh' ? $t['ilum'] : null];
+}
+/**
+ * Em muitas cidades a iluminação pública é uma parte do consumo, não um valor fixo. Dois talões de consumo diferente mostram isso:
+ * se o valor por kWh é o mesmo nos dois, devolve quanto é, em milionésimos de real. Vale o último da lista contra o anterior mais perto.
+ */
+function luz_ilum_kwh(array $contas): ?int
+{
+    $cs = array_values(array_filter($contas, fn($c) => $c['ilum'] > 0 && $c['consumo'] > 0));
+    usort($cs, fn($a, $b) => $a['mes'] <=> $b['mes']);
+    if (!$u = array_pop($cs)) return null;
+    foreach (array_slice(array_reverse($cs), 0, 5) as $c) {
+        if (abs($c['consumo'] / $u['consumo'] - 1) < .05) continue;
+        return abs($c['ilum'] / $c['consumo'] / ($u['ilum'] / $u['consumo']) - 1) < .015 ? (int)round(($c['ilum'] + $u['ilum']) * 1e7 / ($c['consumo'] + $u['consumo'])) : null;
+    }
+    return null;
 }
 
 /* ---------- a linha do relógio ---------- */
@@ -394,7 +409,7 @@ function r_energia(array $d, array $u, int $perfil): array
         'tarifa' => ($t = luz_tarifa($ts, hoje())) ? luz_tarifa_publica($t) : null, 'tarifas' => array_map('luz_tarifa_publica', array_reverse($ts)), 'preco' => luz_preco($m, $ts, hoje()),
         'bandeira' => ['mes' => substr(hoje(), 0, 7), 'cor' => luz_bandeira($m['minhas'], substr(hoje(), 0, 7))],
         'bandeiras' => array_map(fn($i) => ($x = date('Y-m', strtotime(substr(hoje(), 0, 7) . "-01 $i month"))) ? ['mes' => $x, 'cor' => luz_bandeira($m['minhas'], $x), 'minha' => isset($m['minhas'][$x])] : null, ['+1', '+0', '-1', '-2', '-3', '-4', '-5']),
-        'ultima' => $ult, 'hoje' => $hoje ? (int)round($hoje[0]) : null,
+        'ultima' => $ult, 'ilum_kwh' => luz_ilum_kwh($cs), 'hoje' => $hoje ? (int)round($hoje[0]) : null,
         'ciclo' => $ciclo, 'mes_antes' => $porMes[$mesA] ?? null, 'ano_antes' => $porMes[$anoA] ?? null,
         'horas' => luz_horas($ls), 'semana' => luz_semana($m, $ts, $ps),
         'contas' => array_map(fn($x) => $x + ['preco' => luz_preco_conta($m, $x)] + luz_conferir($m, $ts, $meus, $x), array_reverse($cs)),
@@ -530,7 +545,13 @@ function r_talao_salvar(array $d, array $u, int $perfil): array
         if (!empty($d['usar']) && ($preco = luz_preco_conta($m, $n)) && $preco < 100000000) {
             $desde = $n['de'] ? date('Y-m-d', strtotime($n['de'] . ' +1 day')) : $n['mes'] . '-01';
             $t = luz_tarifa(linhas('SELECT * FROM medidor_tarifas WHERE medidor_id=? ORDER BY desde', [$m['id']]), $desde);
-            $nova = ['modo' => 'cheio', 'preco' => $preco, 'tusd' => 0, 'te' => 0, 'icms' => 0, 'pis' => 0, 'cofins' => 0] + ($n['ilum'] === null ? [] : ['ilum_modo' => 'fixo', 'ilum' => $n['ilum'], 'faixas' => '']);
+            // A iluminação do talão pode acompanhar o consumo; a tabela por faixa que a pessoa montou fica como está.
+            $ilum = [];
+            if ($n['ilum'] !== null && ($t['ilum_modo'] ?? '') !== 'faixas') {
+                if ($k = luz_ilum_kwh(linhas('SELECT mes, consumo, ilum FROM medidor_contas WHERE medidor_id=? AND mes<=?', [$m['id'], $n['mes']]))) $ilum = ['ilum_modo' => 'kwh', 'ilum' => $k, 'faixas' => ''];
+                elseif (!$t || $t['ilum_modo'] !== 'kwh' || !$n['consumo'] || abs($n['ilum'] * 1e7 / $n['consumo'] / max(1, $t['ilum']) - 1) >= .015) $ilum = ['ilum_modo' => 'fixo', 'ilum' => $n['ilum'], 'faixas' => ''];
+            }
+            $nova = ['modo' => 'cheio', 'preco' => $preco, 'tusd' => 0, 'te' => 0, 'icms' => 0, 'pis' => 0, 'cofins' => 0] + $ilum;
             if ($t && $t['desde'] === $desde) alterar('medidor_tarifas', $nova, 'id=?', [$t['id']]);
             else {
                 unset($t['id'], $t['desde']);
@@ -583,10 +604,11 @@ function r_tarifa_salvar(array $d, array $u, int $perfil): array
     };
     $partes = ($d['modo'] ?? '') === 'partes';
     $n = ['desde' => data_ok($d['desde'] ?? '', 'desde'), 'modo' => $partes ? 'partes' : 'cheio', 'tusd' => $partes ? $int('tusd', 50000000) : 0, 'te' => $partes ? $int('te', 50000000) : 0, 'icms' => $partes ? $int('icms', 500000) : 0, 'pis' => $partes ? $int('pis', 200000) : 0, 'cofins' => $partes ? $int('cofins', 200000) : 0,
-        'ilum_modo' => ($d['ilum_modo'] ?? '') === 'faixas' ? 'faixas' : 'fixo', 'ilum' => 0, 'faixas' => '', 'amarela' => $int('amarela', 5000000), 'vermelha1' => $int('vermelha1', 5000000), 'vermelha2' => $int('vermelha2', 5000000)];
+        'ilum_modo' => in_array($d['ilum_modo'] ?? '', ['faixas', 'kwh'], true) ? $d['ilum_modo'] : 'fixo', 'ilum' => 0, 'faixas' => '', 'amarela' => $int('amarela', 5000000), 'vermelha1' => $int('vermelha1', 5000000), 'vermelha2' => $int('vermelha2', 5000000)];
     $n['preco'] = $partes ? luz_com_imposto($n['tusd'] + $n['te'], $n) : $int('preco', 99999999);
     if (!$n['preco']) throw new Aviso('Falta o preço do kWh.', $partes ? 'tusd' : 'preco');
     if ($n['ilum_modo'] === 'fixo') $n['ilum'] = luz_din($d, 'ilum') ?? 0;
+    elseif ($n['ilum_modo'] === 'kwh') $n['ilum'] = $int('ilum_kwh', 9999999);
     else {
         $fs = [];
         foreach (is_array($d['faixas'] ?? null) ? array_slice($d['faixas'], 0, 20) : [] as $f) if (is_array($f) && is_int($f[0] ?? null) && is_int($f[1] ?? null) && $f[0] > 0 && $f[0] <= 999999 && $f[1] >= 0 && $f[1] <= 9999999) $fs[$f[0]] = [$f[0], $f[1]];
