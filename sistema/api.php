@@ -14,6 +14,7 @@ const ROTAS = [
     'resumo' => 2, 'lancamentos' => 2, 'lancamento' => 2, 'lancamento_salvar' => 2, 'lancamento_pagar' => 2, 'lancamento_valor' => 2, 'lancamento_apagar' => 2, 'lancamento_desfazer' => 2, 'buscar' => 2, 'sugestoes' => 2,
     'extrato' => 2, 'extrato_ler' => 2, 'extrato_salvar' => 2, 'extrato_desfazer' => 2, 'extrato_saldo' => 2,
     'comprovantes' => 2, 'comprovante_salvar' => 2, 'comprovante_ver' => 2, 'comprovante_apagar' => 2,
+    'energia' => 2, 'energia_leituras' => 2, 'medidor_salvar' => 2, 'medidor_apagar' => 2, 'leitura_salvar' => 2, 'leitura_apagar' => 2, 'talao_salvar' => 2, 'taloes_salvar' => 2, 'talao_apagar' => 2, 'tarifa_salvar' => 2, 'tarifa_apagar' => 2, 'bandeira_salvar' => 2,
     'aquecer' => 2, 'notas' => 2, 'nota_salvar' => 2, 'nota_marcar' => 2, 'nota_resumo' => 2, 'nota_apagar' => 2, 'nota_voltar' => 2,
     'dois' => 2, 'dois_regra' => 2, 'dois_regra_apagar' => 2, 'dois_item' => 2, 'dois_acertar' => 2, 'dois_acerto_apagar' => 2,
     'relatorio' => 2, 'relatorio_itens' => 2, 'relatorio_exportar' => 2,
@@ -26,7 +27,7 @@ const ROTAS = [
 // As únicas que respondem com o aplicativo trancado
 const TRANCADO_PODE = ['sair', 'pin_abrir', 'pin_esqueci', 'trancar'];
 // Com a assinatura vencida a pessoa continua vendo tudo, só não muda
-const SO_LEITURA = ['resumo', 'saldo', 'previsao', 'fechamento', 'frase', 'lancamentos', 'lancamento', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'extrato', 'aquecer', 'notas', 'comprovantes', 'comprovante_ver', 'relatorio', 'relatorio_itens', 'relatorio_exportar', 'categorias_meses'];
+const SO_LEITURA = ['resumo', 'saldo', 'previsao', 'fechamento', 'frase', 'lancamentos', 'lancamento', 'buscar', 'sugestoes', 'orcamentos', 'objetivo', 'fatura', 'dois', 'extrato', 'aquecer', 'notas', 'energia', 'energia_leituras', 'comprovantes', 'comprovante_ver', 'relatorio', 'relatorio_itens', 'relatorio_exportar', 'categorias_meses'];
 
 try {
     require __DIR__ . '/app/tudo.php';

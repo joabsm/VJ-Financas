@@ -124,3 +124,13 @@
 - Telas mais rápidas: o Resumo vem junto com a página, as outras são buscadas antes do toque, e o que já foi visto aparece na hora enquanto o servidor confere. Onde ainda não há dado aparece um esqueleto, nunca R$ 0,00
 - Quando o servidor não responde, a tela diz "Não carregou" e deixa tentar de novo
 - Cópia de segurança em Ajustes, para cada pessoa: baixa um zip com tudo (e as fotos e PDFs) e restaura por ele, até em outra instalação
+
+## 17. Energia (1.12.4): pronta
+- Só acompanhamento: nada daqui vira lançamento nem mexe em saldo, orçamento ou relatório
+- Leitura do relógio quantas vezes por dia quiser: basta digitar o final do número, a hora entra sozinha (e pode ser trocada), com observação. Dá para anotar pelo Resumo e pelo atalho do ícone do aplicativo
+- Talão completo (datas, leituras, consumo, total, iluminação pública, bandeira, outros) e "Meses anteriores" para passar os 12 meses do histórico de uma vez
+- Tarifa com o preço do talão ou com TUSD, TE, ICMS, PIS e COFINS; iluminação pública fixa ou por faixa de consumo; bandeira de cada mês já preenchida, dá para trocar
+- Conta prevista até a próxima leitura da concessionária, comparada com o mês anterior e o mesmo mês do ano passado, e meta em kWh ou em reais
+- Consumo por dia, horas de mais consumo, partes do dia, dias da semana e 13 meses
+- Conferência: diz se o talão leu mais do que o relógio marcava e se o valor bate com a tarifa
+- Mais de um medidor por perfil, no Pessoal e no Conjunto; relógio trocado ou que virou não estraga a conta

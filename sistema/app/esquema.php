@@ -257,6 +257,25 @@ function esquema_passos(): array
                 if (!$pdo->query("SHOW INDEX FROM comprovantes WHERE Key_name='nota'")->fetch()) $pdo->exec('ALTER TABLE comprovantes ADD KEY nota (nota_id)');
             },
         ],
+        // 1.12.4: consumo de energia. Leituras em Wh, preços em milionésimos de real por kWh, impostos em décimos de milésimo de %.
+        14 => [
+            "CREATE TABLE IF NOT EXISTS medidores (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, tipo VARCHAR(10) NOT NULL DEFAULT 'energia', nome VARCHAR(40) NOT NULL, empresa VARCHAR(60) NOT NULL DEFAULT '',
+                minimo SMALLINT UNSIGNED NOT NULL DEFAULT 30, dia TINYINT UNSIGNED NOT NULL DEFAULT 0, meta BIGINT NULL, meta_tipo VARCHAR(4) NOT NULL DEFAULT 'kwh', bandeiras VARCHAR(1200) NOT NULL DEFAULT '',
+                no_resumo TINYINT NOT NULL DEFAULT 1, criado_em DATETIME NOT NULL, KEY perfil (perfil_id, tipo)) $fim",
+            "CREATE TABLE IF NOT EXISTS medidor_leituras (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, medidor_id INT UNSIGNED NOT NULL, quando DATETIME NOT NULL, valor BIGINT NOT NULL, troca TINYINT NOT NULL DEFAULT 0,
+                obs VARCHAR(80) NOT NULL DEFAULT '', criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, UNIQUE KEY quando (medidor_id, quando), KEY perfil (perfil_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS medidor_contas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, medidor_id INT UNSIGNED NOT NULL, mes CHAR(7) NOT NULL, de DATE NULL, ate DATE NULL, leitura_de BIGINT NULL, leitura_ate BIGINT NULL,
+                consumo BIGINT NOT NULL, total BIGINT NULL, ilum BIGINT NULL, bandeira BIGINT NULL, outros BIGINT NULL, vence DATE NULL, proxima DATE NULL, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL,
+                UNIQUE KEY mes (medidor_id, mes), KEY perfil (perfil_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS medidor_tarifas (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, medidor_id INT UNSIGNED NOT NULL, desde DATE NOT NULL, modo VARCHAR(6) NOT NULL DEFAULT 'cheio', preco INT UNSIGNED NOT NULL,
+                tusd INT UNSIGNED NOT NULL DEFAULT 0, te INT UNSIGNED NOT NULL DEFAULT 0, icms INT UNSIGNED NOT NULL DEFAULT 0, pis INT UNSIGNED NOT NULL DEFAULT 0, cofins INT UNSIGNED NOT NULL DEFAULT 0,
+                ilum_modo VARCHAR(6) NOT NULL DEFAULT 'fixo', ilum BIGINT NOT NULL DEFAULT 0, faixas VARCHAR(800) NOT NULL DEFAULT '', amarela INT UNSIGNED NOT NULL, vermelha1 INT UNSIGNED NOT NULL, vermelha2 INT UNSIGNED NOT NULL,
+                UNIQUE KEY desde (medidor_id, desde), KEY perfil (perfil_id)) $fim",
+        ],
     ];
 }
 

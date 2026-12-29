@@ -130,10 +130,11 @@ function fluxo(el, meses, atual) {
 function quadroGrafico(el, alto, fazer) {
   por(el, html`<svg role="img"></svg><div class="dica"></div>`);
   const svg = $('svg', el), dica = $('.dica', el);
-  let q, sel = -1, largura = 0;
+  let q, sel = -1, largura = 0, some;
   const desenhar = (entra) => { const L = el.clientWidth; if (!L) return; largura = L; svg.setAttribute('viewBox', `0 0 ${L} ${alto}`); svg.style.height = alto + 'px'; q = fazer(svg, L, alto, entra); };
   const soltar = () => { sel = -1; dica.style.opacity = 0; $('.guia', svg)?.replaceChildren(); };
   const ver = (e) => {
+    clearTimeout(some);
     const r = svg.getBoundingClientRect(), x = e.clientX - r.left;
     let i = 0;
     for (let k = 1; k < q.n; k++) if (Math.abs(q.x(k) - x) < Math.abs(q.x(i) - x)) i = k;
@@ -150,7 +151,8 @@ function quadroGrafico(el, alto, fazer) {
   new ResizeObserver(() => { if (el.clientWidth !== largura) { soltar(); desenhar(false); } }).observe(el);
   svg.addEventListener('pointermove', ver);
   svg.addEventListener('pointerdown', ver);
-  el.addEventListener('pointerleave', soltar);
+  // No toque, o dedo sai logo: o valor fica um pouco para dar tempo de ler.
+  el.addEventListener('pointerleave', (e) => { clearTimeout(some); if (e.pointerType === 'touch') some = setTimeout(soltar, 2600); else soltar(); });
 }
 /** Marcas redondas do eixo, do menor ao maior valor. */
 function marcasEixo(min, max) {

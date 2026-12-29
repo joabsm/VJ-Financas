@@ -128,7 +128,8 @@ document.addEventListener('visibilitychange', async () => {
 function aoAbrir() {
   const novo = url.searchParams.get('novo');
   try { if (sessionStorage.vjAviso) { avisar(sessionStorage.vjAviso, { tempo: 6000 }); delete sessionStorage.vjAviso; } } catch { /* segue */ }
-  if (novo) setTimeout(() => lancar({}, novo === 'receita' ? 'receita' : 'despesa'), 500);
+  if (novo === 'leitura') location.hash = '#/energia/nova';
+  else if (novo) setTimeout(() => lancar({}, novo === 'receita' ? 'receita' : 'despesa'), 500);
   if (url.searchParams.has('recebido')) setTimeout(() => abrirRecebidos().catch(falhou), 500);
   if (url.searchParams.has('aviso')) setTimeout(() => abrirDoAviso({ id: url.searchParams.get('aviso'), p: url.searchParams.get('p'), pagar: url.searchParams.has('pagar') }), 400);
   const calma = novo || url.searchParams.has('recebido') || url.searchParams.has('aviso');

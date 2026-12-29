@@ -1,5 +1,17 @@
 [
     {
+        "versao": "1.12.4",
+        "data": "2026-12-29",
+        "itens": [
+            "Energia: anote a leitura do relógio quantas vezes por dia quiser, só com os últimos números",
+            "Energia: veja as horas de mais consumo, o gasto por dia, os dias da semana e até 13 meses",
+            "Energia: conta prevista até a próxima leitura, com tarifa, impostos, bandeira e iluminação pública",
+            "Energia: guarde os talões e 12 meses passados, e confira se o talão bate com o relógio",
+            "Energia: meta do mês em kWh ou em reais, cartão no Resumo e atalho no ícone do aplicativo",
+            "Tocar em um gráfico deixa o valor na tela por mais tempo"
+        ]
+    },
+    {
         "versao": "1.12.3",
         "data": "2026-12-28",
         "itens": [

@@ -461,7 +461,7 @@ function r_resumo(array $d, array $u, int $perfil): array
     $pendentes = linhas(LANC_SELECT . " AND l.pago=0 AND l.tipo<>'transferencia' AND l.ref <= ?" . ($futuro ? " AND l.ref >= '$ini'" : '') . ' ORDER BY l.ref, l.id', [$perfil, $fim]);
     return [
         'mes' => $m, 'futuro' => $futuro, 'fechar' => $m === $atual ? fechamento_lembrar($perfil, (int)$u['id']) : null, 'totais' => $tot, 'linha' => $linha, 'corte' => $corte, 'mov' => $soma($ini, $fim), 'anterior' => $soma($antIni, date('Y-m-t', strtotime($antIni))),
-        'contas' => $contas, 'fluxo' => $fluxo, 'notas' => notas_montar($perfil, true), 'pendentes' => $pendentes, 'orcamento' => orcamento_mes($perfil, $m), 'dois' => $m === $atual && dois_resumo($perfil) ? dois_saldo($perfil) : null,
+        'contas' => $contas, 'fluxo' => $fluxo, 'notas' => notas_montar($perfil, true), 'energia' => $m === $atual ? luz_no_resumo($perfil) : null, 'pendentes' => $pendentes, 'orcamento' => orcamento_mes($perfil, $m), 'dois' => $m === $atual && dois_resumo($perfil) ? dois_saldo($perfil) : null,
         'faturas' => array_map(function ($c) use ($m) { [$t, $f] = fatura_somas($c['id'], $m); return ['cartao_id' => $c['id']] + fatura_dados($c, $m, $t, $f); }, linhas('SELECT * FROM cartoes WHERE perfil_id=? AND arquivado=0 ORDER BY ordem, id', [$perfil])),
         'categorias' => array_map(fn($r) => ['id' => $r['id'], 'pago' => (int)$r['pago'], 'total' => (int)$r['total']],
             linhas("SELECT COALESCE(c.pai_id, c.id) id, SUM(CASE WHEN l.pago=1 THEN l.valor ELSE 0 END) pago, SUM(l.valor) total FROM lancamentos l LEFT JOIN categorias c ON c.id=l.categoria_id

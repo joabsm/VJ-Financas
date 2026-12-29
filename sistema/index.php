@@ -63,7 +63,7 @@ $tema = $dados['eu']['tema'] ?? 'auto';
 </div>
 <noscript>Ative o JavaScript para usar o VJ Finanças.</noscript>
 <script type="application/json" id="inicio"><?= json_encode($dados + ['v' => $v], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/escolher', 'js/calculadora', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/comprovantes', 'js/frase', 'js/lancar', 'js/detalhe', 'js/telas', 'js/cartoes', 'js/planos', 'js/relatorios', 'js/dois', 'js/espelho', 'js/mesa', 'js/saldo', 'js/proximos', 'js/fechamento', 'js/notas', 'js/importar', 'js/lembretes', 'js/pendentes', 'js/conversa', 'js/conta', 'js/zerar', 'js/copia', 'js/sobre', 'js/ajustes', 'js/entrada'] as $s): ?>
+<?php foreach (['lib/gsap.min', 'lib/qrcode', 'js/base', 'js/escolher', 'js/calculadora', 'js/graficos', 'js/digital', 'js/pin', 'js/foto', 'js/comprovantes', 'js/frase', 'js/lancar', 'js/detalhe', 'js/telas', 'js/cartoes', 'js/planos', 'js/relatorios', 'js/dois', 'js/espelho', 'js/mesa', 'js/saldo', 'js/proximos', 'js/fechamento', 'js/notas', 'js/energia', 'js/importar', 'js/lembretes', 'js/pendentes', 'js/conversa', 'js/conta', 'js/zerar', 'js/copia', 'js/sobre', 'js/ajustes', 'js/entrada'] as $s): ?>
 <script src="assets/<?= $s ?>.js?v=<?= $v ?>" defer></script>
 <?php endforeach ?>
 </body>

@@ -1,11 +1,11 @@
 'use strict';
 /* Telas: resumo, lançamentos, contas e categorias. */
-const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['proximos', 'Próximos meses', 'chart-line-up'], ['dois', 'A dois', 'handshake'], ['relatorios', 'Relatórios', 'chart-bar'], ['notas', 'Notas', 'note'], ['importar', 'Importar', 'tray-arrow-down'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
+const MENU = [['', 'Resumo', 'house'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['contas', 'Contas', 'wallet'], ['cartoes', 'Cartões', 'credit-card'], ['orcamentos', 'Orçamentos', 'chart-donut'], ['objetivos', 'Objetivos', 'target'], ['proximos', 'Próximos meses', 'chart-line-up'], ['dois', 'A dois', 'handshake'], ['relatorios', 'Relatórios', 'chart-bar'], ['notas', 'Notas', 'note'], ['energia', 'Energia', 'lightning'], ['importar', 'Importar', 'tray-arrow-down'], ['categorias', 'Categorias', 'tag'], ['suporte', 'Suporte', 'chat-circle-dots'], ['ajustes', 'Ajustes', 'gear-six']];
 /** Quem administra responde o suporte no painel; os outros pedem por aqui. */
 const menuDe = () => MENU.filter(([k]) => k !== 'suporte' || !VJ.e.eu.admin);
 const itemMenu = (k) => k === 'fechamento' ? [k, 'Fechamento', 'calendar-check'] : MENU.find((m) => m[0] === k);
 /** No celular, o que não está na barra fica em "Mais"; os cartões acendem Contas. */
-const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', dois: 'mais', relatorios: 'mais', proximos: 'mais', fechamento: 'mais', notas: 'mais', importar: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
+const NA_BARRA = { cartoes: 'contas', orcamentos: 'mais', objetivos: 'mais', dois: 'mais', relatorios: 'mais', proximos: 'mais', fechamento: 'mais', notas: 'mais', energia: 'mais', importar: 'mais', categorias: 'mais', suporte: 'mais', ajustes: 'mais' };
 const TELAS = {};
 
 function montarQuadro() {
@@ -188,7 +188,7 @@ function corpoResumo(el, r) {
     ${!temMov && html`<section class="papel vazio">${marca()}<span>Nada em ${nomeMes(r.mes).toLowerCase()}</span><button type="button" class="bt cheio" data-lancar>${ic('plus')}Lançar</button></section>`}
     ${r.pendentes.length > 0 && html`<section class="bloco"><header><h2>${nDesp ? html`${nDesp} ${nDesp > 1 ? 'despesas pendentes' : 'despesa pendente'}: ${din(totPend, 'despesa')}` : 'Pendentes'}</h2>${r.pendentes.length > ate && html`<button type="button" class="bt texto" data-f="pendentes">Ver ${r.pendentes.length}</button>`}</header>
       <div class="papel pend">${r.pendentes.slice(0, ate).map((l) => linhaLanc(l, { dia: true }))}</div></section>`}
-    ${resumoNotas(r.notas)}
+    ${resumoLuz(r.energia)}${resumoNotas(r.notas)}
     ${r.categorias.length > 0 && html`<section class="bloco"><header><h2>Ranking de categorias</h2>${seg('rank', [['pago', 'Pago'], ['total', 'Previsto']], verRank, 'mini')}</header>
       <div class="papel rank">${cats.length ? cats.slice(0, 7).map((c) => { const k = categoria(c.id); return html`<button type="button" data-cat="${c.id || 0}">${disco(k?.icone || 'tag', k?.cor || '#7A8699', 'p')}<b>${k?.nome || 'Sem categoria'}</b>${din(c.v)}<span class="fio" style="--c:${k?.cor || '#7A8699'}"><i style="width:${c.v / cats[0].v * 100}%"></i></span></button>`; }) : html`<div class="vazio">Nada pago ainda</div>`}</div></section>`}
     <section class="bloco so-largo"><header><h2>Contas</h2></header><div class="papel"><table class="tabela"><thead><tr><th>Conta</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Previsto</th></tr></thead><tbody>${r.contas.map((c) => html`<tr data-conta="${c.id}"><td><span class="nomeconta">${disco(TIPO_CONTA[c.tipo][1], c.cor, 'p')}${c.nome}</span></td><td>${din(c.receitas)}</td><td>${din(c.despesas)}</td><td><b>${din(c.saldo, c.saldo < 0 && 'despesa')}</b></td><td>${din(c.previsto, c.previsto < 0 && 'despesa')}</td></tr>`)}</tbody>

@@ -51,6 +51,16 @@
       ]
     },
     {
+      "name": "Leitura de energia",
+      "url": "./index.php?novo=leitura",
+      "icons": [
+        {
+          "src": "assets/img/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Importar extrato",
       "url": "./index.php#/importar",
       "icons": [

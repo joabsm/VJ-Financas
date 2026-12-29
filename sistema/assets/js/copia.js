@@ -55,7 +55,7 @@ const Zip = {
 const em64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const de64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const tamanhoDe = (b) => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.ceil(b / 1024)) + ' KB';
-const quantosTem = (p) => [[p.lancamentos, 'lançamento', 'lançamentos'], [p.notas, 'nota', 'notas'], [p.arquivos, 'arquivo', 'arquivos']].filter(([n]) => n).map(([n, um, varios]) => `${n} ${n > 1 ? varios : um}`).join(', ') || 'Vazio';
+const quantosTem = (p) => [[p.lancamentos, 'lançamento', 'lançamentos'], [p.notas, 'nota', 'notas'], [p.leituras, 'leitura de energia', 'leituras de energia'], [p.arquivos, 'arquivo', 'arquivos']].filter(([n]) => n).map(([n, um, varios]) => `${n} ${n > 1 ? varios : um}`).join(', ') || 'Vazio';
 const discoPerfil = (t) => disco(t === 'conjunto' ? 'users' : 'user', t === 'conjunto' ? '#00805C' : '#1F3F8F', 'p');
 
 async function abrirSeguro() {
@@ -111,17 +111,17 @@ async function abrirSeguro() {
 async function abrirRestauro(arq, aqui) {
   const z = await Zip.abrir(arq), copia = JSON.parse(new TextDecoder().decode(await z.ler('dados.json')));
   if (copia?.vj !== 1 || !Array.isArray(copia.perfis)) throw new Recusa(copia?.vj > 1 ? 'Esta cópia é de um VJ mais novo. Atualize antes.' : 'Este arquivo não é uma cópia do VJ.');
-  const linhas = copia.perfis.map((p) => ({ p, d: aqui.perfis.find((x) => x.tipo === p.tipo), tem: { lancamentos: p.tabelas?.lancamentos?.length || 0, notas: p.tabelas?.notas?.length || 0, arquivos: (p.arquivos || []).filter((a) => z.tem(`arquivos/${Number(a.id)}.${a.tipo === 'pdf' ? 'pdf' : 'jpg'}`)).length } })).filter((x) => x.d);
+  const linhas = copia.perfis.map((p) => ({ p, d: aqui.perfis.find((x) => x.tipo === p.tipo), tem: { lancamentos: p.tabelas?.lancamentos?.length || 0, notas: p.tabelas?.notas?.length || 0, leituras: (p.tabelas?.medidor_leituras?.length || 0) + (p.tabelas?.medidor_contas?.length || 0), arquivos: (p.arquivos || []).filter((a) => z.tem(`arquivos/${Number(a.id)}.${a.tipo === 'pdf' ? 'pdf' : 'jpg'}`)).length } })).filter((x) => x.d);
   if (!linhas.length) throw new Recusa('Esta cópia é do Conjunto, e você ainda não tem um.');
   const preso = (x) => !!x.d.par && x.d.lancamentos > 0, fina = new Trecho('style="box-shadow:0 0 0 1px var(--traco)"');
   const f = folha('Restaurar cópia', html`<form class="forma"><div class="recado">${ic('clock-counter-clockwise')}<span><b>${quando(String(copia.quando || '').slice(0, 19))}</b>${arq.name}</span></div>
-    <div class="papel" ${fina}>${linhas.map((x, i) => html`<label class="item chave-linha">${discoPerfil(x.p.tipo)}<span class="meio"><b>${x.d.nome}</b><span class="sub"><span>${quantosTem(x.tem)}</span></span></span><input type="checkbox" class="chave" name="r${i}" ${!preso(x) && x.tem.lancamentos + x.tem.notas > 0 && new Trecho('checked')} ${preso(x) && new Trecho('disabled')}></label>`)}</div>
+    <div class="papel" ${fina}>${linhas.map((x, i) => html`<label class="item chave-linha">${discoPerfil(x.p.tipo)}<span class="meio"><b>${x.d.nome}</b><span class="sub"><span>${quantosTem(x.tem)}</span></span></span><input type="checkbox" class="chave" name="r${i}" ${!preso(x) && x.tem.lancamentos + x.tem.notas + x.tem.leituras > 0 && new Trecho('checked')} ${preso(x) && new Trecho('disabled')}></label>`)}</div>
     ${linhas.some(preso) && html`<div class="recado">${ic('users')}<span>O Conjunto tem lançamentos de vocês dois. Para restaurar, comece ele do zero antes.</span></div>`}
     <div class="recado troca" hidden>${ic('warning-circle')}<span></span></div>
     <input type="email" autocomplete="username" value="${VJ.e.eu.email}" hidden>${senhaCampo('senha', 'Senha', 'current-password')}<button class="bt cheio" type="submit">Restaurar</button></form>`, { classe: 'pequena' });
   const forma = $('form', f.el), marcadas = () => linhas.filter((_, i) => forma.elements['r' + i].checked);
   const ver = () => {
-    const some = marcadas().filter((x) => x.d.lancamentos + x.d.notas > 0), a = $('.troca', f.el);
+    const some = marcadas().filter((x) => x.d.lancamentos + x.d.notas + x.d.leituras > 0), a = $('.troca', f.el);
     a.hidden = !some.length;
     $('span', a).textContent = some.length ? `O que está aqui agora sai: ${some.map((x) => `${quantosTem(x.d)} no ${x.d.nome}`).join('; ')}.` : '';
     $('[type=submit]', forma).disabled = !marcadas().length;
