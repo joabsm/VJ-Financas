@@ -287,6 +287,20 @@ function esquema_passos(): array
                 }
             },
         ],
+        // 1.12.6: combustível, e talão ou abastecimento ligado a um lançamento. Litros em ml, preço do litro em milésimos de real.
+        16 => [
+            esquema_coluna('medidor_contas', 'lancamento_id', 'INT UNSIGNED NULL'),
+            function (PDO $pdo): void {
+                if (!$pdo->query("SHOW INDEX FROM medidor_contas WHERE Key_name='lancamento'")->fetch()) $pdo->exec('ALTER TABLE medidor_contas ADD KEY lancamento (lancamento_id)');
+            },
+            "CREATE TABLE IF NOT EXISTS veiculos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, nome VARCHAR(40) NOT NULL, tipo VARCHAR(6) NOT NULL DEFAULT 'carro', usa VARCHAR(9) NOT NULL DEFAULT 'flex', tanque INT UNSIGNED NULL,
+                no_resumo TINYINT NOT NULL DEFAULT 1, criado_em DATETIME NOT NULL, KEY perfil (perfil_id)) $fim",
+            "CREATE TABLE IF NOT EXISTS abastecimentos (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, perfil_id INT UNSIGNED NOT NULL, veiculo_id INT UNSIGNED NOT NULL, data DATE NOT NULL, km INT UNSIGNED NULL, litros INT UNSIGNED NOT NULL DEFAULT 0, total BIGINT NOT NULL DEFAULT 0,
+                preco INT UNSIGNED NOT NULL DEFAULT 0, combustivel VARCHAR(9) NOT NULL DEFAULT '', cheio TINYINT NOT NULL DEFAULT 0, pulou TINYINT NOT NULL DEFAULT 0, posto VARCHAR(60) NOT NULL DEFAULT '', obs VARCHAR(80) NOT NULL DEFAULT '',
+                lancamento_id INT UNSIGNED NULL, criado_por INT UNSIGNED NOT NULL, criado_em DATETIME NOT NULL, KEY veiculo (veiculo_id, data), KEY perfil (perfil_id), KEY lancamento (lancamento_id)) $fim",
+        ],
     ];
 }
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
  * Termos de uso e privacidade. Páginas abertas a qualquer pessoa, em linguagem simples.
  * Mudou o conteúdo de um jeito que afeta quem usa? Troque TERMOS (até 10 letras) e a data: o aplicativo pede um novo aceite.
  */
-const TERMOS = '26-12-29';
-const TERMOS_DATA = '2026-12-29';
+const TERMOS = '26-12-30';
+const TERMOS_DATA = '2026-12-30';
 
 function termos_exigir(array $d): void { if (empty($d['aceite'])) throw new Aviso('Aceite os termos para continuar.', 'aceite'); }
 function r_termos_aceitar(array $d, array $u): array
@@ -44,7 +44,7 @@ function legal_privacidade(): array
         ['O que é guardado', [[
             'Conta: nome, e-mail, foto (se você colocar) e senha. A senha e o PIN ficam embaralhados de um jeito que ninguém consegue ler.',
             'Finanças: contas, cartões, lançamentos, orçamentos, objetivos, extratos importados, notas, comprovantes e outros arquivos que você enviar.',
-            'Energia: as leituras do relógio, os talões e as tarifas que você registrar. Servem só para mostrar o seu consumo a você e, no perfil Conjunto, à pessoa vinculada.',
+            'Consumo: as leituras do relógio, os talões, as tarifas, os veículos, a quilometragem e os abastecimentos que você registrar. Servem só para mostrar o seu consumo a você e, no perfil Conjunto, à pessoa vinculada.',
             'Acesso: nome do aparelho e do navegador, versão do aplicativo e a data do último uso, para você ver e desconectar em Segurança.',
             'Digital: só uma chave criada pelo seu aparelho. Sua impressão digital nunca sai dele.',
             'Notificações: o endereço de aviso do seu aparelho, se você permitir.',

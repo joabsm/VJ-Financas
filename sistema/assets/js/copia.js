@@ -55,7 +55,7 @@ const Zip = {
 const em64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const de64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const tamanhoDe = (b) => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.ceil(b / 1024)) + ' KB';
-const quantosTem = (p) => [[p.lancamentos, 'lançamento', 'lançamentos'], [p.notas, 'nota', 'notas'], [p.leituras, 'leitura de energia', 'leituras de energia'], [p.arquivos, 'arquivo', 'arquivos']].filter(([n]) => n).map(([n, um, varios]) => `${n} ${n > 1 ? varios : um}`).join(', ') || 'Vazio';
+const quantosTem = (p) => [[p.lancamentos, 'lançamento', 'lançamentos'], [p.notas, 'nota', 'notas'], [p.leituras, 'leitura de energia', 'leituras de energia'], [p.abastecimentos, 'abastecimento', 'abastecimentos'], [p.arquivos, 'arquivo', 'arquivos']].filter(([n]) => n).map(([n, um, varios]) => `${n} ${n > 1 ? varios : um}`).join(', ') || 'Vazio';
 const discoPerfil = (t) => disco(t === 'conjunto' ? 'users' : 'user', t === 'conjunto' ? '#00805C' : '#1F3F8F', 'p');
 
 async function abrirSeguro() {

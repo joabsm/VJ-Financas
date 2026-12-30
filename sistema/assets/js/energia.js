@@ -1,5 +1,5 @@
 'use strict';
-/* Energia: leituras do relógio, talões, tarifas, horas de mais consumo e a conta que vem. Só acompanhamento: nada vira lançamento.
+/* Energia: leituras do relógio, talões, tarifas, horas de mais consumo e a conta que vem. Só vira lançamento quando a pessoa leva o talão para as despesas.
    Leitura e consumo andam em Wh; o preço do kWh, em milionésimos de real. */
 const luz = { medidor: 0, volta: 0, perfil: 0, dia: 'kwh', mes: 'kwh', r: null };
 const numWh = (w, casas = Math.abs(w) >= 100000 ? 0 : 1) => (w / 1000).toLocaleString('pt-BR', { maximumFractionDigits: casas });
@@ -18,9 +18,9 @@ const relogioDe = (wh) => Math.floor(wh / 1000).toLocaleString('pt-BR') + (wh % 
 
 /* ---------- mostrador: os números do relógio, como na parede ---------- */
 /** herda: quantos algarismos da frente vieram da leitura anterior. */
-function mostrador(wh, { herda = 0, casas = '', cl = '' } = {}) {
+function mostrador(wh, { herda = 0, casas = '', cl = '', un = 'kWh' } = {}) {
   const t = wh === null ? '-----' : String(Math.floor(wh / 1000)).padStart(5, '0');
-  return html`<span class="mostrador ${cl}" role="img" aria-label="${wh === null ? 'Sem leitura' : relogioDe(wh) + ' kWh'}" data-n="${t}">${[...t].map((d, i) => html`<i class="${i < herda && 'herda'} ${wh === null && 'nada'}"><b>${d}</b></i>`)}${casas !== '' && html`<i class="casa"><b>${casas || new Trecho('&nbsp;')}</b></i>`}</span>`;
+  return html`<span class="mostrador ${cl}" role="img" aria-label="${wh === null ? 'Sem leitura' : relogioDe(wh) + ' ' + un}" data-n="${t}">${[...t].map((d, i) => html`<i class="${i < herda && 'herda'} ${wh === null && 'nada'}"><b>${d}</b></i>`)}${casas !== '' && html`<i class="casa"><b>${casas || new Trecho('&nbsp;')}</b></i>`}</span>`;
 }
 /** Os algarismos giram até a leitura nova, como no relógio. */
 function girar(el, de) {
@@ -46,7 +46,7 @@ function graficoColunas(el, itens, { alto = 206, f = eixoKwh, cl = 'livre', titu
   const marcas = marcasEixo(0, Math.max(1, ...itens.map((x) => x.v || 0))), n = itens.length;
   quadroGrafico(el, alto, (svg, L, A, entra) => {
     const esq = margemLuz(marcas, f), topo = 16, pe = A - 30, hi = marcas.at(-1), Y = (v) => pe - v / hi * (pe - topo), passo = (L - 14 - esq) / n, b = Math.min(largura, Math.max(3, passo - Math.max(2, passo * .26))), X = (i) => esq + passo * (i + .5);
-    const barra = (x, i) => { const h = x.v > 0 ? Math.max(2, pe - Y(x.v)) : 0, r = Math.min(4, h, b / 2), e = X(i) - b / 2; return h ? html`<path class="b" fill="var(--luz)" ${x.claro ? new Trecho('fill-opacity=".34"') : x.fraco && new Trecho('fill-opacity=".55"')} d="M${e.toFixed(1)} ${pe}v${-(h - r)}q0 ${-r} ${r} ${-r}h${b - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>` : ''; };
+    const barra = (x, i) => { const h = x.v > 0 ? Math.max(2, pe - Y(x.v)) : 0, r = Math.min(4, h, b / 2), e = X(i) - b / 2; return h ? html`<path class="b" fill="${x.cor || 'var(--luz)'}" ${x.claro ? new Trecho('fill-opacity=".34"') : x.fraco && new Trecho('fill-opacity=".55"')} d="M${e.toFixed(1)} ${pe}v${-(h - r)}q0 ${-r} ${r} ${-r}h${b - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>` : ''; };
     svg.setAttribute('aria-label', titulo);
     svg.innerHTML = juntar(html`${eixoLuz(marcas, Y, esq, L, f, 'n ' + cl)}<g class="guia"></g>${itens.map(barra)}${media > 0 && html`<path d="M${esq} ${Y(media).toFixed(1)}H${L - 14}" stroke="var(--tinta)" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity=".6"/>`}${itens.map((x, i) => x.rotulo !== undefined && x.rotulo !== '' && html`<text x="${X(i).toFixed(1)}" y="${A - 9}" text-anchor="middle" ${x.forte && new Trecho('class="sel"')}>${x.rotulo}</text>`)}`);
     if (entra) gsap.from($$('.b', svg), { scaleY: 0, transformOrigin: '50% 100%', duration: .55, stagger: .012, ease: 'power3.out' });
@@ -88,33 +88,31 @@ function graficoCiclo(el, r) {
 
 /* ---------- tela ---------- */
 let pedidoLuz = 0;
-TELAS.energia = async (el, resto, mudou) => {
+async function telaLuz(el, acao, mudou) {
   if (luz.perfil !== VJ.e.perfil) Object.assign(luz, { perfil: VJ.e.perfil, medidor: 0, volta: 0, r: null });
   if (mudou) { luz.volta = 0; luz.r = null; }
   if (mudou || !$('.hero-luz', el)) {
-    const p = perfilAtual();
-    por(el, html`<section class="hero hero-luz"><div class="linha1"><button type="button" class="trocar" data-perfis><span class="pessoas">${p.membros.map((m) => pessoa(m))}</span>${p.nome}${ic('caret-down')}</button><span class="fim-luz"><button type="button" class="redondo" data-olho aria-label="Esconder valores" aria-pressed="${VJ.oculto}">${ic(VJ.oculto ? 'eye-slash' : 'eye')}</button><button type="button" class="redondo" data-acertos aria-label="Medidor e tarifas" hidden>${ic('sliders-horizontal')}</button></span></div><div class="cena-luz"></div></section><div class="pagina duas" id="corpo-luz"></div>`);
-    el.onclick = null;
-    $('.hero-luz', el).addEventListener('click', tocarLuz);
-    $('#corpo-luz', el).addEventListener('click', tocarLuz);
+    cenaConsumo(el, 'Medidor e tarifas', tocarLuz);
   }
   const eu = ++pedidoLuz;
   let r;
-  try { r = await buscar(chaveLuz(), 'energia', { medidor: luz.medidor, volta: luz.volta }); } catch (e) { if (eu === pedidoLuz && VJ.tela === 'energia') semDados(e); return; }
-  if (eu !== pedidoLuz || VJ.tela !== 'energia') return;
+  try { r = await buscar(chaveLuz(), 'energia', { medidor: luz.medidor, volta: luz.volta }); } catch (e) { if (eu === pedidoLuz && noConsumo('energia')) semDados(e); return; }
+  if (eu !== pedidoLuz || !noConsumo('energia')) return;
+  if (!r.m && r.veiculos.length && !consumo.escolhido) return trocarConsumo('combustivel');
   const velho = luz.r;
   luz.r = r;
   desenharLuz(el, r, velho);
-  if (resto?.[0] === 'nova') { history.replaceState(history.state, '', '#/energia'); r.m ? anotar(r) : editarMedidor(); }
-};
+  if (acao === 'nova') r.m ? anotar(r) : editarMedidor();
+}
 function tocarLuz(e) {
   const x = (s) => e.target.closest(s), r = luz.r;
   let b;
   if (x('[data-novo-medidor]')) return editarMedidor();
+  if (x('[data-novo-veiculo]')) return editarVeiculo();
+  if (r && x('[data-medidores]')) return escolherConsumo(r);
   if (!r?.m) return;
   if (x('[data-anotar]')) anotar(r);
   else if (x('[data-acertos]')) abrirAcertos(r);
-  else if (x('[data-medidores]')) escolherMedidor(r);
   else if ((b = x('[data-volta]'))) { luz.volta = Number(b.dataset.volta); VJ.atualizar(false); }
   else if (x('[data-conta-prev]')) abrirContaPrevista(r);
   else if (x('[data-bandeiras]')) abrirBandeiras(r);
@@ -132,11 +130,10 @@ function desenharLuz(el, r, velho) {
   const cena = $('.cena-luz', el), corpo = $('#corpo-luz', el);
   $('[data-acertos]', el).hidden = !r.m;
   if (!r.m) {
-    por(cena, html`<div class="titulo-n"><h2>Energia</h2></div>${mostrador(null)}<button type="button" class="bt nova-luz" data-novo-medidor>${ic('plus')}Adicionar medidor</button>`);
-    por(corpo, ''); corpo.hidden = true;
+    consumoVazio(cena, corpo, r, 'energia');
     return;
   }
-  corpo.hidden = false;
+  corpo.hidden = false; corpo.className = 'pagina duas';
   const lido = lidasNoTalao(r)[0], c = r.ciclo, custo = c.custo, antes = $('.mostrador', cena)?.dataset.n, u = r.ultima, prev = c.aberto ? c.previsto : c.custo?.faturado && (r.contas.find((k) => k.id === c.conta)?.consumo ?? c.consumo);
   const total = c.conta ? r.contas.find((k) => k.id === c.conta)?.total ?? custo?.total : custo?.total;
   por(cena, html`<div class="topo-luz"><button type="button" class="nome-luz" data-medidores><h2>${r.medidores.length > 1 ? r.m.nome : 'Energia'}</h2>${ic('caret-down')}</button>
@@ -206,7 +203,7 @@ function metaLuz(r) {
   const sobra = (m.meta - fixo - foi) / Math.max(1e-9, porWh), dias = Math.max(1, c.dias - (c.linha.at(-1)?.[0] || c.passou));
   return html`<div class="meta-luz ${dif > 0 && 'passa'}"><div class="lm"><span>Meta ${v(m.meta)}</span><b>${v(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'}</b></div><div class="trilho-luz"><i class="vai" style="width:${chega / topo * 100}%"></i><i style="width:${Math.min(100, foi / topo * 100)}%"></i><em style="left:${m.meta / topo * 100}%"></em></div>${sobra > 0 ? html`<small>Até ${kwh(sobra / dias)} por dia para ficar na meta</small>` : html`<small>A meta já passou</small>`}</div>`;
 }
-const linhaTalao = (k) => { const d = Math.abs(k.folga || 0) >= 3000; return html`<div class="item"><button type="button" class="abrir" data-talao="${k.id}" aria-label="Talão de ${nomeMes(k.mes)}"></button>${disco('receipt', '#C77700', 'p')}<span class="meio"><b>${nomeMes(k.mes)}</b><span class="sub">${k.de && k.ate ? html`<span>${curta(k.de)} a ${curta(k.ate)}</span>` : k.preco && k.ilum != null && html`<span>R$ ${precoKwh(k.preco)} por kWh</span>`}${d && html`<span class="selo atraso">Conferir</span>`}</span></span><span class="fim">${kwh(k.consumo)}${k.total != null && html`<small>${din(k.total)}</small>`}</span></div>`; };
+const linhaTalao = (k) => { const d = Math.abs(k.folga || 0) >= 3000; return html`<div class="item"><button type="button" class="abrir" data-talao="${k.id}" aria-label="Talão de ${nomeMes(k.mes)}"></button>${disco('receipt', '#C77700', 'p')}<span class="meio"><b>${nomeMes(k.mes)}</b><span class="sub">${k.de && k.ate ? html`<span>${curta(k.de)} a ${curta(k.ate)}</span>` : k.preco && k.ilum != null && html`<span>R$ ${precoKwh(k.preco)} por kWh</span>`}${k.despesa && html`<span class="selo ${k.despesa.pago && 'certo'}">${k.despesa.pago ? 'Pago' : 'Lançado'}</span>`}${d && html`<span class="selo atraso">Conferir</span>`}</span></span><span class="fim">${kwh(k.consumo)}${k.total != null && html`<small>${din(k.total)}</small>`}</span></div>`; };
 
 /** Leituras agrupadas por dia, com a diferença para a anterior. A última da lista só serve de base. */
 function diasLeituras(ls, max = 60) {
@@ -232,13 +229,17 @@ function completarLeitura(txt, base) {
 }
 /** A leitura do talão também serve de base: a hora da visita não vem, então vale o meio-dia. */
 const lidasNoTalao = (r) => r.contas.filter((c) => c.ate && c.leitura_ate != null).map((c) => ({ id: 0, quando: `${c.ate} 12:00:00`, valor: c.leitura_ate, talao: true }));
+function tecladoLuz(virgula) {
+  const tecla = (k, x, nome) => html`<button type="button" data-k="${k}" ${nome && new Trecho(`aria-label="${nome}"`)}>${x}</button>`;
+  return html`<div class="teclas-luz">${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => tecla(k, k))}${virgula ? tecla(',', ',', 'Vírgula') : html`<span></span>`}${tecla('0', '0')}${tecla('Backspace', ic('backspace'), 'Apagar número')}</div>`;
+}
 function anotar(r, l = null) {
   let txt = l ? String(Math.floor(l.valor / 1000)).padStart(5, '0') + (l.valor % 1000 ? ',' + String(l.valor % 1000).padStart(3, '0').replace(/0+$/, '') : '') : '', novo = !!l;
-  const tecla = (k, x, nome) => html`<button type="button" data-k="${k}" ${nome && new Trecho(`aria-label="${nome}"`)}>${x}</button>`, inicio = l ? l.quando.slice(0, 16).replace(' ', 'T') : agoraLuz();
+  const inicio = l ? l.quando.slice(0, 16).replace(' ', 'T') : agoraLuz();
   const f = folha(l ? 'Editar leitura' : 'Leitura', html`<form class="forma leitura-luz"><div class="visor-luz"><div class="m"></div><div class="dif-luz" role="status" aria-live="polite"></div></div>
     <div class="quando-luz"><button type="button" class="chip" data-hora>${ic('clock')}<span></span></button><button type="button" class="chip" data-obs>${ic('note-pencil')}<span>Observação</span></button></div>
     <div class="campos-luz"><label class="campo" data-c-hora hidden><span>Dia e hora</span><input type="datetime-local" name="quando" value="${inicio}" max="${agoraLuz()}" min="2000-01-01T00:00" required></label>${campo('obs', 'Observação', { valor: l?.obs || '', maxlength: 80, autocomplete: 'off', placeholder: 'Ar ligado, visita em casa' })}</div>
-    <div class="teclas-luz">${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => tecla(k, k))}${tecla(',', ',', 'Vírgula')}${tecla('0', '0')}${tecla('Backspace', ic('backspace'), 'Apagar número')}</div>
+    ${tecladoLuz(',')}
     <button class="bt cheio largo" type="submit">Salvar</button></form>`, { classe: 'pequena de-leitura', botao: l && html`<button type="button" class="redondo despesa" data-apagar aria-label="Apagar">${ic('trash')}</button>` });
   const forma = $('form', f.el), obs = forma.elements.obs.closest('.campo'), hora = $('[data-c-hora]', f.el), el = forma.elements;
   obs.hidden = !l?.obs;
@@ -331,7 +332,8 @@ function abrirContaPrevista(r) {
   if (k) return abrirTalao(r, k);
   const f = folha(c.aberto ? 'Conta prevista' : 'Conta calculada', html`<div class="forma">${linhasConta(r, c.custo)}
     ${c.aberto && html`<div class="fatos-luz"><div><small>Fecha em</small><b>${curta(c.ate)}</b></div><div><small>Ritmo</small><b>${kwh(c.ritmo || 0)} por dia</b></div>${c.desde && html`<div><small>Lido desde</small><b>${curta(c.desde)}</b></div>`}</div>`}
-    <button type="button" class="bt leve" data-t>${ic('coins')}Tarifa e iluminação</button></div>`, { classe: 'pequena' });
+    <div class="pares-bt">${c.aberto && html`<button type="button" class="bt leve" data-leva>${ic('list-plus')}Lançar nas despesas</button>`}<button type="button" class="bt leve" data-t>${ic('coins')}Tarifa e iluminação</button></div></div>`, { classe: 'pequena' });
+  $('[data-leva]', f.el)?.addEventListener('click', (e) => comBotao(e.currentTarget, () => levarDespesa('previsao', r.m.id, f)));
   $('[data-t]', f.el).addEventListener('click', () => f.fechar().then(() => editarTarifa(r, r.tarifa || {})));
 }
 function abrirTalao(r, k) {
@@ -342,13 +344,14 @@ function abrirTalao(r, k) {
     <div class="fatos-luz">${k.de && k.ate && html`<div><small>Período</small><b>${curta(k.de)} a ${curta(k.ate)}</b></div><div><small>Por dia</small><b>${kwh(k.consumo / Math.max(1, dias))}</b></div>`}${k.leitura_ate != null && html`<div><small>Leituras</small><b class="n livre">${k.leitura_de != null && html`${relogioDe(k.leitura_de)} a `}${relogioDe(k.leitura_ate)}</b></div>`}${k.vence && html`<div><small>Vencimento</small><b>${curta(k.vence)}</b></div>`}</div>
     ${(fol || (dc !== null && Math.abs(dc) > 0)) && html`<section class="bloco confere-luz"><header><h2>Conferência</h2></header><div class="papel fina">
       ${fol && html`<div class="item">${Math.abs(k.folga) < 3000 ? html`<span class="ok-luz">${ic('check')}</span>` : disco('warning-circle', '#C2293A', 'p')}<span class="meio"><b>${Math.abs(k.folga) < 3000 ? 'Leitura confere' : `${numWh(Math.abs(k.folga))} kWh a ${k.folga > 0 ? 'mais' : 'menos'} no talão`}</b><span class="sub"><span class="n livre">Talão ${relogioDe(k.leitura_ate)}</span><span class="n livre">Você ${numWh(k.relogio, 0)}</span></span></span></div>`}
-      ${dc !== null && html`<div class="item">${Math.abs(dc) <= Math.max(100, k.total * .02) ? html`<span class="ok-luz">${ic('check')}</span>` : disco('warning-circle', '#D9A21B', 'p')}<span class="meio"><b>${Math.abs(dc) <= Math.max(100, k.total * .02) ? 'Valor confere' : html`${din(Math.abs(dc))} a ${dc > 0 ? 'mais' : 'menos'} que a sua tarifa`}</b><span class="sub"><span>Calculado ${din(k.calculado)}</span></span></span></div>`}</div></section>`}</div>`,
+      ${dc !== null && html`<div class="item">${Math.abs(dc) <= Math.max(100, k.total * .02) ? html`<span class="ok-luz">${ic('check')}</span>` : disco('warning-circle', '#D9A21B', 'p')}<span class="meio"><b>${Math.abs(dc) <= Math.max(100, k.total * .02) ? 'Valor confere' : html`${din(Math.abs(dc))} a ${dc > 0 ? 'mais' : 'menos'} que a sua tarifa`}</b><span class="sub"><span>Calculado ${din(k.calculado)}</span></span></span></div>`}</div></section>`}
+    ${k.total > 0 && html`<section class="bloco"><header><h2>Nas despesas</h2></header>${despesaDe(k.despesa, k.total)}</section>`}</div>`,
   { classe: 'pequena', botao: html`<button type="button" class="redondo" data-editar aria-label="Editar">${ic('pencil-simple')}</button><button type="button" class="redondo despesa" data-apagar aria-label="Apagar">${ic('trash')}</button>` });
+  ligarDespesa(f, 'talao', k);
   f.el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-editar]')) f.fechar().then(() => editarTalao(r, k));
     if (e.target.closest('[data-apagar]')) {
-      if (!await perguntar(`Apagar o talão de ${nomeMes(k.mes).toLowerCase()}?`, [{ nome: 'Apagar', valor: 1, cl: 'leve perigo' }])) return;
-      try { await mudar('talao_apagar', { id: k.id }); await f.fechar(); avisar('Talão apagado', { acao: 'Desfazer', aoTocar: () => mudar('talao_salvar', { medidor: r.m.id, ...soTalao(k) }).catch(falhou) }); } catch (x) { falhou(x); }
+      await apagarComDespesa(f, `Apagar o talão de ${nomeMes(k.mes).toLowerCase()}?`, 'talao_apagar', k, 'Talão apagado', () => mudar('talao_salvar', { medidor: r.m.id, ...soTalao(k), lancamento: k.despesa?.id }));
     }
   });
 }
@@ -397,7 +400,9 @@ function editarTalao(r, k = {}) {
   ligarForma(forma, async (d) => {
     const x = await mudar('talao_salvar', { medidor: r.m.id, id: k.id, mes: d.mes, de: d.de, ate: d.ate, proxima: d.proxima, vence: d.vence, leitura_de: lerWh(d.leitura_de), leitura_ate: lerWh(d.leitura_ate), consumo: lerWh(d.consumo), total: cent('total'), ilum: cent('ilum'), bandeira: cent('bandeira'), outros: cent('outros'), usar: !!d.usar && !$('.usa-luz', f.el)?.hidden });
     await f.fechar();
-    avisar(x.tarifa ? 'Salvo, com o preço do kWh' : 'Salvo');
+    avisar(x.despesa ? 'Salvo, e a despesa acompanhou' : x.tarifa ? 'Salvo, com o preço do kWh' : 'Salvo');
+    // Talão que acabou de chegar: já dá para levar para as despesas.
+    if (!k.id && !x.ligado && cent('total') > 0 && (d.vence || d.ate || d.mes + '-28') >= somaDia(hoje(), -20)) levarDespesa('talao', x.id);
   });
 }
 /** O histórico que vem no talão: um campo de consumo e um de valor para cada mês. */
@@ -416,14 +421,6 @@ function mesesAnteriores(r) {
 }
 
 /* ---------- medidor, tarifa e bandeira ---------- */
-function escolherMedidor(r) {
-  const f = folha('Medidor', html`<div>${r.medidores.map((m) => html`<button type="button" class="item" data-m="${m.id}">${disco('gauge', '#C77700', 'p')}<span class="meio"><b>${m.nome}</b></span>${m.id === r.m.id && ic('check', 'receita')}</button>`)}<button type="button" class="item" data-novo>${disco('plus', '#64748B', 'p')}<span class="meio"><b>Outro medidor</b></span></button></div>`, { classe: 'pequena' });
-  f.el.addEventListener('click', (e) => {
-    const m = e.target.closest('[data-m]');
-    if (m) f.fechar().then(() => { luz.medidor = Number(m.dataset.m); luz.volta = 0; VJ.atualizar(false); });
-    if (e.target.closest('[data-novo]')) f.fechar().then(() => editarMedidor());
-  });
-}
 function abrirAcertos(r) {
   const linha = (d, icone, cor, nome, sub) => html`<button type="button" class="item" data-${new Trecho(d)}>${disco(icone, cor, 'p')}<span class="meio"><b>${nome}</b>${sub && html`<span class="sub"><span>${sub}</span></span>`}</span>${ic('caret-right')}</button>`;
   const f = folha('Medidor e tarifas', html`<div class="forma"><div class="papel fina">${linha('med', 'gauge', '#C77700', r.m.nome, r.m.empresa)}${linha('tar', 'coins', '#00845A', 'Tarifa e iluminação', r.tarifa && `R$ ${precoKwh(r.tarifa.preco)} por kWh`)}${linha('ban', 'flag', BANDEIRA[r.bandeira.cor][1], 'Bandeiras', BANDEIRA[r.bandeira.cor][0])}${linha('ant', 'chart-bar', '#3B6FE0', 'Meses anteriores')}</div></div>`, { classe: 'pequena' });
@@ -449,7 +446,8 @@ function editarMedidor(m = {}) {
   ligarForma(forma, async (d) => {
     const x = await pedir('medidor_salvar', { id: m.id, nome: d.nome, empresa: d.empresa, minimo: Number($('[data-seg=minimo]', f.el).dataset.valor), dia: Number(d.dia), no_resumo: !!d.no_resumo, meta_tipo: meta, meta: d.meta ? (meta === 'rs' ? lerDin(d.meta) : lerWh(d.meta)) : null });
     if (!m.id) { luz.medidor = x.id; luz.volta = 0; luz.r = null; }
-    esquecer(); VJ.atualizar();
+    esquecer();
+    if (consumo.tipo === 'energia') VJ.atualizar(); else trocarConsumo('energia');
     await f.fechar();
     avisar('Salvo');
   });
@@ -512,5 +510,5 @@ function abrirBandeiras(r) {
 }
 
 /* ---------- Resumo ---------- */
-const resumoLuz = (x) => x && html`<section class="papel item luz-r"><button type="button" class="abrir" data-ir-para="energia" aria-label="Energia"></button>${disco('lightning', '#C77700')}<span class="meio"><b>${x.nome === 'Casa' ? 'Energia' : `Energia, ${x.nome}`}</b><span class="sub"><span>${x.ultima?.slice(0, 10) === hoje() ? x.hoje ? html`Hoje ${numWh(x.hoje)} kWh` : `Lido às ${x.ultima.slice(11, 16)}` : 'Sem leitura hoje'}</span></span></span><span class="fim">${x.total != null ? html`${din(x.total)}<small>previsto</small>` : x.previsto ? html`${kwh(x.previsto)}<small>previsto</small>` : ''}</span><button type="button" class="redondo" data-anotar-luz="${x.id}" aria-label="Anotar leitura">${ic('plus')}</button></section>`;
+const resumoLuz = (x) => x && html`<section class="papel item luz-r"><button type="button" class="abrir" data-ir-para="consumo/energia" aria-label="Energia"></button>${disco('lightning', '#C77700')}<span class="meio"><b>${x.nome === 'Casa' ? 'Energia' : `Energia, ${x.nome}`}</b><span class="sub"><span>${x.ultima?.slice(0, 10) === hoje() ? x.hoje ? html`Hoje ${numWh(x.hoje)} kWh` : `Lido às ${x.ultima.slice(11, 16)}` : 'Sem leitura hoje'}</span></span></span><span class="fim">${x.total != null ? html`${din(x.total)}<small>previsto</small>` : x.previsto ? html`${kwh(x.previsto)}<small>previsto</small>` : ''}</span><button type="button" class="redondo" data-anotar-luz="${x.id}" aria-label="Anotar leitura">${ic('plus')}</button></section>`;
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-anotar-luz]'); if (b) anotarDe(Number(b.dataset.anotarLuz)); });

@@ -181,7 +181,7 @@ function r_vinculo_desfazer(array $d, array $u): array
 }
 
 /* ---------- apagar uma conta por inteiro ---------- */
-const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'objetivos', 'cartoes', 'categorias', 'contas', 'desfazer', 'divisoes', 'acertos', 'importacoes', 'importados', 'comprovantes', 'notas', 'nota_itens', 'medidor_leituras', 'medidor_contas', 'medidor_tarifas', 'medidores', 'saldos', 'novidades', 'fechamentos', 'perfil_membros'];
+const TABELAS_DO_PERFIL = ['lancamentos', 'series', 'orcamentos', 'reservas', 'objetivos', 'cartoes', 'categorias', 'contas', 'desfazer', 'divisoes', 'acertos', 'importacoes', 'importados', 'comprovantes', 'notas', 'nota_itens', 'medidor_leituras', 'medidor_contas', 'medidor_tarifas', 'medidores', 'abastecimentos', 'veiculos', 'saldos', 'novidades', 'fechamentos', 'perfil_membros'];
 /** O perfil conjunto continua com quem ficou; o resto da pessoa some. */
 function usuario_apagar(int $id): void
 {

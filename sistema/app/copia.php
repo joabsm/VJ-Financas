@@ -23,8 +23,10 @@ const COPIA = [
     'fechamentos' => ['usuario_id' => 'pessoa'],
     'medidores' => [],
     'medidor_leituras' => ['medidor_id' => 'medidores', 'criado_por' => 'pessoa'],
-    'medidor_contas' => ['medidor_id' => 'medidores', 'criado_por' => 'pessoa'],
+    'medidor_contas' => ['medidor_id' => 'medidores', 'lancamento_id' => 'lancamentos', 'criado_por' => 'pessoa'],
     'medidor_tarifas' => ['medidor_id' => 'medidores'],
+    'veiculos' => [],
+    'abastecimentos' => ['veiculo_id' => 'veiculos', 'lancamento_id' => 'lancamentos', 'criado_por' => 'pessoa'],
     'importacoes' => ['origem' => 'origem', 'criado_por' => 'pessoa'],
     'importados' => ['importacao_id' => 'importacoes', 'origem' => 'origem', 'lancamento_id' => 'lancamentos', 'antes' => 'nada'],
 ];
@@ -34,6 +36,7 @@ const COPIA_SO = [
     'lancamentos.especie' => ['', 'pagamento', 'acerto'], 'lancamentos.divide' => ['', 'meio', 'renda', 'pct', 'nao'], 'series.divide' => ['', 'meio', 'renda', 'pct', 'nao'],
     'series.repeticao' => ['fixa', 'parcelada'], 'series.frequencia' => FREQUENCIAS, 'divisoes.modo' => ['meio', 'renda', 'pct'], 'saldos.origem' => ['mao', 'extrato', 'apagar'], 'importados.situacao' => ['novo', 'feito', 'ignorado'],
     'medidores.tipo' => ['energia'], 'medidores.meta_tipo' => ['kwh', 'rs'], 'medidor_leituras.troca' => [0, 1, 2], 'medidor_tarifas.modo' => ['cheio', 'partes'], 'medidor_tarifas.ilum_modo' => ['fixo', 'faixas', 'kwh'],
+    'veiculos.tipo' => VEICULO_TIPOS, 'veiculos.usa' => ['flex', 'gasolina', 'etanol', 'diesel', 'gnv'], 'abastecimentos.combustivel' => ['', ...COMB_TIPOS],
 ];
 
 function copia_marca(string $email): string { return substr(hash('sha256', 'vj|' . mb_strtolower(trim($email))), 0, 20); }

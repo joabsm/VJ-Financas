@@ -14,7 +14,7 @@ const opcoesOrigem = (tipo, sel) => {
 };
 let ultimaConta = {};
 
-/** ex: importado (linha do extrato), tirar (tira da lista) e anexos (arquivos que já vieram). */
+/** ex: importado (linha do extrato), ligar (talão ou abastecimento de onde veio), tirar (tira da lista) e anexos (arquivos que já vieram). */
 function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
   if (l.espelho) return abrirCopia(l);
   const novo = !l.id, serie = !!l.repeticao;
@@ -29,7 +29,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
   let cat = v.categoria_id || null, tocouPago = !novo;
 
   const f = folha(novo ? (ex.importado ? 'Importar' : 'Lançar') : serie ? (v.repeticao === 'fixa' ? 'Lançamento fixo' : `Parcela ${v.numero} de ${v.total}`) : 'Lançamento', html`<form class="forma" autocomplete="off">
-    ${novo && !ex.importado && !ex.parcelas && html`<label class="frase">${ic('chat-centered-text')}<input name="frase" maxlength="160" enterkeyhint="done" placeholder="mercado 120 no ${(cartoesLivres()[0] || contasLivres()[0])?.nome || 'cartão'} ontem" aria-label="Lançar numa frase"></label>`}
+    ${novo && !ex.importado && !ex.parcelas && !ex.ligar && html`<label class="frase">${ic('chat-centered-text')}<input name="frase" maxlength="160" enterkeyhint="done" placeholder="mercado 120 no ${(cartoesLivres()[0] || contasLivres()[0])?.nome || 'cartão'} ontem" aria-label="Lançar numa frase"></label>`}
     ${seg('tipo', Object.entries(TIPOS), v.tipo)}
     <div class="valorzao"><span>R$</span><input name="valor" inputmode="numeric" placeholder="0,00" aria-label="Valor" data-solto="1" value="${v.valor ? num(Math.abs(v.valor)) : ''}"></div>
     <div class="campo"><label class="rotulo" for="l-desc">Descrição</label><input id="l-desc" name="descricao" maxlength="120" value="${v.descricao}"><div class="sugestoes" hidden></div></div>
@@ -201,7 +201,7 @@ function lancar(l = {}, tipoNovo = 'despesa', ex = {}) {
     const c = noCartao();
     delete d.frase;
     ultimaConta[VJ.e.perfil] = d.conta_id;
-    const { alerta, id } = await mudar('lancamento_salvar', { ...d, importado: ex.importado, so_pessoal: VJ.e.espelho ? !el.vai.checked : undefined, ...(divide && valorSeg('tipo') === 'despesa' ? divide.ler() : { divide: undefined }), conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
+    const { alerta, id } = await mudar('lancamento_salvar', { ...d, importado: ex.importado, ligar: ex.ligar, so_pessoal: VJ.e.espelho ? !el.vai.checked : undefined, ...(divide && valorSeg('tipo') === 'despesa' ? divide.ler() : { divide: undefined }), conta_id: c ? c.conta_id : d.conta_id, cartao_id: c?.id, id: l.id, valor: Math.abs(lerDin(d.valor)), tipo: valorSeg('tipo'), categoria_id: cat, repeticao: valorSeg('repeticao'), valor_modo: valorSeg('valor_modo') });
     const ruim = novo ? await anexos.enviar(id) : 0;
     await f.fechar();
     if (ruim) return avisar('Salvo, mas o comprovante não foi. Tente de novo no lançamento.', { ruim: true, tempo: 6000 });
@@ -218,6 +218,10 @@ async function apagarLancamento(l) {
   if (!escopo) return false;
   const partes = l.parcial && escopo === 'este' ? await perguntar('Apagar', [{ nome: html`Só o que falta, ${din(l.valor)}`, valor: 'falta', cl: 'leve perigo' }, { nome: 'Tudo, com o que já foi pago', valor: 'tudo', cl: 'leve perigo' }]) : 'falta';
   if (!partes) return false;
+  return tirarLancamento(l, escopo, partes);
+}
+/** Apaga já confirmado e cuida do saldo que tinha sido acertado à mão. */
+async function tirarLancamento(l, escopo = 'este', partes = 'falta', dito = '', voltar) {
   try {
     const r = await mudar('lancamento_apagar', { id: l.id, escopo, partes: partes === 'tudo' });
     // O saldo desta conta foi acertado com este lançamento já dentro: sem ele, a diferença apareceria em todos os meses.
@@ -225,7 +229,7 @@ async function apagarLancamento(l) {
       const manter = await perguntar(`Saldo de ${a.nome}`, [{ nome: html`Manter em ${din(a.antes)}`, valor: 'manter', cl: 'cheio' }, { nome: html`Mudar para ${din(a.depois)}`, valor: 'mudar' }]);
       if (manter === 'manter') await mudar('conta_saldo', { id: a.id, saldo: a.antes, lote: r.lote });
     }
-    avisarComSaldo(r.quantos > 1 ? `${r.quantos} lançamentos apagados` : 'Lançamento apagado', { acao: 'Desfazer', aoTocar: () => mudar('lancamento_desfazer', { lote: r.lote }).catch(falhou) });
+    avisarComSaldo(dito || (r.quantos > 1 ? `${r.quantos} lançamentos apagados` : 'Lançamento apagado'), { acao: 'Desfazer', aoTocar: () => mudar('lancamento_desfazer', { lote: r.lote }).then(() => voltar?.()).catch(falhou) });
     return true;
   } catch (e) { falhou(e); return false; }
 }

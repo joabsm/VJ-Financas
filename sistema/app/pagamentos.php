@@ -101,6 +101,7 @@ function r_lancamento(array $d, array $u, int $perfil): array
     $raiz = $l['parte_de'] ?: $l['id'];
     if ($l['parte_de'] || $l['parcial']) $l['partes'] = linhas('SELECT id, valor, pago, pago_em, data, parte_de FROM lancamentos WHERE perfil_id=? AND excluido=0 AND (id=? OR parte_de=?) ORDER BY pago DESC, COALESCE(pago_em, data), id', [$perfil, $raiz, $raiz]);
     if ($l['repeticao'] === 'fixa') $l['valores'] = serie_valores($perfil, $l);
+    if ($l['tipo'] === 'despesa') $l['consumo'] = consumo_do_lancamento($perfil, $l['id']);
     return ['lancamento' => $l];
 }
 /** As últimas 12 vezes de uma conta fixa, até esta, com os pagamentos parciais somados. */

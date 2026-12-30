@@ -1,5 +1,16 @@
 [
     {
+        "versao": "1.12.6",
+        "data": "2026-12-30",
+        "itens": [
+            "O menu Energia virou Consumo: agora dá para acompanhar também o combustível, com quilometragem, abastecimentos, autonomia e rendimento do veículo",
+            "Talão de energia nas despesas: atualize um lançamento que já existe ou crie um novo com o valor da conta",
+            "A conta de energia prevista também pode ir para as despesas",
+            "O abastecimento já entra nas despesas, na conta ou no cartão, sem repetir o que já estava lançado",
+            "Etanol ou gasolina: veja qual compensa pelo rendimento do seu carro"
+        ]
+    },
+    {
         "versao": "1.12.5",
         "data": "2026-12-29",
         "itens": [

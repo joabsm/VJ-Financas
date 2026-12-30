@@ -4,12 +4,12 @@ async function comecarDoZero() {
   let r;
   try { r = await pedir('zerar_ver'); } catch (e) { return falhou(e); }
   const conj = r.perfis.find((p) => p.tipo === 'conjunto');
-  const quantos = (p) => [[p.lancamentos, 'lançamento', 'lançamentos'], [p.cartoes, 'cartão', 'cartões'], [p.objetivos, 'objetivo', 'objetivos'], [p.notas, 'nota', 'notas'], [p.leituras, 'leitura de energia', 'leituras de energia']].filter(([n]) => n).slice(0, 3).map(([n, um, varios]) => `${n} ${n > 1 ? varios : um}`).join(', ') || 'Vazio';
+  const quantos = (p) => [[p.lancamentos, 'lançamento', 'lançamentos'], [p.cartoes, 'cartão', 'cartões'], [p.objetivos, 'objetivo', 'objetivos'], [p.notas, 'nota', 'notas'], [p.leituras, 'leitura de energia', 'leituras de energia'], [p.abastecimentos, 'abastecimento', 'abastecimentos']].filter(([n]) => n).slice(0, 3).map(([n, um, varios]) => `${n} ${n > 1 ? varios : um}`).join(', ') || 'Vazio';
   const lista = (cl, nome, itens) => html`<section class="vai-fica ${cl}"><h3>${nome}</h3><ul>${itens.map((t) => html`<li>${ic(cl === 'vai' ? 'x' : 'check')}<span>${t}</span></li>`)}</ul></section>`;
   const f = folha('Começar do zero', html`<form class="forma"><div class="papel" style="box-shadow:0 0 0 1px var(--traco)">${r.perfis.map((p) => html`<label class="item chave-linha">${disco(p.tipo === 'conjunto' ? 'users' : 'user', p.tipo === 'conjunto' ? '#00805C' : '#1F3F8F', 'p')}<span class="meio"><b>${p.nome}</b><span class="sub"><span>${quantos(p)}</span></span></span><input type="checkbox" class="chave" name="${p.tipo}" ${p.tipo === 'pessoal' && new Trecho('checked')}></label>`)}</div>
     <div class="recado" data-par hidden>${ic('users')}<span>${conj?.par} também recebe um código. Sem ele, o Conjunto fica como está.</span></div>
     <div class="recado" data-copia hidden>${ic('copy')}<span>O que você enviou para o Conjunto sai de lá também.</span></div>
-    ${lista('vai', 'Apaga', ['Lançamentos, contas e cartões', 'Categorias, orçamentos e objetivos', 'Notas, energia, comprovantes e extratos'])}
+    ${lista('vai', 'Apaga', ['Lançamentos, contas e cartões', 'Categorias, orçamentos e objetivos', 'Notas, consumo, comprovantes e extratos'])}
     ${lista('fica', 'Continua', ['Sua conta, foto, senha e PIN', 'Vínculo, assinatura e suporte'])}
     <button type="button" class="bt leve" data-planilha>${ic('download-simple')}Baixar uma planilha antes</button>
     <label class="aceite"><input type="checkbox" name="aceito" required><span>Li e aceito os <a href="termos.php" target="_blank">Termos de uso</a>. Sei que some na hora e não volta.</span></label>

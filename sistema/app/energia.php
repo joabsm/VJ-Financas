@@ -228,7 +228,7 @@ function luz_carregar(array $m): array
 {
     $m['minhas'] = luz_bandeiras($m);
     $ls = array_reverse(linhas('SELECT id, quando, valor, troca, obs, criado_por FROM medidor_leituras WHERE medidor_id=? ORDER BY quando DESC LIMIT ' . LEITURAS_MAX, [$m['id']]));
-    $cs = linhas('SELECT id, mes, de, ate, leitura_de, leitura_ate, consumo, total, ilum, bandeira, outros, vence, proxima FROM medidor_contas WHERE medidor_id=? ORDER BY mes', [$m['id']]);
+    $cs = linhas('SELECT id, mes, de, ate, leitura_de, leitura_ate, consumo, total, ilum, bandeira, outros, vence, proxima, lancamento_id FROM medidor_contas WHERE medidor_id=? ORDER BY mes', [$m['id']]);
     $ts = linhas('SELECT * FROM medidor_tarifas WHERE medidor_id=? ORDER BY desde', [$m['id']]);
     return [$m, $ls, $cs, $ts];
 }
@@ -379,7 +379,7 @@ function luz_tarifa_publica(array $t): array { unset($t['perfil_id'], $t['medido
 function r_energia(array $d, array $u, int $perfil): array
 {
     $todos = linhas("SELECT * FROM medidores WHERE perfil_id=? AND tipo='energia' ORDER BY id", [$perfil]);
-    if (!$todos) return ['medidores' => [], 'm' => null];
+    if (!$todos) return consumo_lista($perfil) + ['m' => null];
     $id = numero($d, 'medidor');
     $m = array_values(array_filter($todos, fn($x) => $x['id'] === $id))[0] ?? $todos[0];
     [$m, $ls, $cs, $ts] = luz_carregar($m);
@@ -404,15 +404,16 @@ function r_energia(array $d, array $u, int $perfil): array
     $ult = $ls ? end($ls) : null;
     $meus = luz_serie($ls, []);
     $hoje = luz_entre($ps, strtotime(hoje()), time());
-    return [
-        'medidores' => array_map(fn($x) => ['id' => $x['id'], 'nome' => $x['nome']], $todos), 'm' => luz_medidor_publico($m),
+    $desp = consumo_despesas($perfil, array_column($cs, 'lancamento_id'));
+    return consumo_lista($perfil) + [
+        'm' => luz_medidor_publico($m),
         'tarifa' => ($t = luz_tarifa($ts, hoje())) ? luz_tarifa_publica($t) : null, 'tarifas' => array_map('luz_tarifa_publica', array_reverse($ts)), 'preco' => luz_preco($m, $ts, hoje()),
         'bandeira' => ['mes' => substr(hoje(), 0, 7), 'cor' => luz_bandeira($m['minhas'], substr(hoje(), 0, 7))],
         'bandeiras' => array_map(fn($i) => ($x = date('Y-m', strtotime(substr(hoje(), 0, 7) . "-01 $i month"))) ? ['mes' => $x, 'cor' => luz_bandeira($m['minhas'], $x), 'minha' => isset($m['minhas'][$x])] : null, ['+1', '+0', '-1', '-2', '-3', '-4', '-5']),
         'ultima' => $ult, 'ilum_kwh' => luz_ilum_kwh($cs), 'hoje' => $hoje ? (int)round($hoje[0]) : null,
         'ciclo' => $ciclo, 'mes_antes' => $porMes[$mesA] ?? null, 'ano_antes' => $porMes[$anoA] ?? null,
         'horas' => luz_horas($ls), 'semana' => luz_semana($m, $ts, $ps),
-        'contas' => array_map(fn($x) => $x + ['preco' => luz_preco_conta($m, $x)] + luz_conferir($m, $ts, $meus, $x), array_reverse($cs)),
+        'contas' => array_map(fn($x) => $x + ['despesa' => $desp[$x['lancamento_id'] ?? 0] ?? null, 'preco' => luz_preco_conta($m, $x)] + luz_conferir($m, $ts, $meus, $x), array_reverse($cs)),
         'faltam' => array_values(array_map(fn($x) => ['mes' => $x['mes'], 'de' => $x['de'], 'ate' => $x['ate']], array_filter($ciclos, fn($x) => $x['meio'] && $cs && !$x['conta'] && $x['t1'] <= time()))),
         'leituras' => array_reverse(array_slice($ls, -61)),
     ];
@@ -539,9 +540,13 @@ function r_talao_salvar(array $d, array $u, int $perfil): array
         if ($id && !um('SELECT 1 FROM medidor_contas WHERE id=? AND medidor_id=?', [$id, $m['id']])) throw new Aviso('Este talão não existe mais.');
         // O mesmo mês que já tinha só o consumo é completado; dois talões diferentes no mesmo mês, não.
         if ($id && $ja && $ja !== $id) throw new Aviso('Este mês já tem um talão.', 'mes');
-        if ($id ?: $ja) alterar('medidor_contas', $n, 'id=?', [$id = $id ?: $ja]);
+        $antes = ($id ?: $ja) ? linha('SELECT total, lancamento_id FROM medidor_contas WHERE id=?', [$id ?: $ja]) : null;
+        if ($antes) alterar('medidor_contas', $n, 'id=?', [$id = $id ?: $ja]);
         else $id = inserir('medidor_contas', $n + ['perfil_id' => $perfil, 'medidor_id' => $m['id'], 'criado_por' => $u['id'], 'criado_em' => agora()]);
-        $r = ['id' => $id, 'tarifa' => false];
+        if (!$antes && ($l = numero($d, 'lancamento')) && consumo_despesas($perfil, [$l])) consumo_ligar($perfil, 'talao', $id, $l);   // voltou de um "Desfazer"
+        // Já está nas despesas e ainda com o valor de antes: acompanha a correção.
+        $mudou = $antes && consumo_acompanhar($perfil, $u, $antes['lancamento_id'], $antes['total'], $n['total']);
+        $r = ['id' => $id, 'tarifa' => false, 'despesa' => $mudou, 'ligado' => (bool)consumo_despesas($perfil, [$antes['lancamento_id'] ?? 0])] + ($mudou ? cadastro($perfil) : []);
         if (!empty($d['usar']) && ($preco = luz_preco_conta($m, $n)) && $preco < 100000000) {
             $desde = $n['de'] ? date('Y-m-d', strtotime($n['de'] . ' +1 day')) : $n['mes'] . '-01';
             $t = luz_tarifa(linhas('SELECT * FROM medidor_tarifas WHERE medidor_id=? ORDER BY desde', [$m['id']]), $desde);
@@ -569,7 +574,7 @@ function r_taloes_salvar(array $d, array $u, int $perfil): array
     $n = 0;
     transacao(function () use ($d, $m, $u, $perfil, &$n) {
         um('SELECT id FROM medidores WHERE id=? FOR UPDATE', [$m['id']]);
-        $ja = array_column(linhas('SELECT id, mes, consumo, total, ilum, bandeira FROM medidor_contas WHERE medidor_id=?', [$m['id']]), null, 'mes');
+        $ja = array_column(linhas('SELECT id, mes, consumo, total, ilum, bandeira, lancamento_id FROM medidor_contas WHERE medidor_id=?', [$m['id']]), null, 'mes');
         foreach (is_array($d['meses'] ?? null) ? array_slice($d['meses'], 0, 24) : [] as $x) {
             if (!is_array($x)) continue;
             $mes = luz_mes($x['mes'] ?? '');
@@ -580,7 +585,10 @@ function r_taloes_salvar(array $d, array $u, int $perfil): array
             $v = $ja[$mes] ?? null;
             if ($v && $v['consumo'] === $c && $v['total'] === $t) continue;
             if ($v && $t !== null && $t < ($v['ilum'] ?? 0) + ($v['bandeira'] ?? 0)) throw new Aviso('O total de ' . substr($mes, 5) . '/' . substr($mes, 0, 4) . ' é menor que as taxas.');
-            if ($v) alterar('medidor_contas', ['consumo' => $c, 'total' => $t], 'id=?', [$v['id']]);
+            if ($v) {
+                alterar('medidor_contas', ['consumo' => $c, 'total' => $t], 'id=?', [$v['id']]);
+                consumo_acompanhar($perfil, $u, $v['lancamento_id'], $v['total'], $t);
+            }
             else inserir('medidor_contas', ['perfil_id' => $perfil, 'medidor_id' => $m['id'], 'mes' => $mes, 'consumo' => $c, 'total' => $t, 'criado_por' => $u['id'], 'criado_em' => agora()]);
             $n++;
         }

@@ -22,7 +22,7 @@ function r_zerar_ver(array $d, array $u): array
         $id = (int)$p['id'];
         $outro = array_values(array_filter($p['membros'], fn($m) => (int)$m['id'] !== (int)$u['id']))[0] ?? null;
         return ['id' => $id, 'tipo' => $p['tipo'], 'nome' => $p['nome'], 'par' => $outro ? explode(' ', $outro['nome'])[0] : '', 'lancamentos' => $n('lancamentos', $id, 'AND excluido=0'), 'contas' => $n('contas', $id), 'cartoes' => $n('cartoes', $id),
-            'objetivos' => $n('objetivos', $id), 'notas' => $n('notas', $id, 'AND apagado_em IS NULL'), 'leituras' => $n('medidor_leituras', $id) + $n('medidor_contas', $id), 'arquivos' => $n('comprovantes', $id)];
+            'objetivos' => $n('objetivos', $id), 'notas' => $n('notas', $id, 'AND apagado_em IS NULL'), 'leituras' => $n('medidor_leituras', $id) + $n('medidor_contas', $id), 'abastecimentos' => $n('abastecimentos', $id, 'AND litros>0'), 'arquivos' => $n('comprovantes', $id)];
     }, perfis_de((int)$u['id'])), 'envia' => (bool)um('SELECT 1 FROM espelhos WHERE usuario_id=? AND ligado=1 LIMIT 1', [$u['id']])];
 }
 function r_zerar_codigo(array $d, array $u): array

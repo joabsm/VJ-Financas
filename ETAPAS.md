@@ -126,7 +126,7 @@
 - Cópia de segurança em Ajustes, para cada pessoa: baixa um zip com tudo (e as fotos e PDFs) e restaura por ele, até em outra instalação
 
 ## 17. Energia (1.12.4): pronta
-- Só acompanhamento: nada daqui vira lançamento nem mexe em saldo, orçamento ou relatório
+- Acompanhamento: nada daqui mexe em saldo, orçamento ou relatório. Desde a 1.12.6 a pessoa pode levar o valor do talão para as despesas
 - Leitura do relógio quantas vezes por dia quiser: basta digitar o final do número, a hora entra sozinha (e pode ser trocada), com observação. Dá para anotar pelo Resumo e pelo atalho do ícone do aplicativo
 - Talão completo (datas, leituras, consumo, total, iluminação pública, bandeira, outros) e "Meses anteriores" para passar os 12 meses do histórico de uma vez
 - Tarifa com o preço do talão ou com TUSD, TE, ICMS, PIS e COFINS; iluminação pública fixa ou por faixa de consumo; bandeira de cada mês já preenchida, dá para trocar
@@ -135,3 +135,11 @@
 - Conferência: diz se o talão leu mais do que o relógio marcava e se o valor bate com a tarifa
 - Mais de um medidor por perfil, no Pessoal e no Conjunto; relógio trocado ou que virou não estraga a conta
 - 1.12.5: iluminação pública também "Por kWh", para cidades em que ela acompanha o consumo. Com dois talões de consumo diferente o sistema percebe sozinho. A leitura do talão passou a servir de base para a primeira leitura da pessoa
+
+## 18. Consumo: energia nas despesas e combustível (1.12.6): pronta
+- O menu "Energia" virou "Consumo". Tocar no nome, no topo, troca entre os medidores e os veículos e adiciona outro
+- Talão nas despesas: ao salvar, o VJ mostra os lançamentos que parecem ser aquela conta, com o valor de agora e o novo. Dá para atualizar um deles (com o vencimento junto) ou criar um novo. Também pelo talão já registrado e pela conta prevista
+- Fixa atualizada muda só aquele mês e guarda o previsto, então aparece em Previsto x realizado. Corrigir o talão corrige a despesa
+- Combustível: carro, moto ou outro, a gasolina, etanol, flex, diesel ou GNV. Quilometragem pelo final do número, como no relógio de luz
+- Abastecer: com dois dos três números da bomba (total, preço do litro e litros) o outro sai sozinho; posto, tanque cheio ou parcial, e já entra nas despesas na conta ou no cartão. Se a compra já está lançada, usa a mesma
+- Tanque com ponteiro, autonomia e até que dia abastecer; rendimento e custo por km de cada combustível; previsto do mês, comparativos, 13 meses, preço do litro, postos com o menor preço e "Etanol ou gasolina" pelo rendimento do próprio carro

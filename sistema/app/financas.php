@@ -183,6 +183,7 @@ function r_lancamento_salvar(array $d, array $u, int $perfil): array
     $id = null;
     $mes = lanc_salvar($d, $u, $perfil, [], $id);
     if (!empty($d['importado'])) ex_marcar($perfil, numero($d, 'importado'), $id);
+    if (is_array($d['ligar'] ?? null)) consumo_ligar($perfil, (string)($d['ligar']['de'] ?? ''), numero($d['ligar'], 'id'), $id);
     $alerta = ($d['tipo'] ?? '') === 'despesa' && numero($d, 'categoria_id') ? orcamento_alerta($perfil, numero($d, 'categoria_id'), $mes) : null;
     if (empty($d['id'])) novidade($perfil, (int)$u['id'], 'lanc', (string)$id, ($d['repeticao'] ?? '') === 'parcelada' ? ['parcelas' => numero($d, 'parcelas') - max(1, numero($d, 'parcela_inicial')) + 1] : []);
     novidade_orcamento($perfil, (int)$u['id'], $alerta, $mes);
@@ -281,7 +282,7 @@ function lanc_salvar(array $d, array $u, int $perfil, array $extra = [], ?int &$
 /** Virou fixo ou parcelado: o que estava preso ao lançamento antigo passa para o novo. */
 function lanc_no_lugar(int $novo, ?array $antigo): int
 {
-    if ($antigo) foreach (['comprovantes', 'importados'] as $t) alterar($t, ['lancamento_id' => $novo], 'lancamento_id=?', [$antigo['id']]);
+    if ($antigo) foreach (['comprovantes', 'importados', ...CONSUMO_DE] as $t) alterar($t, ['lancamento_id' => $novo], 'lancamento_id=?', [$antigo['id']]);
     if ($antigo) foreach (['espelho_de', 'parte_de'] as $k) alterar('lancamentos', [$k => $novo], "$k=?", [$antigo['id']]);
     return $novo;
 }
@@ -461,7 +462,7 @@ function r_resumo(array $d, array $u, int $perfil): array
     $pendentes = linhas(LANC_SELECT . " AND l.pago=0 AND l.tipo<>'transferencia' AND l.ref <= ?" . ($futuro ? " AND l.ref >= '$ini'" : '') . ' ORDER BY l.ref, l.id', [$perfil, $fim]);
     return [
         'mes' => $m, 'futuro' => $futuro, 'fechar' => $m === $atual ? fechamento_lembrar($perfil, (int)$u['id']) : null, 'totais' => $tot, 'linha' => $linha, 'corte' => $corte, 'mov' => $soma($ini, $fim), 'anterior' => $soma($antIni, date('Y-m-t', strtotime($antIni))),
-        'contas' => $contas, 'fluxo' => $fluxo, 'notas' => notas_montar($perfil, true), 'energia' => $m === $atual ? luz_no_resumo($perfil) : null, 'pendentes' => $pendentes, 'orcamento' => orcamento_mes($perfil, $m), 'dois' => $m === $atual && dois_resumo($perfil) ? dois_saldo($perfil) : null,
+        'contas' => $contas, 'fluxo' => $fluxo, 'notas' => notas_montar($perfil, true), 'energia' => $m === $atual ? luz_no_resumo($perfil) : null, 'combustivel' => $m === $atual ? comb_no_resumo($perfil) : null, 'pendentes' => $pendentes, 'orcamento' => orcamento_mes($perfil, $m), 'dois' => $m === $atual && dois_resumo($perfil) ? dois_saldo($perfil) : null,
         'faturas' => array_map(function ($c) use ($m) { [$t, $f] = fatura_somas($c['id'], $m); return ['cartao_id' => $c['id']] + fatura_dados($c, $m, $t, $f); }, linhas('SELECT * FROM cartoes WHERE perfil_id=? AND arquivado=0 ORDER BY ordem, id', [$perfil])),
         'categorias' => array_map(fn($r) => ['id' => $r['id'], 'pago' => (int)$r['pago'], 'total' => (int)$r['total']],
             linhas("SELECT COALESCE(c.pai_id, c.id) id, SUM(CASE WHEN l.pago=1 THEN l.valor ELSE 0 END) pago, SUM(l.valor) total FROM lancamentos l LEFT JOIN categorias c ON c.id=l.categoria_id

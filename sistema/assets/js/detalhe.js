@@ -132,6 +132,7 @@ function abrirLancamento(l) {
         ${quem && linha(pessoa(quem), 'Lançado por', primeiro(quem))}
         ${!!l.so_pessoal && VJ.e.espelho && linha(cinza('lock-key'), 'Conjunto', 'Fica só no Pessoal')}
         ${l.previsto != null && linha(cinza('scales'), 'Previsto', html`<span class="n">${num(l.previsto)}</span>${seloDif(l.valor + (l.parcial || 0) - l.previsto, l.tipo)}`)}
+        ${l.consumo && html`<a class="item" href="#/consumo" data-consumo>${l.consumo.de === 'talao' ? disco('lightning', '#C77700', 'p') : disco('gas-pump', '#0082A8', 'p')}<span class="meio"><small>${l.consumo.de === 'talao' ? `Talão de ${nomeMes(l.consumo.mes).toLowerCase()}` : l.consumo.nome}</small><b>${l.consumo.de === 'talao' ? kwh(l.consumo.consumo) : html`${numLitros(l.consumo.litros)} ${unLitros(l.consumo.combustivel)} de ${COMBUSTIVEL[l.consumo.combustivel][0].toLowerCase()}`}</b></span>${ic('caret-right')}</a>`}
         ${l.obs && html`<div class="item">${cinza('note-pencil')}<span class="meio obs">${l.obs}</span></div>`}</div>`);
     const ps = l.partes || [], total = ps.reduce((a, p) => a + p.valor, 0), pagos = ps.reduce((a, p) => a + (p.pago ? p.valor : 0), 0), vs = l.valores || [];
     por($('.partes-l', f.el), html`${ps.length > 1 && html`<section class="bloco"><header><h2>Pagamentos</h2><small><span class="n">${num(pagos)}</span> de <span class="n">${num(total)}</span></small></header>
@@ -141,7 +142,8 @@ function abrirLancamento(l) {
     if ($('.barras-v', f.el)) barrasDeValor($('.evolucao', f.el), vs, l.tipo);
   };
   ver();
-  if (l.parcial || l.parte_de || l.repeticao === 'fixa') refazer();
+  // A lista não traz tudo: pagamentos parciais, valores de antes e o talão ou abastecimento vêm agora.
+  if (l.tipo === 'despesa' || l.parcial || l.parte_de || l.repeticao === 'fixa') refazer();
   montarAnexos($('.comprovantes', f.el), l);
   addEventListener('vj-mudou', refazer);
   f.el.addEventListener('click', async (e) => {
@@ -150,6 +152,7 @@ function abrirLancamento(l) {
     else if (x('[data-valor]')) editarValor(l);
     else if (x('[data-pago]')) pagar(l);
     else if (x('[data-parte]')) { const id = Number(x('[data-parte]').dataset.parte); if (id !== l.id) { await f.fechar(); abrirPorId(id); } }
+    else if (x('[data-consumo]')) { e.preventDefault(); await f.fechar(); irConsumo(l.consumo); }
     else if (x('[data-ir]')) { e.preventDefault(); const h = x('[data-ir]').getAttribute('href'); await f.fechar(); location.hash = h; }
     else if (x('[data-apagar]')) { apagando = true; if (await apagarLancamento(l)) f.fechar(); else apagando = false; }
   });

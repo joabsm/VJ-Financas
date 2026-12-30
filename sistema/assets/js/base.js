@@ -150,7 +150,7 @@ async function mudar(rota, dados) {
   esquecer();
   VJ.atualizar?.();
   agendaMudou();
-  if (/^(lancamento_salvar|lancamento_valor|extrato_salvar|dois_acertar)$/.test(rota) || r.alerta) novidadesDepois();
+  if (/^(lancamento_salvar|lancamento_valor|extrato_salvar|dois_acertar|abastecer_salvar)$/.test(rota) || r.alerta) novidadesDepois();
   dispatchEvent(new Event('vj-mudou'));
   return r;
 }
